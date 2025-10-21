@@ -1,0 +1,44 @@
+*.dylib
+*.21
+*.dblite
+*.o
+*.a
+*.swp
+*.orig
+*.dSYM
+*.mode1v3
+*tehansen.pbxuser
+*.core
+build
+build/
+movid
+libmovid.a
+ptypes_test
+ptypesn_test
+
+# SCons files
+.sconsign.dblite
+.sconf_temp/
+config.log
+
+# CMake files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile.cmake
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# cause of window, try to not show differences...
+# but no help for already commited files...
+contrib/WOscLib-*
+contrib/jpeg-8*
+contrib/libevent*

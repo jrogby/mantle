@@ -1,0 +1,44 @@
+# EditorConfig helps maintain consistent coding styles
+# http://editorconfig.org
+
+root = true
+
+# All files
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# C/C++ source files
+[*.{c,cpp,cc,cxx,h,hpp}]
+indent_style = tab
+indent_size = 4
+
+# Python files (SCons)
+[*.{py,SConstruct,SConscript}]
+indent_style = space
+indent_size = 2
+
+# Makefiles
+[Makefile]
+indent_style = tab
+
+# JSON files
+[*.json]
+indent_style = space
+indent_size = 2
+
+# Markdown
+[*.{md,markdown}]
+trim_trailing_whitespace = false
+
+# HTML files
+[*.html]
+indent_style = space
+indent_size = 2
+
+# ActionScript files
+[*.as]
+indent_style = space
+indent_size = 2

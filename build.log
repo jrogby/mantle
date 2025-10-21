@@ -1,0 +1,25 @@
+Building Movid...
+scons
+scons: Reading SConscript files ...
+Doing compilation in normal mode
+Configuring external dependencies...
+  Found libevent via pkg-config
+  Found cJSON via pkg-config
+Building for Apple Silicon (ARM64) with Metal 3 support
+Found opencv4 via pkg-config
+scons: done reading SConscript files.
+scons: Building targets ...
+g++ -o src/moDaemon.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moDaemon.cpp
+g++ -o src/moDataGenericContainer.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moDataGenericContainer.cpp
+g++ -o src/moDataStream.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moDataStream.cpp
+g++ -o src/moFactory.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moFactory.cpp
+g++ -o src/moLog.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moLog.cpp
+g++ -o src/moModule.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moModule.cpp
+g++ -o src/moOSC.o -c -target arm64-apple-macos13 -O3 -mcpu=apple-m3 -DMOVID_APPLE_SILICON_ONLY -DMOVID_M3_PLUS -Icontrib -Icontrib/bitmap_munkres -Icontrib/libfidtrack -Icontrib/WOscLib-00.09 -Icontrib/ptypes-2.1.1/include -I/opt/homebrew/Cellar/libevent/2.1.12_1/include -I/opt/homebrew/Cellar/cjson/1.7.19/include -I/opt/homebrew/Cellar/cjson/1.7.19/include/cjson -I/opt/homebrew/opt/opencv/include/opencv4 src/moOSC.cpp
+src/moOSC.cpp:50:3: error: use of undeclared identifier 'close'
+   50 |                 close(this->sock);
+      |                 ^
+1 error generated.
+scons: *** [src/moOSC.o] Error 1
+scons: building terminated because of errors.
+make: *** [all] Error 2

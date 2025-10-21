@@ -1,0 +1,140 @@
+# Cursor Rules for Movid Development
+
+## Critical Requirements
+
+### Python Version
+- ONLY Python 3.8+ is supported
+- Never generate Python 2 syntax
+- Use modern Python features: f-strings, type hints, dataclasses
+- When fixing build scripts, ensure Python 3 compatibility
+
+### Code Quality
+- Write performant, optimized code for real-time processing
+- Prioritize GPU acceleration (Metal on macOS, CUDA/OpenCL elsewhere)
+- Use modern C++17/C++20 features
+- Include proper error handling and logging
+
+### Apple Metal Integration
+- Metal 3 is the ONLY GPU backend - Apple Silicon M3+ exclusive
+- Optimize exclusively for M3/M3 Pro/M3 Max/M3 Ultra/M4 architecture
+- Use Metal 3 features: mesh shaders, ray tracing, MetalFX
+- No fallback implementations needed
+- Core ML is the primary ML inference framework
+- Use 16-core Neural Engine (M3 baseline)
+- Leverage unified memory architecture (8GB minimum)
+
+## Project Goals
+
+This is an Apple Silicon M3+ exclusive, Metal 3-accelerated computer vision framework:
+1. Real-time performance
+2. ML/AI integration (face swapping, pose estimation, etc.) via simple pipeline configuration
+3. Modular architecture with Core ML model support
+4. Platform: macOS on Apple Silicon ONLY
+5. ❌ Intel Macs removed - pure ARM64
+6. ❌ iOS/iPadOS removed - macOS only
+7. ❌ Windows, Linux, BSD removed
+8. Simple text-based pipeline configuration for Core ML models
+9. Maximum Metal 3 GPU utilization with ray tracing
+
+## When Writing Code
+
+### C++
+- Use C++17 minimum, C++20 preferred
+- Smart pointers over raw pointers
+- RAII for resource management
+- Modern threading with std::thread, std::async
+- Optimize for cache locality
+- Use constexpr and auto appropriately
+
+### Python
+- Type hints required for function signatures
+- Use f-strings for formatting
+- Follow PEP 8 with Black formatter
+- Async/await for I/O operations
+
+### Build System
+- CMake is primary (SCons maintained for compatibility)
+- Support multiple platforms in CMakeLists.txt
+- Keep build instructions in BUILD.md updated
+
+## ML/Computer Vision Features
+
+### Prioritize
+- Face detection, landmarks, and swapping
+- Real-time inference with Metal/Core ML
+- ONNX model support
+- Efficient model loading/switching
+- Hardware-accelerated preprocessing
+
+### Optimization
+- Use GPU for inference when available
+- Batch processing where possible
+- Model quantization support
+- Zero-copy optimizations for large buffers
+
+## Module Development
+
+Each new module should:
+- Inherit from base module class
+- Support threading enable/disable
+- Handle errors gracefully
+- Include configuration via properties
+- Document parameters and usage
+- Provide performance benchmarks
+
+## Performance Standards
+
+- Low latency
+- Memory efficient
+- CPU usage: Optimized multi-core
+- GPU usage: Maximize available resources
+
+## Architecture Patterns
+
+### Threading
+- Thread pool for module processing
+- Lock-free queues for frame passing
+- Avoid blocking in hot paths
+- Use atomic operations appropriately
+
+### Memory
+- Object pooling for frequent allocations
+- Smart buffer management
+- Zero-copy where possible
+- Profile and optimize allocation patterns
+
+## Testing
+
+- Unit tests for all new modules
+- Integration tests for pipelines
+- Performance benchmarks
+- Cross-platform validation
+
+## Documentation
+
+- Doxygen for C++ APIs
+- Docstrings for Python code
+- README for new features
+- Examples for complex usage
+- Performance characteristics documented
+
+## Never Do
+
+- ❌ Use Python 2 syntax
+- ❌ Block in real-time threads
+- ❌ Allocate in hot paths unnecessarily
+- ❌ Ignore cross-platform compatibility
+- ❌ Skip error handling
+- ❌ Hardcode configuration values
+- ❌ Create tight coupling between modules
+
+## Always Do
+
+- ✅ Check Python 3 compatibility
+- ✅ Consider GPU acceleration
+- ✅ Handle errors properly
+- ✅ Add appropriate logging
+- ✅ Write performant code
+- ✅ Include tests
+- ✅ Update documentation
+- ✅ Profile critical paths
