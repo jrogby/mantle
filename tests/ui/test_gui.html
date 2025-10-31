@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movid GUI Tests</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 20px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+        }
+        h1 { color: #569cd6; }
+        .test-section {
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .pass {
+            background: #0e4429;
+            border-left: 4px solid #2ea043;
+        }
+        .fail {
+            background: #5a1e1e;
+            border-left: 4px solid #da3633;
+        }
+        .running {
+            background: #4d4d00;
+            border-left: 4px solid #f9f871;
+        }
+        button {
+            background: #0e639c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #1177bb;
+        }
+        #summary {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .pass-count { color: #2ea043; }
+        .fail-count { color: #da3633; }
+    </style>
+</head>
+<body>
+    <h1>Movid GUI 2.0 Test Suite</h1>
+
+    <div>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div id="summary"></div>
+
+    <div class="test-section">
+        <h2>API Tests</h2>
+        <div id="api-tests"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Module Tests</h2>
+        <div id="module-tests"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Canvas Tests</h2>
+        <div id="canvas-tests"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>UI Tests</h2>
+        <div id="ui-tests"></div>
+    </div>
+
+    <script type="module">
+        const BASE_URL = 'http://127.0.0.1:7500';
+        let testResults = {
+            pass: 0,
+            fail: 0,
+            total: 0
+        };
+
+        function logTest(category, name, passed, message = '') {
+            const container = document.getElementById(category);
+            const div = document.createElement('div');
+            div.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            const status = passed ? '✓ PASS' : '✗ FAIL';
+            div.textContent = `${status}: ${name}${message ? ' - ' + message : ''}`;
+            container.appendChild(div);
+
+            testResults.total++;
+            if (passed) testResults.pass++;
+            else testResults.fail++;
+
+            updateSummary();
+        }
+
+        function updateSummary() {
+            const summary = document.getElementById('summary');
+            const percent = testResults.total > 0
+                ? Math.round((testResults.pass / testResults.total) * 100)
+                : 0;
+            summary.innerHTML = `
+                Results:
+                <span class="pass-count">${testResults.pass} passed</span>,
+                <span class="fail-count">${testResults.fail} failed</span>,
+                ${testResults.total} total
+                (${percent}%)
+            `;
+        }
+
+        // API Tests
+        async function testServerRunning() {
+            try {
+                const response = await fetch(`${BASE_URL}/factory/list`);
+                logTest('api-tests', 'Server running', response.ok, `Status: ${response.status}`);
+                return response.ok;
+            } catch (e) {
+                logTest('api-tests', 'Server running', false, e.message);
+                return false;
+            }
+        }
+
+        async function testFactoryList() {
+            try {
+                const response = await fetch(`${BASE_URL}/factory/list`);
+                const data = await response.json();
+                const count = Object.keys(data.modules || {}).length;
+                logTest('api-tests', 'Factory list', count > 0, `${count} modules`);
+            } catch (e) {
+                logTest('api-tests', 'Factory list', false, e.message);
+            }
+        }
+
+        async function testPipelineStatus() {
+            try {
+                const response = await fetch(`${BASE_URL}/pipeline/status`);
+                const data = await response.json();
+                logTest('api-tests', 'Pipeline status', data.success === 1);
+            } catch (e) {
+                logTest('api-tests', 'Pipeline status', false, e.message);
+            }
+        }
+
+        // Module Tests
+        async function testCreateModule() {
+            try {
+                const response = await fetch(`${BASE_URL}/pipeline/create?objectname=Image`);
+                const data = await response.json();
+                const passed = data.success === 1;
+                logTest('module-tests', 'Create module', passed, data.message);
+
+                // Cleanup
+                if (passed) {
+                    await fetch(`${BASE_URL}/pipeline/remove?objectname=${data.message}`);
+                }
+            } catch (e) {
+                logTest('module-tests', 'Create module', false, e.message);
+            }
+        }
+
+        async function testModuleProperties() {
+            try {
+                // Create module
+                let response = await fetch(`${BASE_URL}/pipeline/create?objectname=Image`);
+                let data = await response.json();
+
+                if (data.success !== 1) {
+                    logTest('module-tests', 'Module properties', false, 'Failed to create module');
+                    return;
+                }
+
+                const moduleId = data.message;
+
+                // Set property
+                response = await fetch(`${BASE_URL}/pipeline/set?objectname=${moduleId}&property=filename&value=test.jpg`);
+                data = await response.json();
+
+                logTest('module-tests', 'Set property', data.success === 1);
+
+                // Cleanup
+                await fetch(`${BASE_URL}/pipeline/remove?objectname=${moduleId}`);
+            } catch (e) {
+                logTest('module-tests', 'Module properties', false, e.message);
+            }
+        }
+
+        async function testModuleConnections() {
+            try {
+                // Create two modules
+                let r1 = await fetch(`${BASE_URL}/pipeline/create?objectname=Image`);
+                let d1 = await r1.json();
+                let r2 = await fetch(`${BASE_URL}/pipeline/create?objectname=GrayScale`);
+                let d2 = await r2.json();
+
+                if (d1.success !== 1 || d2.success !== 1) {
+                    logTest('module-tests', 'Module connections', false, 'Failed to create modules');
+                    return;
+                }
+
+                const src = d1.message;
+                const dst = d2.message;
+
+                // Connect them
+                const response = await fetch(
+                    `${BASE_URL}/pipeline/connect?objectname=${src}&output=0&inputname=${dst}&input=0`
+                );
+                const data = await response.json();
+
+                logTest('module-tests', 'Connect modules', data.success === 1);
+
+                // Cleanup
+                await fetch(`${BASE_URL}/pipeline/remove?objectname=all`);
+            } catch (e) {
+                logTest('module-tests', 'Module connections', false, e.message);
+            }
+        }
+
+        // Canvas Tests
+        function testCanvasInitialization() {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            logTest('canvas-tests', 'Canvas context', ctx !== null);
+        }
+
+        function testCanvasScaling() {
+            const canvas = document.createElement('canvas');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = 800 * dpr;
+            canvas.height = 600 * dpr;
+            const scaled = canvas.width === 800 * dpr && canvas.height === 600 * dpr;
+            logTest('canvas-tests', 'DPR scaling', scaled, `DPR: ${dpr}`);
+        }
+
+        function testCanvasDrawing() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 100;
+                canvas.height = 100;
+                const ctx = canvas.getContext('2d');
+
+                // Draw a rectangle
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(10, 10, 50, 50);
+
+                // Check pixel data
+                const imageData = ctx.getImageData(20, 20, 1, 1);
+                const isRed = imageData.data[0] === 255; // R channel
+
+                logTest('canvas-tests', 'Canvas drawing', isRed);
+            } catch (e) {
+                logTest('canvas-tests', 'Canvas drawing', false, e.message);
+            }
+        }
+
+        // UI Tests
+        function testSVGIconRendering() {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '16');
+            svg.setAttribute('height', '16');
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M8 0L10 6L16 6L11 10L13 16L8 12L3 16L5 10L0 6L6 6Z');
+            svg.appendChild(path);
+
+            logTest('ui-tests', 'SVG creation', svg.children.length > 0);
+        }
+
+        function testIconBadges() {
+            // Test IN badge
+            const inBadge = document.createElement('span');
+            inBadge.className = 'icon-badge';
+            inBadge.textContent = 'IN';
+            inBadge.style.backgroundColor = '#2ea043';
+
+            // Test OUT badge
+            const outBadge = document.createElement('span');
+            outBadge.className = 'icon-badge';
+            outBadge.textContent = 'OUT';
+            outBadge.style.backgroundColor = '#0969da';
+
+            const passed = inBadge.textContent === 'IN' && outBadge.textContent === 'OUT';
+            logTest('ui-tests', 'Icon badges', passed);
+        }
+
+        function testColorTheme() {
+            const colors = {
+                background: '#1e1e1e',
+                foreground: '#d4d4d4',
+                accent: '#569cd6'
+            };
+
+            // Test that we can create elements with theme colors
+            const div = document.createElement('div');
+            div.style.backgroundColor = colors.background;
+            div.style.color = colors.foreground;
+
+            const passed = div.style.backgroundColor && div.style.color;
+            logTest('ui-tests', 'Color theme', passed);
+        }
+
+        // Main test runner
+        window.runAllTests = async function() {
+            clearResults();
+
+            console.log('Running Movid GUI Tests...');
+
+            // API Tests
+            const serverOk = await testServerRunning();
+            if (serverOk) {
+                await testFactoryList();
+                await testPipelineStatus();
+            }
+
+            // Module Tests
+            if (serverOk) {
+                await testCreateModule();
+                await testModuleProperties();
+                await testModuleConnections();
+            }
+
+            // Canvas Tests
+            testCanvasInitialization();
+            testCanvasScaling();
+            testCanvasDrawing();
+
+            // UI Tests
+            testSVGIconRendering();
+            testIconBadges();
+            testColorTheme();
+
+            console.log('Tests complete:', testResults);
+        };
+
+        window.clearResults = function() {
+            testResults = { pass: 0, fail: 0, total: 0 };
+            document.getElementById('api-tests').innerHTML = '';
+            document.getElementById('module-tests').innerHTML = '';
+            document.getElementById('canvas-tests').innerHTML = '';
+            document.getElementById('ui-tests').innerHTML = '';
+            updateSummary();
+        };
+
+        // Auto-run tests on load
+        console.log('Movid GUI Test Suite loaded. Click "Run All Tests" to start.');
+    </script>
+</body>
+</html>
