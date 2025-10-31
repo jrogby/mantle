@@ -20,7 +20,6 @@ env.Append(
        'contrib',
        'contrib/bitmap_munkres',
        'contrib/libfidtrack',
-       'contrib/WOscLib-00.09',
        'contrib/ptypes-2.1.1/include',  # Keep ptypes for now (threading/mutex)
    ],
    LIBPATH = ['contrib/lib']
@@ -67,13 +66,29 @@ except:
     print('  Warning: pkg-config failed for cJSON, using Homebrew path')
     env.Append(LIBS=['cjson'])
 
-# Add custom libraries from contrib
-env.Append(LIBS=['wosclib', 'fidtrack', 'ptypes'])
+# liblo (OSC library) - modern replacement for WOscLib
+try:
+    ret = subprocess.call(['pkg-config', '--exists', 'liblo'],
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    if ret == 0:
+        print('  Found liblo via pkg-config')
+        env.ParseConfig('pkg-config --cflags --libs liblo')
+    else:
+        print('  Warning: liblo not found via pkg-config, using Homebrew path')
+        env.Append(LIBS=['lo'])
+except:
+    print('  Warning: pkg-config failed for liblo, using Homebrew path')
+    env.Append(LIBS=['lo'])
+
+# Add custom libraries from contrib (fidtrack and ptypes only)
+env.Append(LIBS=['fidtrack', 'ptypes'])
 
 
 ##########################################################
 # Building custom/bundled contrib libraries
-# libfidtrack, WOscLib, and ptypes (not available via Homebrew)
+# libfidtrack and ptypes (not available via Homebrew)
+# Note: WOscLib has been replaced with liblo from Homebrew
 ##########################################################
 
 # Function to build custom contrib libraries
@@ -94,19 +109,6 @@ def build_contrib():
         if os.path.exists('contrib/libfidtrack/libfidtrack.a'):
             subprocess.call(['cp', 'contrib/libfidtrack/libfidtrack.a', 'contrib/lib/'])
 
-    # Build WOscLib
-    print('  Building WOscLib...')
-    wosclib_path = 'contrib/WOscLib-00.09'
-    if not os.path.exists(f'{wosclib_path}/config.status'):
-        subprocess.call(['sh', './configure'], cwd=wosclib_path)
-    ret = subprocess.call(['make'], cwd=wosclib_path)
-    if ret != 0:
-        print('    Warning: Failed to build WOscLib')
-    else:
-        # Copy to lib directory
-        if os.path.exists(f'{wosclib_path}/libwosclib.a'):
-            subprocess.call(['cp', f'{wosclib_path}/libwosclib.a', 'contrib/lib/'])
-
     # Build ptypes
     print('  Building ptypes...')
     ret = subprocess.call(['make'], cwd='contrib/ptypes-2.1.1')
@@ -115,11 +117,12 @@ def build_contrib():
     else:
         # Copy to lib directory
         if os.path.exists('contrib/ptypes-2.1.1/lib/libptypes.a'):
-            subprocess.call(['cp', 'contrib/ptypes-2.1.1/lib/libptypes.a', 'contrib/lib/'])# Function to clean custom contrib libraries
+            subprocess.call(['cp', 'contrib/ptypes-2.1.1/lib/libptypes.a', 'contrib/lib/'])
+
+# Function to clean custom contrib libraries
 def clean_contrib():
     print('Cleaning custom contrib libraries...')
     subprocess.call(['make', 'clean'], cwd='contrib/libfidtrack')
-    subprocess.call(['make', 'clean'], cwd='contrib/WOscLib-00.09')
     subprocess.call(['make', 'clean'], cwd='contrib/ptypes-2.1.1')
     if os.path.exists('contrib/lib'):
         import shutil

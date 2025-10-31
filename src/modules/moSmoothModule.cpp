@@ -16,6 +16,10 @@ moSmoothModule::moSmoothModule() : moImageFilterModule8() {
 	this->properties["size"]->setMax(6);
 	this->properties["filter"] = new moProperty("median");
 	this->properties["filter"]->setChoices("median;gaussian;blur;blur_no_scale");
+
+	// Register filter parameters for auto-reprocessing
+	this->addFilterParameter("size");
+	this->addFilterParameter("filter");
 }
 
 moSmoothModule::~moSmoothModule() {

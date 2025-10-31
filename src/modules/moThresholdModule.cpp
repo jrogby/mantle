@@ -23,6 +23,13 @@ moThresholdModule::moThresholdModule() : moImageFilterModule(){
 	this->properties["type"] = new moProperty("binary");
 	this->properties["type"]->setChoices("binary;binary_inv;trunc;tozero;tozero_inv");
 
+	// Register filter parameters for auto-reprocessing
+	this->addFilterParameter("threshold");
+	this->addFilterParameter("adaptive");
+	this->addFilterParameter("block_size");
+	this->addFilterParameter("mode");
+	this->addFilterParameter("type");
+
 	// change the input/output type
 	this->setInputType(0, "cv::Mat");
 	this->setOutputType(0, "cv::Mat");

@@ -17,6 +17,10 @@ public:
 	virtual void update();
 	virtual void stop();
 
+	void setInputType(int n, const std::string &type);
+	void setOutputType(int n, const std::string &type);
+	void requestUpdate();
+
 protected:
 	moDataStream* input;
 	moDataStream* output;
@@ -26,6 +30,7 @@ protected:
 	virtual void applyFilter(cv::Mat &image)=0;
 	virtual void allocateBuffers();
 	virtual bool needBufferAllocation();
+	void addFilterParameter(const std::string &name);
 
 	bool need_update;
 };

@@ -29,15 +29,30 @@ moVideoModule::~moVideoModule() {
 }
 
 void moVideoModule::start() {
-	assert( this->video == NULL );
+	// Clean up existing video if already open
+	if (this->video != NULL) {
+		LOGM(MO_WARNING, "video already open, cleaning up before restart");
+		this->video->release();
+		delete this->video;
+		this->video = NULL;
+	}
+
 	LOGM(MO_TRACE, "start video");
-	this->video = new cv::VideoCapture(this->property("filename").asString().c_str());
+
+	std::string filename = this->property("filename").asString();
+	if (filename.empty()) {
+		LOGM(MO_ERROR, "no filename specified for video module");
+		return;
+	}
+
+	this->video = new cv::VideoCapture(filename.c_str());
 	if (!this->video->isOpened()) {
-		LOGM(MO_ERROR, "could not load video: " << this->property("filename").asString());
+		LOGM(MO_ERROR, "could not load video: " << filename);
 		delete this->video;
 		this->video = NULL;
 		return;
 	}
+
 	this->numframes = static_cast<int>(this->video->get(cv::CAP_PROP_FRAME_COUNT));
 	moModule::start();
 }
@@ -53,11 +68,19 @@ void moVideoModule::stop() {
 }
 
 void moVideoModule::update() {
+	// Guard against NULL video pointer (file failed to load)
+	if (this->video == NULL) {
+		LOGM(MO_WARNING, "video is not opened, skipping update");
+		return;
+	}
+
 	// push a new image on the stream
 	LOGM(MO_TRACE, "push a new image on the stream");
-	cv::Mat frame;
-	if (this->video->read(frame) && !frame.empty()) {
-		this->stream->push(&frame);
+	cv::Mat *frame = new cv::Mat();
+	if (this->video->read(*frame) && !frame->empty()) {
+		this->stream->push(frame);
+	} else {
+		delete frame;
 	}
 
 	if ( this->numframes-- > 0 )

@@ -44,6 +44,8 @@ var color_idle = null;
 var color_selected = null;
 var widgets_hover;
 var widgets;
+var last_click_time = 0;
+var last_click_widget = -1;
 
 //
 // Class that represent a connectivity of IO of a widget
@@ -55,7 +57,7 @@ var IOWidget = $.buildClass({
 		this.observers = pjs.ArrayList();
 		this.observers_idx = pjs.ArrayList();
 	},
-	
+
 	connect: function(_w, _idx) {
 		this.observers.add(_w);
 		this.observers_idx.add(_idx);
@@ -83,6 +85,8 @@ var Widget = $.buildClass({
 		this.gui = 0;
 		this.inputs = pjs.ArrayList();
 		this.outputs = pjs.ArrayList();
+		this.properties = {};
+		this.propertiesInfos = {};
 	},
 
 	getInputCount: function() {
@@ -181,17 +185,58 @@ var Widget = $.buildClass({
 
 	drawBox: function() {
 		var do_draw = false;
+		var header_height = textHeight(this.name) + 6;
+
+		// Calculate required height for properties
+		var prop_count = 0;
+		if (this.properties) {
+			for (var key in this.properties) {
+				if (key != 'x' && key != 'y') {  // Skip position properties
+					prop_count++;
+				}
+			}
+		}
+
+		// Adjust widget height based on content
+		var min_height = header_height + Math.max(
+			this.inputs.size() * 20,
+			this.outputs.size() * 20,
+			prop_count * 12 + 10
+		) + 10;
+
+		if (this.h < min_height) {
+			this.h = min_height;
+		}
 
 		// box
 		pjs.fill(204, 102, 0);
 		pjs.rect(this.x, this.y, this.w, this.h);
 
 		pjs.fill(250, 150, 50);
-		pjs.rect(this.x, this.y, this.w, textHeight(this.name) + 6);
+		pjs.rect(this.x, this.y, this.w, header_height);
 
 		// text
 		pjs.fill(255, 255, 255);
 		pjs.text(this.name, this.x + (this.w - textWidth(this.name)) / 2, this.y + textHeight(this.name) + 2);
+
+		// Draw properties in the middle of the widget (smaller text)
+		if (this.properties) {
+			var prop_y = this.y + header_height + 15;
+			for (var key in this.properties) {
+				if (key == 'x' || key == 'y') continue;  // Skip position properties
+
+				var value = String(this.properties[key]);
+				// Truncate long values
+				if (value.length > 12) {
+					value = value.substring(0, 10) + '..';
+				}
+
+				var prop_text = key + ': ' + value;
+				pjs.fill(220, 220, 220);
+				pjs.text(prop_text, this.x + 5, prop_y);
+				prop_y += 12;
+			}
+		}
 
 		// is widget is selected ?
 		if ( mo_widget_selected == this.name ) {
@@ -315,6 +360,17 @@ function widgetConnect(_out, _outidx, _in, _inidx) {
 	wout.outputs.get(parseInt(_outidx)).connect(win, parseInt(_inidx));
 }
 
+function widgetSetProperties(_name, _properties, _propertiesInfos) {
+	var w = widgetGet(_name);
+	if ( w == null ) {
+		console.log('widgetSetProperties: widget not found:', _name);
+		return;
+	}
+	console.log('Setting properties for widget:', _name, _properties);
+	w.properties = _properties;
+	w.propertiesInfos = _propertiesInfos;
+}
+
 function widgetCanvasResize(w, h) {
 	try {
 		pjs.size(w, h);
@@ -395,7 +451,7 @@ function configDraw() {
 				viewport_w = parseInt(args[1]);
 				viewport_h = parseInt(args[2]);
 				break;
-				
+
 			case 'color':
 				pjs.fill(parseInt(args[1]), parseInt(args[2]), parseInt(args[3]));
 				break;
@@ -504,7 +560,7 @@ function coolLine(x0, y0, x1, y1) {
 		pjs.line(xmid, y0, xmid, y1);
 		pjs.line(xmid, y1, x1, y1);
 	}
-	
+
 	/**
 	beginShape();
 	if ( x1 - delta < x0 + delta ) {
@@ -806,6 +862,23 @@ function gui_mousePressed() {
 				return;
 			}
 
+			// Check for double-click to edit properties
+			var current_time = new Date().getTime();
+			if (i == last_click_widget && (current_time - last_click_time) < 500) {
+				// Double-click detected - open property editor
+				console.log('Double-click detected on widget:', w.name);
+				if (typeof window.openPropertyEditor === 'function') {
+					window.openPropertyEditor(w);
+				} else {
+					console.error('openPropertyEditor function not found');
+				}
+				last_click_time = 0;
+				last_click_widget = -1;
+				return;
+			}
+			last_click_time = current_time;
+			last_click_widget = i;
+
 			// so, the widget is selected !
 			selected_widget = i;
 			selected_widget_x = pjs.mouseX - w.x;
@@ -818,6 +891,7 @@ function gui_mousePressed() {
 	selected_input_idx = -1;
 	selected_output_idx = -1;
 	selected_widget = -1;
+	last_click_widget = -1;
 	selectWidget(-1);
 }
 

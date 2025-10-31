@@ -8,6 +8,7 @@ MODULE_DECLARE(Dilate, "native", "Dilates the image (make bright regions bigger)
 moDilateModule::moDilateModule() {
 	MODULE_INIT();
 	this->properties["iterations"] = new moProperty(1);
+	this->addFilterParameter("iterations");
 
 	this->setInputType(0, "cv::Mat");
 	this->setOutputType(0, "cv::Mat");

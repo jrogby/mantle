@@ -19,7 +19,8 @@ void moFactory::init() {
 	REGISTER_MODULE(BackgroundSubtract);
 	REGISTER_MODULE(BinaryMask);
 	REGISTER_MODULE(BlobFinder)
-	REGISTER_MODULE(Calibration);
+	// TODO: Re-enable after migration to cv::Mat is complete
+	//REGISTER_MODULE(Calibration);
 	REGISTER_MODULE(Camera);
 	REGISTER_MODULE(Canny);
 	REGISTER_MODULE(Combine);
@@ -28,13 +29,15 @@ void moFactory::init() {
 	REGISTER_MODULE(Dump);
 	REGISTER_MODULE(Erode);
 	REGISTER_MODULE(EqualizeHist);
-	REGISTER_MODULE(FiducialFinder);
-	REGISTER_MODULE(FingerTipFinder);
+	// TODO: Re-enable after migration to cv::Mat is complete
+	//REGISTER_MODULE(FiducialFinder);
+	//REGISTER_MODULE(FingerTipFinder);
 	REGISTER_MODULE(GrayScale);
 	REGISTER_MODULE(GreedyBlobTracker);
 	REGISTER_MODULE(Highpass);
 	REGISTER_MODULE(Hsv);
-	REGISTER_MODULE(HuObjectFinder);
+	// TODO: Re-enable after migration to cv::Mat is complete
+	//REGISTER_MODULE(HuObjectFinder);
 	REGISTER_MODULE(Image);
 	REGISTER_MODULE(ImageDisplay);
 	REGISTER_MODULE(Invert);

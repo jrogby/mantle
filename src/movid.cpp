@@ -87,56 +87,52 @@ public:
 		this->is_internal = true;
 		this->input = new moDataStream("stream");
 		this->output_buffer = NULL;
-		this->properties["id"] = new moProperty(moModule::createId("WebStream"));
-		this->properties["scale"] = new moProperty(1);
-		this->declareInput(0, &this->input, new moDataStreamInfo(
-			"stream", "IplImage,IplImage8", "Image to stream on webbrowser"));
-		// FIXME: silence error message that's printed when a module in the web gui
-		//		  is clicked that doesn't output IplImages
+	this->properties["id"] = new moProperty(moModule::createId("WebStream"));
+	this->properties["scale"] = new moProperty(1);
+	this->declareInput(0, &this->input, new moDataStreamInfo(
+		"stream", "cv::Mat", "Image to stream on webbrowser"));
+	// FIXME: silence error message that's printed when a module in the web gui
+//		  is clicked that doesn't output cv::Mat images
+}	void stop() {
+	if ( this->output_buffer != NULL ) {
+		delete this->output_buffer;
+		this->output_buffer = NULL;
 	}
-
-	void stop() {
-		if ( this->output_buffer != NULL ) {
-			cvReleaseImage(&this->output_buffer);
-			this->output_buffer = NULL;
-		}
-		moModule::stop();
-	}
-
-	void notifyData(moDataStream *source) {
-		IplImage* src = (IplImage*)(this->input->getData());
+	moModule::stop();
+}	void notifyData(moDataStream *source) {
+		cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
 		if ( src == NULL )
 			return;
 		if ( this->output_buffer == NULL ||
-			 this->output_buffer->nChannels != src->nChannels ) {
+			 this->output_buffer->channels() != src->channels() ) {
 			if ( this->output_buffer != NULL )
-				cvReleaseImage(&this->output_buffer);
-			CvSize size = cvGetSize(src);
+				delete this->output_buffer;
+			cv::Size size = src->size();
 			size.width /= this->property("scale").asInteger();
 			size.height /= this->property("scale").asInteger();
-			this->output_buffer = cvCreateImage(size, src->depth, src->nChannels);
+			this->output_buffer = new cv::Mat(size, src->type());
 		}
 		this->notifyUpdate();
 	}
 
 	bool copy() {
-		IplImage *src;
+		cv::Mat *src;
 		if ( this->output_buffer == NULL || this->input == NULL )
 			return false;
 		this->input->lock();
-		src = (IplImage*)(this->input->getData());
-		if ( src == NULL || src->imageData == NULL ) {
+		src = static_cast<cv::Mat*>(this->input->getData());
+		if ( src == NULL || src->empty() ) {
 			this->input->unlock();
 			return false;
 		}
-		if ( this->output_buffer->nChannels != src->nChannels ) {
+		if ( this->output_buffer->channels() != src->channels() ) {
 			this->input->unlock();
 			return false;
 		}
 		if ( this->property("scale").asInteger() == 1 )
-			cvCopy(src, this->output_buffer);
+			src->copyTo(*this->output_buffer);
 		else
-			cvResize(src, this->output_buffer);
+			cv::resize(*src, *this->output_buffer, this->output_buffer->size());
 		this->input->unlock();
 		return true;
 	}
@@ -147,7 +143,7 @@ public:
 	virtual std::string getAuthor() { return ""; }
 
 	moDataStream *input;
-	IplImage* output_buffer;
+	cv::Mat* output_buffer;
 };
 
 struct chunk_req_state {
@@ -209,8 +205,7 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
 	long unsigned int outlen;
 	std::vector<uchar>outbuf;
 	std::vector<int> params;
-	IplImage* img;
-        std::vector<IplImage*> imgs;
+	cv::Mat* img;
 	bool convert = false;
 
 	when.tv_usec = state->delay * 1000;
@@ -234,30 +229,30 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
 		goto stream_trickle_end;
 	}
 
-	if ( img->nChannels == 3 )
-		cvCvtColor(img, img, CV_BGR2RGB);
+	if ( img->channels() == 3 )
+		cv::cvtColor(*img, *img, cv::COLOR_BGR2RGB);
 
-	// if the depth is not a 8, create a temporary image, and convert to 8 bytes depth
-	if ( img->depth != 8 ) {
+	// if the depth is not CV_8U, create a temporary image, and convert to 8 bytes depth
+	if ( img->depth() != CV_8U ) {
 		convert = true;
-		img = cvCreateImage(cvSize(img->width, img->height), IPL_DEPTH_8U, img->nChannels);
-		if ( img == NULL ) {
+		cv::Mat* temp_img = new cv::Mat(img->size(), CV_8UC(img->channels()));
+		if ( temp_img == NULL ) {
 			LOG(MO_ERROR, "stream: unable to create a new image");
 			goto stream_trickle_end;
 		}
-		cvConvertScale(state->stream->output_buffer, img, 255, 0);
+		state->stream->output_buffer->convertTo(*temp_img, CV_8U, 255, 0);
+		img = temp_img;
 	}
 
 	// convert the image to JPEG
-	params.push_back(CV_IMWRITE_JPEG_QUALITY);
+	params.push_back(cv::IMWRITE_JPEG_QUALITY);
 	params.push_back(100);
-	imgs.push_back(img);
-	cv::imencode(".jpg", imgs, outbuf, params);
+	cv::imencode(".jpg", *img, outbuf, params);
 	outlen = outbuf.size();
 
 	// release temporary image if created
 	if ( convert )
-		cvReleaseImage(&img);
+		delete img;
 
 	// create and send the buffer
 	evb = evbuffer_new();
@@ -1052,8 +1047,6 @@ void web_file(struct evhttp_request *req, void *arg) {
 		evhttp_add_header(req->output_headers, "Content-Type", "text/css");
 	else if ( strncmp(filename + strlen(filename) - 3, "png", 3) == 0 )
 		evhttp_add_header(req->output_headers, "Content-Type", "image/png");
-	else if ( strncmp(filename + strlen(filename) - 3, "swf", 3) == 0 )
-		evhttp_add_header(req->output_headers, "Content-Type", "application/x-shockwave-flash");
 	else
 		evhttp_add_header(req->output_headers, "Content-Type", "text/html");
 
@@ -1258,12 +1251,10 @@ int main(int argc, char **argv) {
 		evhttp_set_gencb(server, web_file, NULL);
 	}
 
-	// main loop
-	while ( want_quit == false ) {
-		// FIXME remove this hack !!!
-		cvWaitKey(g_config_delay);
-
-		// update pipeline
+// main loop
+while ( want_quit == false ) {
+	// FIXME remove this hack !!!
+	cv::waitKey(g_config_delay);		// update pipeline
 		if ( pipeline->isStarted() ) {
 			pipeline->poll();
 

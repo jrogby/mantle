@@ -18,6 +18,10 @@ moCannyModule::moCannyModule() : moImageFilterModule(){
 	this->properties["upper_threshold"]->setMin(0);
 	this->properties["upper_threshold"]->setMax(500);
 
+	// Register filter parameters for auto-reprocessing
+	this->addFilterParameter("lower_threshold");
+	this->addFilterParameter("upper_threshold");
+
 	this->setInputType(0, "cv::Mat");
 	this->setOutputType(0, "cv::Mat");
 }

@@ -36,6 +36,8 @@ var mo_host = null;
 var mo_port = '7500';
 var mo_slot_dialog = null;
 var mo_slot_action = 'load';
+var mo_properties_editing = false;
+var mo_current_properties_module = '';
 var pjs = null;
 
 function moModule(name) {
@@ -283,6 +285,12 @@ function mo_status() {
 
 		for ( key in data['status']['modules'] ) {
 			var infos = data['status']['modules'][key];
+
+			// Update widget properties for display in canvas
+			if ( widgetGet(key) != null ) {
+				widgetSetProperties(key, infos['properties'], infos['propertiesInfos']);
+			}
+
 			if ( typeof(infos['outputs']) != 'undefined' ) {
 				for ( idx in infos['outputs'] ) {
 					var output = infos['outputs'][idx];
@@ -312,9 +320,17 @@ function mo_properties(elem) {
 	if ( elem == '' ) {
 		$('#properties').html('');
 		$('#properties').slideUp('fast');
+		mo_current_properties_module = '';
 		mo_status();
 		return;
 	}
+
+	// Don't rebuild properties if we're already showing this module and user might be editing
+	if ( elem == mo_current_properties_module && mo_properties_editing ) {
+		return;
+	}
+
+	mo_current_properties_module = elem;
 
 	// ask for the status of the pipeline,
 	// filter on the UI we want, and contruct properties list.
@@ -389,22 +405,102 @@ function mo_properties(elem) {
 
 
 				//
-				// double
+				// integer (with optional min/max as number input)
 				//
-				} else if ( pinfo['type'] == 'double' ) {
-					var slider = $('<div></div>').slider().slider('option', 'value', value);
+				} else if ( pinfo['type'] == 'integer' ) {
+					var inputId = mo_uniq();
+					var input = $('<input></input>')
+						.attr('id', inputId)
+						.addClass('text ui-widget-content')
+						.attr('type', 'number')
+						.attr('value', value)
+						.css('width', '80px');
+
 					if ( typeof pinfo['min'] != 'undefined' )
-						slider.slider('option', 'min', pinfo['min']);
+						input.attr('min', pinfo['min']);
 					if ( typeof pinfo['max'] != 'undefined' )
-						slider.slider('option', 'max', pinfo['max']);
+						input.attr('max', pinfo['max']);
+
+					// Add event handlers for immediate update
 					var _p = property;
 					var _e = elem;
-					slider.bind('slidechange', function(event, ui) {
-							mo_set(_e, _p, ui.value);
+					input.on('focus', function() {
+						mo_properties_editing = true;
 					});
-					td.append(slider);
+					input.on('change', function() {
+						mo_set(_e, _p, this.value);
+					});
+					input.on('keyup', function() {
+						mo_set(_e, _p, this.value);
+					});
+					input.on('blur', function() {
+						mo_properties_editing = false;
+					});
 
+					td.append(input);				//
+				// double (with slider AND numeric input)
 				//
+				} else if ( pinfo['type'] == 'double' ) {
+					var inputId = mo_uniq();
+					var sliderId = mo_uniq();
+					var minVal = (typeof pinfo['min'] != 'undefined') ? pinfo['min'] : 0;
+					var maxVal = (typeof pinfo['max'] != 'undefined') ? pinfo['max'] : 100;
+
+					// Create numeric input
+					var input = $('<input></input>')
+						.attr('id', inputId)
+						.addClass('text ui-widget-content')
+						.attr('type', 'number')
+						.attr('step', '0.1')
+						.attr('min', minVal)
+						.attr('max', maxVal)
+						.attr('value', value)
+						.css({'width': '60px', 'margin-right': '10px'});
+
+					// Create slider
+					var slider = $('<div></div>')
+						.attr('id', sliderId)
+						.css({'display': 'inline-block', 'width': '150px', 'vertical-align': 'middle'})
+						.slider({
+							value: parseFloat(value),
+							min: minVal,
+							max: maxVal,
+							step: (maxVal - minVal) / 100
+						});
+
+					var _p = property;
+					var _e = elem;
+
+					// Sync slider to input
+					slider.on('slide slidechange', function(event, ui) {
+						mo_properties_editing = true;
+						$('#' + inputId).val(ui.value.toFixed(2));
+						mo_set(_e, _p, ui.value);
+					});
+
+					// Sync input to slider
+					input.on('focus', function() {
+						mo_properties_editing = true;
+					});
+					input.on('change', function() {
+						var val = parseFloat(this.value);
+						if (!isNaN(val)) {
+							$('#' + sliderId).slider('value', val);
+							mo_set(_e, _p, val);
+						}
+					});
+					input.on('keyup', function() {
+						var val = parseFloat(this.value);
+						if (!isNaN(val)) {
+							$('#' + sliderId).slider('value', val);
+							mo_set(_e, _p, val);
+						}
+					});
+					input.on('blur', function() {
+						mo_properties_editing = false;
+					});
+
+					td.append(input).append(slider);				//
 				// choice list, use a select
 				//
 				} else if ( typeof pinfo['choices'] != 'undefined' ) {
@@ -425,18 +521,37 @@ function mo_properties(elem) {
 					td.append(s);
 
 				//
-				// default case, use a simple input
+				// default case (string), use text input with change handler
 				//
 				} else {
-					td.append(
-						$('<input></input>')
+					var inputId = mo_uniq();
+					var input = $('<input></input>')
+						.attr('id', inputId)
 						.addClass('text ui-widget-content')
 						.attr('type', 'text')
 						.attr('value', value)
-						.attr('onblur', 'javascript:mo_set("'
-							+ elem + '", "' + property
-							+ '", this.value)')
-					);
+						.css('width', '200px');
+
+					var _p = property;
+					var _e = elem;
+
+					// Update on enter key or blur
+					input.on('focus', function() {
+						mo_properties_editing = true;
+					});
+					input.on('keypress', function(e) {
+						if (e.which == 13) { // Enter key
+							mo_set(_e, _p, this.value);
+							$(this).blur();
+						}
+					});
+
+					input.on('blur', function() {
+						mo_set(_e, _p, this.value);
+						mo_properties_editing = false;
+					});
+
+					td.append(input);
 				}
 
 				// add the property to the table
@@ -468,11 +583,27 @@ function mo_set(id) {
 		callback = arguments[arguments.length - 1];
 
 	for ( var i = 1; i < arguments.length; i += 2 ) {
-		url += '&name=' + arguments[i];
-		url += '&value=' + arguments[i+1];
+		url += '&name=' + encodeURIComponent(arguments[i]);
+		url += '&value=' + encodeURIComponent(arguments[i+1]);
 	}
 
 	$.get(url, function(data) {
+		if ( data['success'] == 1 ) {
+			// Visual feedback - briefly highlight the saved status
+			$('#toolbareport').html('✓ Saved').css('color', '#0f0').fadeIn(100);
+			setTimeout(function() {
+				$('#toolbareport').fadeOut(500, function() {
+					$(this).html('').css('color', '');
+				});
+			}, 1000);
+		} else {
+			$('#toolbareport').html('✗ Error: ' + data['message']).css('color', '#f00').fadeIn(100);
+			setTimeout(function() {
+				$('#toolbareport').fadeOut(500, function() {
+					$(this).html('').css('color', '');
+				});
+			}, 3000);
+		}
 		if ( callback != null )
 			callback();
 	});
@@ -520,67 +651,267 @@ function mo_select(elem) {
 	mo_gui_cancel();
 }
 
+function openPropertyEditor(widget) {
+	console.log('openPropertyEditor called with widget:', widget.name);
+	var elem = widget.name;
+
+	// Build property editor dialog
+	$.get(mo_baseurl + '/pipeline/status', function(data) {
+		console.log('Got pipeline status for property editor');
+		for ( key in data['status']['modules'] ) {
+			if ( key != elem )
+				continue;
+
+			console.log('Building property editor for module:', elem);
+			// extract info about our module
+			infos = data['status']['modules'][key];
+
+			// all elements will be in a table, prepare it
+			var table = $('<table></table>').css({'width': '100%', 'border-collapse': 'collapse'});
+
+			// Add header
+			table.append($('<tr></tr>')
+				.append($('<th></th>').html('Property').css({'text-align': 'left', 'padding': '5px', 'border-bottom': '1px solid #ccc'}))
+				.append($('<th></th>').html('Value').css({'text-align': 'left', 'padding': '5px', 'border-bottom': '1px solid #ccc'}))
+			);
+
+			// enumerate properties
+			for ( var property in infos['properties'] ) {
+				if (property == 'x' || property == 'y') continue; // Skip position
+
+				var tr = $('<tr></tr>').css({'border-bottom': '1px solid #eee'});
+				var td = $('<td></td>').css({'padding': '8px'});
+
+				// add the label into the table
+				value = infos['properties'][property];
+				tr.append($('<td></td>')
+					.css({'padding': '8px', 'font-weight': 'bold'})
+					.html(property)
+				);
+
+				// extract properties infos
+				pinfo = infos['propertiesInfos'][property];
+
+				//
+				// bool
+				//
+				if ( pinfo['type'] == 'bool' ) {
+					var uniq = mo_uniq();
+					var input =
+						$('<input></input>')
+						.attr('id', uniq)
+						.attr('type', 'checkbox')
+						.attr('checked', value=='true'?'checked':'')
+						.attr('onchange', 'javascript:mo_set("'
+							+ elem + '", "' + property
+							+ '", this.checked ? "true" : "false", function() { mo_status(); })');
+					td.append(input);
+					td.append(
+						$('<label></label>')
+						.attr('for', uniq)
+						.html(' Activate')
+					);
+
+
+				//
+				// integer (with optional min/max as number input)
+				//
+				} else if ( pinfo['type'] == 'integer' ) {
+					var inputId = mo_uniq();
+					var input = $('<input></input>')
+						.attr('id', inputId)
+						.addClass('text ui-widget-content')
+						.attr('type', 'number')
+						.attr('value', value)
+						.css('width', '150px');
+
+					if ( typeof pinfo['min'] != 'undefined' )
+						input.attr('min', pinfo['min']);
+					if ( typeof pinfo['max'] != 'undefined' )
+						input.attr('max', pinfo['max']);
+
+					// Add event handlers for immediate update
+					var _p = property;
+					var _e = elem;
+					input.on('change', function() {
+						mo_set(_e, _p, this.value, function() { mo_status(); });
+					});
+					input.on('keyup', function() {
+						mo_set(_e, _p, this.value, function() { mo_status(); });
+					});
+
+					td.append(input);
+
+				//
+				// double (with slider AND numeric input)
+				//
+				} else if ( pinfo['type'] == 'double' ) {
+					var inputId = mo_uniq();
+					var sliderId = mo_uniq();
+					var minVal = (typeof pinfo['min'] != 'undefined') ? pinfo['min'] : 0;
+					var maxVal = (typeof pinfo['max'] != 'undefined') ? pinfo['max'] : 100;
+
+					// Create numeric input
+					var input = $('<input></input>')
+						.attr('id', inputId)
+						.addClass('text ui-widget-content')
+						.attr('type', 'number')
+						.attr('step', '0.1')
+						.attr('min', minVal)
+						.attr('max', maxVal)
+						.attr('value', value)
+						.css({'width': '80px', 'margin-right': '10px'});
+
+					// Create slider
+					var slider = $('<div></div>')
+						.attr('id', sliderId)
+						.css({'display': 'inline-block', 'width': '200px', 'vertical-align': 'middle'})
+						.slider({
+							value: parseFloat(value),
+							min: minVal,
+							max: maxVal,
+							step: (maxVal - minVal) / 100
+						});
+
+					var _p = property;
+					var _e = elem;
+
+					// Sync slider to input
+					slider.on('slide slidechange', function(event, ui) {
+						$('#' + inputId).val(ui.value.toFixed(2));
+						mo_set(_e, _p, ui.value, function() { mo_status(); });
+					});
+
+					// Sync input to slider
+					input.on('change', function() {
+						var val = parseFloat(this.value);
+						if (!isNaN(val)) {
+							$('#' + sliderId).slider('value', val);
+							mo_set(_e, _p, val, function() { mo_status(); });
+						}
+					});
+					input.on('keyup', function() {
+						var val = parseFloat(this.value);
+						if (!isNaN(val)) {
+							$('#' + sliderId).slider('value', val);
+							mo_set(_e, _p, val, function() { mo_status(); });
+						}
+					});
+
+					td.append(input).append(slider);
+
+				//
+				// choice list, use a select
+				//
+				} else if ( typeof pinfo['choices'] != 'undefined' ) {
+					var s = $('<select></select>')
+						.addClass('ui-widget ui-widget-content')
+						.css('width', '150px')
+						.attr('onchange', 'javascript:mo_set("'
+							+ elem + '", "' + property
+							+ '", this.value, function() { mo_status(); })')
+					var choices = pinfo['choices'].split(';');
+					for ( var i = 0; i < choices.length; i++ ) {
+						choice = choices[i];
+						s.append($('<option></option>')
+							.attr('value', choice)
+							.attr('selected', value == choice?'selected':'')
+							.html(choice)
+						);
+					}
+					td.append(s);
+
+				//
+				// default case (string), use text input with change handler
+				//
+				} else {
+					var inputId = mo_uniq();
+					var input = $('<input></input>')
+						.attr('id', inputId)
+						.addClass('text ui-widget-content')
+						.attr('type', 'text')
+						.attr('value', value)
+						.css('width', '250px');
+
+					var _p = property;
+					var _e = elem;
+
+					// Update on enter key or blur
+					input.on('keypress', function(e) {
+						if (e.which == 13) { // Enter key
+							mo_set(_e, _p, this.value, function() { mo_status(); });
+							$(this).blur();
+						}
+					});
+
+					input.on('blur', function() {
+						mo_set(_e, _p, this.value, function() { mo_status(); });
+					});
+
+					td.append(input);
+				}
+
+				// add the property to the table
+				tr.append(td);
+				table.append(tr);
+			}
+
+			// Create dialog
+			var dialogDiv = $('<div></div>').append(table);
+			dialogDiv.dialog({
+				title: 'Edit Properties: ' + elem,
+				modal: true,
+				width: 500,
+				maxHeight: 600,
+				buttons: {
+					'Close': function() {
+						$(this).dialog('close');
+						$(this).remove();
+					}
+				}
+			});
+		}
+	});
+}
+
 function mo_gui_cancel() {
-	var base = document.getElementById('flashgui');
+	var base = document.getElementById('modulegui');
 	if ( base )
 		base.parentNode.removeChild(base);
 }
 
 function mo_gui(elem, is_update) {
-	/**
-	$.get(mo_baseurl + '/pipeline/gui?objectname=' + elem, function(data) {
-		widgetConfigure(data, is_update);
-	});
-	**/
+	// Flash-based GUI has been removed (Flash deprecated since 2020)
+	// TODO: Implement HTML5/Canvas-based GUI for module visualization
 
 	// toggle GUI
-	var base = document.getElementById('flashgui');
+	var base = document.getElementById('modulegui');
 	if ( base ) {
 		base.parentNode.removeChild(base);
 		return;
 	}
 
-	// construct basics parameters
-	var src = mo_baseurl + '/gui/flashgui.swf?objectname=' + elem;
-	var flashvars = [
-		'objectname=', encodeURIComponent(elem),
-		'&ip=', mo_host,
-		'&port=', mo_port
-	].join('');
-
-	// Internet explorer support
-	base = document.createElement('OBJECT');
-	base.setAttribute('id', 'flashgui');
-	base.setAttribute('width', '640');
-	base.setAttribute('height', '480');
-	param = document.createElement('PARAM');
-	param.setAttribute('name', 'movie');
-	param.setAttribute('value', src);
-	base.appendChild(param);
-	param = document.createElement('PARAM');
-	param.setAttribute('name', 'FlashVars');
-	param.setAttribute('value', flashvars);
-	base.appendChild(param);
-	param = document.createElement('PARAM');
-	param.setAttribute('name', 'allowFullScreen');
-	param.setAttribute('value', 'true');
-	base.appendChild(param);
-
-	// Firefox support
-	embed = document.createElement('EMBED');
-	embed.setAttribute('src', src);
-	embed.setAttribute('flashvars', flashvars);
-	embed.setAttribute('allowfullscreen', 'true');
-	embed.setAttribute('width', '640');
-	embed.setAttribute('height', '480');
-	base.appendChild(embed);
+	// Show a message that GUI is not yet implemented
+	base = document.createElement('DIV');
+	base.setAttribute('id', 'modulegui');
+	base.setAttribute('class', 'gui-placeholder');
+	base.innerHTML = '<h3>Module GUI</h3><p>Module: ' + elem + '</p>' +
+		'<p><em>Note: The Flash-based GUI has been removed. ' +
+		'An HTML5-based visualization GUI is planned for future implementation.</em></p>' +
+		'<p>Use the pipeline controls and property editors instead.</p>';
 
 	document.body.appendChild(base);
-	$('#flashgui').dialog({
+	$('#modulegui').dialog({
 		modal: true,
-		width: 660,
-		height: 480,
-		title: elem + '\'s GUI',
+		width: 500,
+		height: 300,
+		title: elem + ' - Module GUI',
+		buttons: {
+			'Close': function() {
+				$(this).dialog('close');
+				mo_gui_cancel();
+			}
+		}
 	});
 }
 
@@ -651,4 +982,6 @@ function mo_layout() {
 // once our document is loaded, load our software.
 $(document).ready(function() {
 	mo_bootstrap();
+	// Make openPropertyEditor globally accessible
+	window.openPropertyEditor = openPropertyEditor;
 });

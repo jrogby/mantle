@@ -6,6 +6,13 @@
 
 LOG_DECLARE("ImageFilter");
 
+// Callback function for property changes - triggers reprocessing
+static void imagefilter_property_changed(moProperty *property, void *userdata) {
+	moImageFilterModule *module = static_cast<moImageFilterModule*>(userdata);
+	// Trigger reprocessing by calling the module's public method
+	module->requestUpdate();
+}
+
 moImageFilterModule::moImageFilterModule() :
 	moModule(MO_MODULE_OUTPUT|MO_MODULE_INPUT)
 {
@@ -67,6 +74,29 @@ void moImageFilterModule::allocateBuffers() {
 	this->output_buffer = new cv::Mat(src->size(), src->type());
 }
 
+void moImageFilterModule::addFilterParameter(const std::string &name) {
+	// Add a callback to the named property to trigger reprocessing
+	if ( this->properties.find(name) != this->properties.end() ) {
+		this->properties[name]->addCallback(imagefilter_property_changed, this);
+	}
+}
+
+void moImageFilterModule::setInputType(int n, const std::string &type) {
+	if ( n == 0 && this->input != NULL )
+		this->input->setFormat(type);
+}
+
+void moImageFilterModule::setOutputType(int n, const std::string &type) {
+	if ( n == 0 && this->output != NULL )
+		this->output->setFormat(type);
+}
+
+void moImageFilterModule::requestUpdate() {
+	// Public method to trigger reprocessing
+	// This is called when properties change
+	this->notifyUpdate();
+}
+
 void moImageFilterModule::update() {
 	cv::Mat src_copy;
 
@@ -82,15 +112,10 @@ void moImageFilterModule::update() {
 		src_copy = src->clone();
 		this->input->unlock();
 
-		// apply the filter (modifies src_copy or uses output_buffer)
+		// apply the filter (writes result to output_buffer)
 		this->applyFilter(src_copy);
 
-		// Copy result to output_buffer if filter modified src_copy
-		if ( this->output_buffer != NULL ) {
-			src_copy.copyTo(*this->output_buffer);
-		}
-
-		// push the new data
+		// push the filtered data
 		this->output_dispatcher->push(this->output_buffer);
 	} else {
 		this->input->unlock();

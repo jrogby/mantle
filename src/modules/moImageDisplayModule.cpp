@@ -21,7 +21,7 @@ moImageDisplayModule::moImageDisplayModule() : moModule(MO_MODULE_INPUT) {
 
 	// declare inputs
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"image", "IplImage,IplImage8", "Show image stream in a window"));
+			"image", "cv::Mat", "Show image stream in a window"));
 
 	// declare properties
 	std::ostringstream oss;

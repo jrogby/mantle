@@ -3,6 +3,7 @@
 #define MO_TUIO2_MODULE_H
 
 #include <string>
+#include <lo/lo.h>
 #include "../moModule.h"
 #include "../moOSC.h"
 
@@ -23,8 +24,8 @@ private:
 	moDataStream *input;
 	moOSC *osc;
 
-	bool packBlob(WOscBundle *bundle);
-	bool packFiducial(WOscBundle *bundle);
+	bool packBlob(lo_bundle bundle);
+	bool packFiducial(lo_bundle bundle);
 	int probe();
 
 	int frame;

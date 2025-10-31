@@ -8,6 +8,7 @@ MODULE_DECLARE(Erode, "native", "Erodes the image (make bright regions smaller)"
 moErodeModule::moErodeModule() {
 	MODULE_INIT();
 	this->properties["iterations"] = new moProperty(1);
+	this->addFilterParameter("iterations");
 
 	this->setInputType(0, "cv::Mat");
 	this->setOutputType(0, "cv::Mat");

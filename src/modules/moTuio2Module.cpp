@@ -21,6 +21,7 @@
 #include <sstream>
 #include <list>
 #include <assert.h>
+#include <lo/lo.h>
 
 #include "moTuio2Module.h"
 #include "../moLog.h"
@@ -76,8 +77,6 @@ void moTuio2Module::stop() {
 void moTuio2Module::notifyData(moDataStream *input) {
 	moDataGenericList::iterator it;
 	moDataGenericList *list;
-	WOscBundle *bundle;
-	WOscMessage *msg;
 	std::string implements;
 	int format;
 	bool ret = false,
@@ -93,18 +92,18 @@ void moTuio2Module::notifyData(moDataStream *input) {
 	// lock input to ensure data will be not be modified
 	this->input->lock();
 
-	// create OSC bundle
-	bundle = new WOscBundle();
+	// create OSC bundle using liblo
+	lo_bundle bundle = lo_bundle_new(LO_TT_IMMEDIATE);
 
 	// append frame message
-	msg = new WOscMessage("/tuio2/frm");
-	msg->Add(this->frame++);
-	msg->Add((int)moUtils::time());
-	msg->Add("movid"); // FIXME add a config.h, and use this value
-	bundle->Add(msg);
+	lo_message frm_msg = lo_message_new();
+	lo_message_add_int32(frm_msg, this->frame++);
+	lo_message_add_int32(frm_msg, (int)moUtils::time());
+	lo_message_add_string(frm_msg, "movid"); // FIXME add a config.h, and use this value
+	lo_bundle_add_message(bundle, "/tuio2/frm", frm_msg);
 
 	// append alive blob/object/...
-	msg = new WOscMessage("/tuio2/alv");
+	lo_message alv_msg = lo_message_new();
 	list = (moDataGenericList *)this->input->getData();
 	for ( it = list->begin(); it != list->end(); it++ ) {
 
@@ -118,7 +117,7 @@ void moTuio2Module::notifyData(moDataStream *input) {
 
 		// item is tracked, we can safely use blob_id
 		id_blob = (*it)->properties["blob_id"]->asInteger();
-		msg->Add(id_blob);
+		lo_message_add_int32(alv_msg, id_blob);
 
 		// use this loop to determine if we must send link relation
 
@@ -133,7 +132,7 @@ void moTuio2Module::notifyData(moDataStream *input) {
 			}
 		}
 	}
-	bundle->Add(msg);
+	lo_bundle_add_message(bundle, "/tuio2/alv", alv_msg);
 
 	// pack every item into the bundle
 	// (format have already been checked at setInput()
@@ -150,12 +149,12 @@ void moTuio2Module::notifyData(moDataStream *input) {
 		ids_blob.unique();
 
 		// send alive message only for item who have relation
-		msg = new WOscMessage("/tuio2/ala");
+		lo_message ala_msg = lo_message_new();
 		for ( it_parent = ids_parent.begin(); it_parent != ids_parent.end(); it_parent++ )
-			msg->Add(map_node_blob[*it_parent]);
+			lo_message_add_int32(ala_msg, map_node_blob[*it_parent]);
 		for ( it_blob = ids_blob.begin(); it_blob != ids_blob.end(); it_blob++ )
-			msg->Add(*it_blob);
-		bundle->Add(msg);
+			lo_message_add_int32(ala_msg, *it_blob);
+		lo_bundle_add_message(bundle, "/tuio2/ala", ala_msg);
 
 		// now send relation with coa message
 		for ( it_parent = ids_parent.begin(); it_parent != ids_parent.end(); it_parent++ ) {
@@ -163,9 +162,9 @@ void moTuio2Module::notifyData(moDataStream *input) {
 			id_parent = map_node_blob[*it_parent];
 
 			// create the coa message, and add the parent blob_id
-			msg = new WOscMessage("/tuio2/coa");
-			msg->Add(id_parent);
-			msg->Add(0); // FIXME slot
+			lo_message coa_msg = lo_message_new();
+			lo_message_add_int32(coa_msg, id_parent);
+			lo_message_add_int32(coa_msg, 0); // FIXME slot
 
 			// now add all children of this current parent
 			for ( it = list->begin(); it != list->end(); it++ ) {
@@ -177,10 +176,10 @@ void moTuio2Module::notifyData(moDataStream *input) {
 				id_parent = (*it)->properties["parent_node_id"]->asInteger();
 				if ( id_parent != *it_parent )
 					continue;
-				msg->Add((*it)->properties["blob_id"]->asInteger());
+				lo_message_add_int32(coa_msg, (*it)->properties["blob_id"]->asInteger());
 			}
 
-			bundle->Add(msg);
+			lo_bundle_add_message(bundle, "/tuio2/coa", coa_msg);
 		}
 
 	}
@@ -190,61 +189,57 @@ void moTuio2Module::notifyData(moDataStream *input) {
 
 	// send only if packing is done correctly
 	if ( ret )
-		this->osc->send(bundle);
+		this->osc->sendBundle(bundle);
 
-	delete bundle;
+	lo_bundle_free_messages(bundle);
 }
 
-bool moTuio2Module::packBlob(WOscBundle *bundle) {
+bool moTuio2Module::packBlob(lo_bundle bundle) {
 	moDataGenericList::iterator it;
 	moDataGenericList *list;
-	WOscMessage *msg;
 
 	list = (moDataGenericList *)this->input->getData();
 	for ( it = list->begin(); it != list->end(); it++ ) {
-		// format is /tuio2/ptr s_id tu_id c_id x_pos y_pos width press [x_vel y_vel m_acc] 
-		msg = new WOscMessage("/tuio2/ptr");
-		msg->Add((*it)->properties["blob_id"]->asInteger());	// s_id
-		msg->Add(1);											// tu_id (default right index)
-		msg->Add((*it)->properties["blob_id"]->asInteger());	// c_id
-		msg->Add((float)(*it)->properties["x"]->asDouble());	// x_pos
-		msg->Add((float)(*it)->properties["y"]->asDouble());	// y_pos
-		msg->Add(0);											// width
-		msg->Add(1);											// press (1=pressed)
-		bundle->Add(msg);
+		// format is /tuio2/ptr s_id tu_id c_id x_pos y_pos width press [x_vel y_vel m_acc]
+		lo_message ptr_msg = lo_message_new();
+		lo_message_add_int32(ptr_msg, (*it)->properties["blob_id"]->asInteger());	// s_id
+		lo_message_add_int32(ptr_msg, 1);											// tu_id (default right index)
+		lo_message_add_int32(ptr_msg, (*it)->properties["blob_id"]->asInteger());	// c_id
+		lo_message_add_float(ptr_msg, (float)(*it)->properties["x"]->asDouble());	// x_pos
+		lo_message_add_float(ptr_msg, (float)(*it)->properties["y"]->asDouble());	// y_pos
+		lo_message_add_int32(ptr_msg, 0);											// width
+		lo_message_add_int32(ptr_msg, 1);											// press (1=pressed)
+		lo_bundle_add_message(bundle, "/tuio2/ptr", ptr_msg);
 
 		if ( moUtils::inList("size", (*it)->properties["implements"]->asString()) ) {
-			msg = new WOscMessage("/tuio2/bnd");
-			msg->Add((*it)->properties["blob_id"]->asInteger());	// s_id
-			msg->Add((float)(*it)->properties["x"]->asDouble());	// x_pos
-			msg->Add((float)(*it)->properties["y"]->asDouble());	// y_pos
-			msg->Add((float)0);										// angle
-			msg->Add((float)(*it)->properties["width"]->asDouble());	// width
-			msg->Add((float)(*it)->properties["height"]->asDouble());	// height
-			msg->Add((float)1.0);									// area (FIXME)
-			bundle->Add(msg);
+			lo_message bnd_msg = lo_message_new();
+			lo_message_add_int32(bnd_msg, (*it)->properties["blob_id"]->asInteger());	// s_id
+			lo_message_add_float(bnd_msg, (float)(*it)->properties["x"]->asDouble());	// x_pos
+			lo_message_add_float(bnd_msg, (float)(*it)->properties["y"]->asDouble());	// y_pos
+			lo_message_add_float(bnd_msg, 0.f);											// angle
+			lo_message_add_float(bnd_msg, (float)(*it)->properties["width"]->asDouble());	// width
+			lo_message_add_float(bnd_msg, (float)(*it)->properties["height"]->asDouble());	// height
+			lo_message_add_float(bnd_msg, 1.0f);										// area (FIXME)
+			lo_bundle_add_message(bundle, "/tuio2/bnd", bnd_msg);
 		}
 	}
 
 	return true;
-}
-
-bool moTuio2Module::packFiducial(WOscBundle *bundle) {
+}bool moTuio2Module::packFiducial(lo_bundle bundle) {
 	moDataGenericList::iterator it;
 	moDataGenericList *list;
-	WOscMessage *msg;
 
 	list = (moDataGenericList *)this->input->getData();
 	for ( it = list->begin(); it != list->end(); it++ ) {
 		// format is /tuio2/tok s_id tu_id c_id x_pos y_pos angle [x_vel y_vel a_vel m_acc r_acc]
-		msg = new WOscMessage("/tuio2/tok");
-		msg->Add((*it)->properties["blob_id"]->asInteger());	// s_id
-		msg->Add((*it)->properties["blob_id"]->asInteger());	// tu_id
-		msg->Add((*it)->properties["blob_id"]->asInteger());	// c_id
-		msg->Add((float)(*it)->properties["x"]->asDouble());	// x_pos
-		msg->Add((float)(*it)->properties["y"]->asDouble());	// y_pos
-		msg->Add((float)(*it)->properties["angle"]->asDouble());// y_pos
-		bundle->Add(msg);
+		lo_message tok_msg = lo_message_new();
+		lo_message_add_int32(tok_msg, (*it)->properties["blob_id"]->asInteger());	// s_id
+		lo_message_add_int32(tok_msg, (*it)->properties["blob_id"]->asInteger());	// tu_id
+		lo_message_add_int32(tok_msg, (*it)->properties["blob_id"]->asInteger());	// c_id
+		lo_message_add_float(tok_msg, (float)(*it)->properties["x"]->asDouble());	// x_pos
+		lo_message_add_float(tok_msg, (float)(*it)->properties["y"]->asDouble());	// y_pos
+		lo_message_add_float(tok_msg, (float)(*it)->properties["angle"]->asDouble());// angle
+		lo_bundle_add_message(bundle, "/tuio2/tok", tok_msg);
 	}
 
 	return true;

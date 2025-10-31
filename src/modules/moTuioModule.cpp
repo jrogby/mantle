@@ -1,6 +1,6 @@
 
 //
-// TUIO Module, supporting GenericTouch and GenericFiducial 
+// TUIO Module, supporting GenericTouch and GenericFiducial
 //
 // Specifications : http://tuio.org/?specification
 //
@@ -27,6 +27,7 @@
 
 #include <sstream>
 #include <assert.h>
+#include <lo/lo.h>
 
 #include "moTuioModule.h"
 #include "../moLog.h"
@@ -82,7 +83,6 @@ void moTuioModule::stop() {
 }
 
 void moTuioModule::notifyData(moDataStream *input) {
-	WOscBundle *bundle = NULL;
 	moDataGenericList::iterator it;
 	moDataGenericList *list;
 
@@ -117,72 +117,76 @@ void moTuioModule::notifyData(moDataStream *input) {
 	else
 		osc_path = "/tuio/2Dcur";
 
+	// Create bundle using liblo
+	lo_bundle bundle = lo_bundle_new(LO_TT_IMMEDIATE);
+	lo_address addr = this->osc->getAddress();
+
 	//
 	// Alive message
 	//
 
-	bundle = new WOscBundle();
-	WOscMessage *msg = new WOscMessage(osc_path.c_str());
-	msg->Add("alive");
+	lo_message alive_msg = lo_message_new();
+	lo_message_add_string(alive_msg, "alive");
 
 	for ( it = list->begin(); it != list->end(); it++ ) {
 		assert(moUtils::inList("tracked", (*it)->properties["implements"]->asString()));
 		assert(moUtils::inList("pos", (*it)->properties["implements"]->asString()));
-		msg->Add((*it)->properties["blob_id"]->asInteger());
+		lo_message_add_int32(alive_msg, (*it)->properties["blob_id"]->asInteger());
 	}
 
-	bundle->Add(msg);
+	lo_bundle_add_message(bundle, osc_path.c_str(), alive_msg);
 
 	//
 	// Set message
 	//
 
 	for ( it = list->begin(); it != list->end(); it++ ) {
-		msg = new WOscMessage(osc_path.c_str());
-		msg->Add("set");
+		lo_message set_msg = lo_message_new();
+		lo_message_add_string(set_msg, "set");
+
 		if ( this->type == TUIO_2DOBJ ) {
 			// /tuio/2Dobj set s i x y a X Y A m r
-			msg->Add((*it)->properties["blob_id"]->asInteger()); // class id
-			msg->Add((*it)->properties["fiducial_id"]->asInteger()); // class id
-			msg->Add((float)(*it)->properties["x"]->asDouble()); // x
-			msg->Add((float)(*it)->properties["y"]->asDouble()); // y
-			msg->Add((float)(*it)->properties["angle"]->asDouble()); // a
-			msg->Add((float)0.); // X
-			msg->Add((float)0.); // Y
-			msg->Add((float)0.); // A
-			msg->Add((float)0.); // m
-			msg->Add((float)0.); // r
+			lo_message_add_int32(set_msg, (*it)->properties["blob_id"]->asInteger()); // session id
+			lo_message_add_int32(set_msg, (*it)->properties["fiducial_id"]->asInteger()); // class id
+			lo_message_add_float(set_msg, (float)(*it)->properties["x"]->asDouble()); // x
+			lo_message_add_float(set_msg, (float)(*it)->properties["y"]->asDouble()); // y
+			lo_message_add_float(set_msg, (float)(*it)->properties["angle"]->asDouble()); // a
+			lo_message_add_float(set_msg, 0.f); // X
+			lo_message_add_float(set_msg, 0.f); // Y
+			lo_message_add_float(set_msg, 0.f); // A
+			lo_message_add_float(set_msg, 0.f); // m
+			lo_message_add_float(set_msg, 0.f); // r
 		} else if ( this->type == TUIO_2DCUR ) {
 			// /tuio/2Dcur set s x y X Y m
-			msg->Add((*it)->properties["blob_id"]->asInteger()); // class id
-			msg->Add((float)(*it)->properties["x"]->asDouble()); // x
-			msg->Add((float)(*it)->properties["y"]->asDouble()); // y
-			msg->Add((float)0.); // X
-			msg->Add((float)0.); // Y
-			msg->Add((float)0.); // m
+			lo_message_add_int32(set_msg, (*it)->properties["blob_id"]->asInteger()); // session id
+			lo_message_add_float(set_msg, (float)(*it)->properties["x"]->asDouble()); // x
+			lo_message_add_float(set_msg, (float)(*it)->properties["y"]->asDouble()); // y
+			lo_message_add_float(set_msg, 0.f); // X
+			lo_message_add_float(set_msg, 0.f); // Y
+			lo_message_add_float(set_msg, 0.f); // m
 			if ( this->property("sendsize").asBool()
 				&& moUtils::inList("size", (*it)->properties["implements"]->asString())
 			) {
-				msg->Add((float)(*it)->properties["width"]->asDouble()); // w
-				msg->Add((float)(*it)->properties["height"]->asDouble()); // h
+				lo_message_add_float(set_msg, (float)(*it)->properties["width"]->asDouble()); // w
+				lo_message_add_float(set_msg, (float)(*it)->properties["height"]->asDouble()); // h
 			}
 		}
-		bundle->Add(msg);
+		lo_bundle_add_message(bundle, osc_path.c_str(), set_msg);
 	}
 
 	//
 	// Frame sequence message
 	//
 
-	msg = new WOscMessage(osc_path.c_str());
-	msg->Add("fseq");
-	msg->Add(this->fseq++);
-	bundle->Add(msg);
+	lo_message fseq_msg = lo_message_new();
+	lo_message_add_string(fseq_msg, "fseq");
+	lo_message_add_int32(fseq_msg, this->fseq++);
+	lo_bundle_add_message(bundle, osc_path.c_str(), fseq_msg);
 
-    LOGM(MO_TRACE, "Sending OSC bundle");
-	this->osc->send(bundle);
+	LOGM(MO_TRACE, "Sending OSC bundle");
+	this->osc->sendBundle(bundle);
 
-	delete bundle;
+	lo_bundle_free_messages(bundle);
 
 	this->input->unlock();
 	LOGM(MO_TRACE, "TUIO done");
