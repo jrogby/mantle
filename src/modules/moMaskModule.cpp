@@ -2,9 +2,9 @@
 #include <assert.h>
 #include "moMaskModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Mask, "native", "Mask Description");
+MODULE_DECLARE(Mask, "native", "Masks the image with a mask loaded from 'filename': pixels are bitwise ANDed, so black areas of the mask become black. Mask must match the input's size and channels; set 'saveas' to save the current input frame (e.g. to paint a mask from it).");
 
 void internal_saveas_cb(moProperty *prop, void *_inst) {
 	moMaskModule *inst = static_cast<moMaskModule*> (_inst);
@@ -22,9 +22,9 @@ moMaskModule::moMaskModule() : moImageFilterModule(){
 	MODULE_INIT();
 
 	// declare properties
-	this->properties["saveas"] = new moProperty("");
+	this->properties["saveas"] = new moProperty("", "Save the current input frame to this file path");
 	this->properties["saveas"]->addCallback(internal_saveas_cb, this);
-	this->properties["filename"] = new moProperty("");
+	this->properties["filename"] = new moProperty("", "Path of the mask image file (black = masked out)");
 	this->properties["filename"]->addCallback(maskfileChangedCallback, this);
 
 	this->mask_buffer = NULL;

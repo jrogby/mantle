@@ -1,0 +1,12 @@
+# title: Eye tracker 2 + face detector
+# description: EyeTracker2 fed by a separate FaceDetector (shares one detector with other modules; detector markers off).
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create EyeTracker2 eyes
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 eyes 0
+pipeline connect faces 1 eyes 1
+pipeline connect eyes 0 out 0
+pipeline set faces markers 0
+pipeline set out name "Eye tracker 2 (FaceDetector)"

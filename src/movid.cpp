@@ -27,9 +27,14 @@
 #include <sstream>
 #include <string>
 #include <map>
+#include <vector>
+#include <fstream>
+#include <algorithm>
+#include <cctype>
+#include <dirent.h>
 
 // opencv (for cvWaitKey)
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
 // JSON - using system cJSON library
 #include <cjson/cJSON.h>
@@ -62,6 +67,7 @@ static struct event_base *base = NULL;
 static bool config_detach = false;
 static bool config_syslog = false;
 static bool config_httpserver = true;
+static int config_port = 7500;
 static bool test_mode = false;
 static std::string config_pipelinefn = "";
 static std::string config_guidir = MO_GUIDIR;
@@ -100,24 +106,12 @@ public:
 	}
 	moModule::stop();
 }	void notifyData(moDataStream *source) {
-		cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
-		if ( src == NULL )
-			return;
-		if ( this->output_buffer == NULL ||
-			 this->output_buffer->channels() != src->channels() ) {
-			if ( this->output_buffer != NULL )
-				delete this->output_buffer;
-			cv::Size size = src->size();
-			size.width /= this->property("scale").asInteger();
-			size.height /= this->property("scale").asInteger();
-			this->output_buffer = new cv::Mat(size, src->type());
-		}
-		this->notifyUpdate();
+		// buffer is (re)allocated in copy() on the web thread, under the stream lock
 	}
 
 	bool copy() {
 		cv::Mat *src;
-		if ( this->output_buffer == NULL || this->input == NULL )
+		if ( this->input == NULL )
 			return false;
 		this->input->lock();
 		src = static_cast<cv::Mat*>(this->input->getData());
@@ -125,9 +119,11 @@ public:
 			this->input->unlock();
 			return false;
 		}
-		if ( this->output_buffer->channels() != src->channels() ) {
-			this->input->unlock();
-			return false;
+		int scale = std::max(1, (int) this->property("scale").asInteger());
+		cv::Size size(std::max(1, src->cols / scale), std::max(1, src->rows / scale));
+		if ( this->output_buffer == NULL || this->output_buffer->type() != src->type() || this->output_buffer->size() != size ) {
+			delete this->output_buffer;
+			this->output_buffer = new cv::Mat(size, src->type());
 		}
 		if ( this->property("scale").asInteger() == 1 )
 			src->copyTo(*this->output_buffer);
@@ -152,7 +148,25 @@ struct chunk_req_state {
 	int i;
 	bool closed;
 	int delay;
+	std::string module_id;
+	int idx;
+	moDataStream *source;
 };
+
+// the watched module may have been deleted (preset load, pipeline clear...)
+static bool stream_source_alive(struct chunk_req_state *state) {
+	moModule *m = pipeline->getModuleById(state->module_id);
+	return m != NULL && state->idx < m->getOutputCount() && m->getOutput(state->idx) == state->source;
+}
+
+static void stream_free(struct chunk_req_state *state) {
+	if ( stream_source_alive(state) )
+		state->stream->setInput(NULL);
+	else
+		state->stream->input = NULL;   // source already freed: don't touch it
+	delete state->stream;
+	delete state;
+}
 
 
 static void signal_term(int signal) {
@@ -212,9 +226,15 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
 
 	// stream is closed, clean the state.
 	if ( state->closed ) {
-		state->stream->setInput(NULL);
-		delete state->stream;
-		free(state);
+		stream_free(state);
+		return;
+	}
+
+	// source module gone: end the stream (the browser reconnects to the new one)
+	if ( !stream_source_alive(state) ) {
+		evhttp_connection_set_closecb(state->req->evcon, NULL, NULL);
+		evhttp_send_reply_end(state->req);
+		stream_free(state);
 		return;
 	}
 
@@ -309,20 +329,14 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 		return web_error(req, "invalid index");
 	}
 
-	state = (struct chunk_req_state*)malloc(sizeof(struct chunk_req_state));
-	if ( state == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to allocate state");
-	}
-
-	memset(state, 0, sizeof(struct chunk_req_state));
+	state = new chunk_req_state();
 	state->req		= req;
 	state->closed	= false;
 	state->delay	= 100;
 	state->stream	= new otStreamModule();
 	if ( state->stream == NULL ) {
 		evhttp_clear_headers(&headers);
-		free(state);
+		delete state;
 		return web_error(req, "unable to allocate stream module");
 	}
 
@@ -332,7 +346,10 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 	if ( evhttp_find_header(&headers, "delay") != NULL )
 		state->delay = atoi(evhttp_find_header(&headers, "delay"));
 
-	state->stream->setInput(module->getOutput(idx));
+	state->module_id = evhttp_find_header(&headers, "objectname");
+	state->idx = idx;
+	state->source = module->getOutput(idx);
+	state->stream->setInput(state->source);
 
 	// prepare connection
 	evhttp_add_header(req->output_headers, "Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
@@ -380,6 +397,7 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
 	root = cJSON_CreateObject();
 	cJSON_AddNumberToObject(root, "success", 1);
 	cJSON_AddStringToObject(root, "message", "ok");
+	cJSON_AddNumberToObject(root, "running", pipeline->isStarted() ? 1 : 0);
 	cJSON_AddItemToObject(root, "stats", data=cJSON_CreateObject());
 
 	for ( unsigned int i = 0; i < pipeline->size(); i++ ) {
@@ -389,9 +407,12 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
 			module->property("id").asString().c_str(),
 			mod=cJSON_CreateObject());
 
-		cJSON_AddNumberToObject(mod, "average_fps", module->stats.average_fps);
-		cJSON_AddNumberToObject(mod, "average_process_time", module->stats.average_process_time);
-		cJSON_AddNumberToObject(mod, "average_wait_time", module->stats.average_wait_time);
+		// a module that stopped receiving frames reports 0 instead of its last average
+		bool active = module->statsActive(2.0);
+		cJSON_AddNumberToObject(mod, "active", active ? 1 : 0);
+		cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
+		cJSON_AddNumberToObject(mod, "average_process_time", active ? module->stats.average_process_time : 0);
+		cJSON_AddNumberToObject(mod, "average_wait_time", active ? module->stats.average_wait_time : 0);
 		cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame);
 		cJSON_AddNumberToObject(mod, "total_process_time", module->stats.total_process_time);
 		cJSON_AddNumberToObject(mod, "total_wait_time", module->stats.total_wait_time);
@@ -444,6 +465,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 			cJSON_AddItemToObject(properties, it->first.c_str(), property=cJSON_CreateObject());
 			cJSON_AddStringToObject(property, "type", moProperty::getPropertyTypeName(p->getType()).c_str());
 			cJSON_AddNumberToObject(property, "readonly", p->isReadOnly() ? 1 : 0);
+			cJSON_AddStringToObject(property, "description", p->getDescription().c_str());
 			if ( p->haveMax() )
 				cJSON_AddNumberToObject(property, "max", p->getMax());
 			if ( p->haveMin() )
@@ -460,6 +482,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 				cJSON_AddNumberToObject(io, "index", k);
 				cJSON_AddStringToObject(io, "name", module->getInputInfos(k)->getName().c_str());
 				cJSON_AddStringToObject(io, "type", module->getInputInfos(k)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getInputInfos(k)->getDescription().c_str());
 				cJSON_AddNumberToObject(io, "used", ds == NULL ? 0 : 1);
 			}
 		}
@@ -472,13 +495,29 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 				cJSON_AddNumberToObject(io, "index", k);
 				cJSON_AddStringToObject(io, "name", module->getOutputInfos(k)->getName().c_str());
 				cJSON_AddStringToObject(io, "type", module->getOutputInfos(k)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getOutputInfos(k)->getDescription().c_str());
 				cJSON_AddNumberToObject(io, "used", ds == NULL ? 0 : 1);
+				// legacy: keyed by observer number (NOT the input index)
 				cJSON_AddItemToObject(io, "observers", observers=cJSON_CreateObject());
 				if ( ds != NULL ) {
 					for ( j = 0; j < ds->getObserverCount(); j++ ) {
 						snprintf(buffer, sizeof(buffer), "%d", j);
 						cJSON_AddStringToObject(observers, buffer,
 							ds->getObserver(j)->property("id").asString().c_str());
+					}
+				}
+				// links: [{ "module": id, "input": index }] - the actual input port each observer uses
+				cJSON *links = cJSON_CreateArray();
+				cJSON_AddItemToObject(io, "links", links);
+				if ( ds != NULL ) {
+					for ( j = 0; j < ds->getObserverCount(); j++ ) {
+						moModule *obs = ds->getObserver(j);
+						if ( obs->isInternal() )
+							continue;
+						cJSON *link = cJSON_CreateObject();
+						cJSON_AddStringToObject(link, "module", obs->property("id").asString().c_str());
+						cJSON_AddNumberToObject(link, "input", obs->getInputIndex(ds));
+						cJSON_AddItemToArray(links, link);
 					}
 				}
 			}
@@ -522,6 +561,7 @@ void web_factory_list(struct evhttp_request *req, void *arg) {
 				cJSON_AddNumberToObject(io, "index", i);
 				cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
 				cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
 			}
 		}
 
@@ -533,6 +573,7 @@ void web_factory_list(struct evhttp_request *req, void *arg) {
 				cJSON_AddNumberToObject(io, "index", i);
 				cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
 				cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
 			}
 		}
 
@@ -595,6 +636,7 @@ void web_factory_describe(struct evhttp_request *req, void *arg) {
 			cJSON_AddNumberToObject(io, "index", i);
 			cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
 			cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
 		}
 	}
 
@@ -606,6 +648,7 @@ void web_factory_describe(struct evhttp_request *req, void *arg) {
 			cJSON_AddNumberToObject(io, "index", i);
 			cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
 			cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
+				cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
 		}
 	}
 
@@ -831,12 +874,16 @@ void web_pipeline_gui(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_start(struct evhttp_request *req, void *arg) {
+	LOG(MO_INFO, "Pipeline start requested via API");
 	pipeline->start();
+	LOG(MO_INFO, "Pipeline started successfully");
 	web_message(req, "ok");
 }
 
 void web_pipeline_stop(struct evhttp_request *req, void *arg) {
+	LOG(MO_INFO, "Pipeline stop requested via API");
 	pipeline->stop();
+	LOG(MO_INFO, "Pipeline stopped successfully");
 	web_message(req, "ok");
 }
 
@@ -937,6 +984,96 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 
 	fwrite(sout.c_str(), sout.length(), 1, fd);
 	fclose(fd);
+
+	web_message(req, "ok");
+}
+
+//
+// Named presets (presets/camera/*.txt). First lines may contain
+// "# title: ..." and "# description: ..." used by the GUI.
+//
+#define MO_PRESETDIR	"presets/camera/"
+
+static bool preset_name_valid(const std::string &name) {
+	if ( name.empty() || name.size() > 64 )
+		return false;
+	for ( size_t i = 0; i < name.size(); i++ ) {
+		char c = name[i];
+		if ( !(isalnum((unsigned char) c) || c == '-' || c == '_') )
+			return false;
+	}
+	return true;
+}
+
+void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
+	cJSON *root, *presets, *preset;
+	std::vector<std::string> names;
+
+	DIR *dir = opendir(MO_PRESETDIR);
+	if ( dir != NULL ) {
+		struct dirent *ent;
+		while ( (ent = readdir(dir)) != NULL ) {
+			std::string fn = ent->d_name;
+			if ( fn.size() > 4 && fn.compare(fn.size() - 4, 4, ".txt") == 0 ) {
+				std::string name = fn.substr(0, fn.size() - 4);
+				if ( preset_name_valid(name) )
+					names.push_back(name);
+			}
+		}
+		closedir(dir);
+	}
+	std::sort(names.begin(), names.end());
+
+	root = cJSON_CreateObject();
+	cJSON_AddNumberToObject(root, "success", 1);
+	cJSON_AddStringToObject(root, "message", "ok");
+	cJSON_AddItemToObject(root, "presets", presets=cJSON_CreateArray());
+
+	for ( size_t i = 0; i < names.size(); i++ ) {
+		std::string title = names[i], description;
+		std::ifstream f((std::string(MO_PRESETDIR) + names[i] + ".txt").c_str());
+		std::string line;
+		while ( std::getline(f, line) && !line.empty() && line[0] == '#' ) {
+			if ( line.compare(0, 9, "# title: ") == 0 )
+				title = line.substr(9);
+			else if ( line.compare(0, 15, "# description: ") == 0 )
+				description = line.substr(15);
+		}
+		cJSON_AddItemToArray(presets, preset=cJSON_CreateObject());
+		cJSON_AddStringToObject(preset, "name", names[i].c_str());
+		cJSON_AddStringToObject(preset, "title", title.c_str());
+		cJSON_AddStringToObject(preset, "description", description.c_str());
+	}
+
+	web_json(req, root);
+}
+
+void web_pipeline_preset_load(struct evhttp_request *req, void *arg) {
+	struct evkeyvalq headers;
+	const char *uri, *s_name;
+	std::string name;
+
+	uri = evhttp_request_uri(req);
+	if ( uri == NULL )
+		return web_error(req, "unable to retreive uri");
+
+	evhttp_parse_query(uri, &headers);
+	s_name = evhttp_find_header(&headers, "name");
+	if ( s_name != NULL )
+		name = s_name;
+	evhttp_clear_headers(&headers);
+
+	if ( !preset_name_valid(name) )
+		return web_error(req, "invalid preset name");
+
+	std::string path = std::string(MO_PRESETDIR) + name + ".txt";
+	struct stat st;
+	if ( stat(path.c_str(), &st) != 0 )
+		return web_error(req, "preset not found");
+
+	pipeline->clear();
+	if ( pipeline->parse(path) == false )
+		return web_error(req, "unable to parse preset");
 
 	web_message(req, "ok");
 }
@@ -1068,7 +1205,8 @@ void usage(void) {
 		   "  -p  --pidfile <filename>    Write PID into this file          \n" \
 		   "  -n  --no_http               No webserver                      \n" \
 		   "  -g  --guidir <filename>     Directory for GUI                 \n" \
-		   "  -l  --pipeline <filename>   Read a pipeline from filename     \n",
+		   "  -l  --pipeline <filename>   Read a pipeline from filename     \n" \
+		   "  -P  --port <port>           HTTP port (default 7500)          \n",
 		   MO_DAEMON
 	);
 }
@@ -1096,6 +1234,7 @@ int parse_options(int *argc, char ***argv) {
 		{"guidir", 1, 0, 'g'},
 		{"no_http", 0, 0, 'n'},
 		{"test", 0, 0, 't'},
+		{"port", 1, 0, 'P'},
 		{"help", 0, 0, 'h'},
 		{0, 0, 0, 0}
 	};
@@ -1103,9 +1242,9 @@ int parse_options(int *argc, char ***argv) {
 	while (1) {
 		int option_index = 0;
 #ifndef WIN32
-		ch = getopt_long(*argc, *argv, "hp:g:l:sdni:t", options, &option_index);
+		ch = getopt_long(*argc, *argv, "hp:g:l:sdni:tP:", options, &option_index);
 #else
-		ch = getopt(*argc, *argv, "hp:g:l:sdni:t");
+		ch = getopt(*argc, *argv, "hp:g:l:sdni:tP:");
 #endif
 		if (ch == -1)
 			break;
@@ -1135,6 +1274,13 @@ int parse_options(int *argc, char ***argv) {
 				return 0; /* leave properly */
 			case 't':
 				test_mode = true;
+				break;
+			case 'P':
+				config_port = atoi(optarg);
+				if ( config_port <= 0 || config_port > 65535 ) {
+					printf("invalid port: %s\n", optarg);
+					return 1;
+				}
 				break;
 			case 'h':
 			case '?':
@@ -1211,10 +1357,10 @@ int main(int argc, char **argv) {
 		}
 
 		do {
-			ret = evhttp_bind_socket(server, "127.0.0.1", 7500);
+			ret = evhttp_bind_socket(server, "127.0.0.1", config_port);
 			if ( ret == -1 ) {
 				perror("HTTP server");
-				LOG(MO_ERROR, "unable to open socket for 127.0.0.1:7500... retry in 3s");
+				LOG(MO_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
 
 				#ifdef WIN32
 				Sleep(3);
@@ -1226,7 +1372,7 @@ int main(int argc, char **argv) {
 			}
 		} while ( ret == -1 );
 
-		LOG(MO_INFO, "Http server running at http://127.0.0.1:7500/");
+		LOG(MO_INFO, "Http server running at http://127.0.0.1:" << config_port << "/");
 
 		evhttp_set_cb(server, "/", web_index, NULL);
 		evhttp_set_cb(server, "/factory/list", web_factory_list, NULL);
@@ -1247,6 +1393,8 @@ int main(int argc, char **argv) {
 		evhttp_set_cb(server, "/pipeline/slot/refresh", web_pipeline_slot_refresh, NULL);
 		evhttp_set_cb(server, "/pipeline/slot/load", web_pipeline_slot_load, NULL);
 		evhttp_set_cb(server, "/pipeline/slot/save", web_pipeline_slot_save, NULL);
+		evhttp_set_cb(server, "/pipeline/preset/list", web_pipeline_preset_list, NULL);
+		evhttp_set_cb(server, "/pipeline/preset/load", web_pipeline_preset_load, NULL);
 
 		evhttp_set_gencb(server, web_file, NULL);
 	}

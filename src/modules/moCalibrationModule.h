@@ -6,7 +6,7 @@
 #include "../moDataStream.h"
 #include "../moDataGenericContainer.h"
 #include "../moModule.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
 class moCalibrationModule : public moModule {
 public:

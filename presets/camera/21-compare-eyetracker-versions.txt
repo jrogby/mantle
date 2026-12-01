@@ -1,0 +1,13 @@
+# title: Compare: EyeTracker v1 vs v2
+# description: Same camera into the original EyeTracker (left window) and the landmark-based EyeTracker2 (right window).
+pipeline create Camera cam
+pipeline create EyeTracker v1
+pipeline create EyeTracker2 v2
+pipeline create ImageDisplay out1
+pipeline create ImageDisplay out2
+pipeline connect cam 0 v1 0
+pipeline connect v1 0 out1 0
+pipeline connect cam 0 v2 0
+pipeline connect v2 0 out2 0
+pipeline set out1 name "EyeTracker v1"
+pipeline set out2 name "EyeTracker v2"

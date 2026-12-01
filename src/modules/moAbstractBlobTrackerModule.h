@@ -5,7 +5,7 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "../moDataGenericContainer.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 // Needed for thread-safe increment of the static ID if we have more than
 // one tracker.
 

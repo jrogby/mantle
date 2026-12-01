@@ -204,6 +204,13 @@ public:
 	 */
 	virtual bool isStarted();
 
+	/*! \brief Count the time spent in update() so far as wait time instead of processing time
+	 * (call right after a blocking read, e.g. a camera waiting for its next frame) */
+	void statsMarkWait();
+
+	/*! \brief True if the module processed or waited within the last max_idle seconds */
+	bool statsActive(double max_idle = 2.0);
+
 	/*! \brief Check if the module is an internal module
 	 *
 	 * \return true if the module is an internal one.

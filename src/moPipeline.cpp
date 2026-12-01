@@ -102,21 +102,27 @@ moDataStreamInfo *moPipeline::getOutputInfos(int n) {
 void moPipeline::start() {
 	std::vector<moModule *>::iterator it;
 
+	LOG(MO_INFO, "Starting pipeline with " << this->modules.size() << " modules");
 	moModule::start();
 
 	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
+		LOG(MO_DEBUG, "Starting module: " << (*it)->property("id").asString());
 		(*it)->start();
 	}
+	LOG(MO_INFO, "Pipeline started");
 }
 
 void moPipeline::stop() {
 	std::vector<moModule *>::iterator it;
 
+	LOG(MO_INFO, "Stopping pipeline");
 	moModule::stop();
 
 	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
+		LOG(MO_DEBUG, "Stopping module: " << (*it)->property("id").asString());
 		(*it)->stop();
 	}
+	LOG(MO_INFO, "Pipeline stopped");
 }
 
 void moPipeline::update() {
@@ -195,6 +201,7 @@ std::string moPipeline::getLastError() {
 
 #define PIPELINE_PARSE_ERROR(x) do { \
 	LOG(MO_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
+	this->clear(); \
 	return false; \
 } while(0);
 
@@ -318,17 +325,27 @@ bool moPipeline::parse(const std::string& filename) {
 				this->addElement(module1);
 
 			} else if ( tokens[1] == "set" ) {
-				if ( tokens.size() < 4 || tokens.size() > 5 )
+				if ( tokens.size() < 4 )
 					PIPELINE_PARSE_ERROR("not enough parameters");
 
 				module1 = this->getModuleById(tokens[2]);
 				if ( module1 == NULL )
 					PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
 
-				if ( tokens.size() == 5 )
-					module1->property(tokens[3]).set(tokens[4]);
-				else
-					module1->property(tokens[3]).set("");
+				// the value is the rest of the line: may contain spaces, optionally "quoted"
+				std::string value;
+				{
+					std::istringstream vs(line);
+					std::string skip;
+					for ( int k = 0; k < 4; k++ ) vs >> skip;
+					std::getline(vs, value);
+					size_t a = value.find_first_not_of(" \t\r");
+					size_t b = value.find_last_not_of(" \t\r");
+					value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
+					if ( value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"' )
+						value = value.substr(1, value.size() - 2);
+				}
+				module1->property(tokens[3]).set(value);
 
 				if ( module1->haveError() )
 					PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());

@@ -23,9 +23,9 @@ moImageFilterModule::moImageFilterModule() :
 
 	// declare input/output
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"image", "cv::Mat", "Input image stream"));
+			"image", "cv::Mat", "Image to process (8-bit; see the module description for the expected channels)"));
 	this->declareOutput(0, &this->output,  new moDataStreamInfo(
-			"image", "cv::Mat", "Output image stream"));
+			"image", "cv::Mat", "Processed image (same size as the input)"));
 }
 
 moImageFilterModule::~moImageFilterModule() {
@@ -93,32 +93,51 @@ void moImageFilterModule::setOutputType(int n, const std::string &type) {
 
 void moImageFilterModule::requestUpdate() {
 	// Public method to trigger reprocessing
-	// This is called when properties change
+	// This is called when properties change (from the HTTP thread).
+	// notifyUpdate() only flags the module; the pipeline loop reprocesses on its
+	// next pass, so rapid property changes coalesce into one update per frame.
+	// Don't let a property edit auto-start a stopped module.
+	if ( !this->isStarted() )
+		return;
 	this->notifyUpdate();
 }
 
 void moImageFilterModule::update() {
 	cv::Mat src_copy;
 
-	if ( this->input == NULL )
+	// local copy: the input can be disconnected from the HTTP thread at any time
+	moDataStream *in = this->input;
+	if ( in == NULL )
 		return;
 
-	this->input->lock();
+	in->lock();
 
 	// don't pass data to filter if source is NULL
-	if ( this->input->getData() != NULL ) {
+	if ( in->getData() != NULL ) {
 		// duplicate the image, and release as fast as we can the input lock.
-		cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
+		cv::Mat* src = static_cast<cv::Mat*>(in->getData());
 		src_copy = src->clone();
-		this->input->unlock();
+		in->unlock();
 
-		// apply the filter (writes result to output_buffer)
+		// skip empty frames (e.g. source not producing yet); OpenCV asserts on them
+		if ( src_copy.empty() || this->output_buffer == NULL )
+			return;
+
+		// apply the filter into a private frame, then publish it under the output
+		// lock: with use_thread the filter runs while consumers read the output
+		cv::Mat *published = this->output_buffer;
+		cv::Mat work;
+		if ( !published->empty() )
+			work.create(published->size(), published->type());   // filters that write in place need a buffer
+		this->output_buffer = &work;
 		this->applyFilter(src_copy);
+		this->output_buffer = published;
+		moPublishMat(this->output_dispatcher, *published, work);
 
 		// push the filtered data
-		this->output_dispatcher->push(this->output_buffer);
+		this->output_dispatcher->push(published);
 	} else {
-		this->input->unlock();
+		in->unlock();
 	}
 
 }
@@ -130,7 +149,7 @@ moImageFilterModule8::moImageFilterModule8() : moImageFilterModule() {
 	this->output8 = new moDataStream("cv::Mat");
 	this->setInputType(0, "cv::Mat");
 	this->declareOutput(1, &this->output8,  new moDataStreamInfo(
-			"image8", "cv::Mat", "Output image stream (1 channel)"));
+			"image8", "cv::Mat", "Processed image when it is 1-channel grayscale (color results go to 'image')"));
 }
 
 moImageFilterModule8::~moImageFilterModule8() {

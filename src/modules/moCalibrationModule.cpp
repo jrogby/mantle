@@ -19,7 +19,7 @@
 #include <stdio.h>
 
 // XXX Desc
-MODULE_DECLARE(Calibration, "native", "Calibration");
+MODULE_DECLARE(Calibration, "native", "Maps tracked blob positions from camera coordinates to screen coordinates using a grid of calibration points and triangulation. Set 'calibrate' to true and touch each shown point in turn; afterwards incoming 'trackedblob' positions are transformed. Place it after a blob tracker and before Tuio.");
 
 // callback used for rows and cols. if these properties is updated,
 // refresh the GUI.
@@ -61,28 +61,27 @@ moCalibrationModule::moCalibrationModule() : moModule(MO_MODULE_INPUT | MO_MODUL
 	this->input = NULL;
 	this->output = new moDataStream("trackedblob");
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"data", "trackedblob", "Data stream with type of 'trackedblob'"));
+			"data", "trackedblob", "Tracked blobs in camera coordinates (x, y 0..1)"));
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-			"data", "trackedblob", "Data stream with type of 'trackedblob'"));
+			"data", "trackedblob", "Tracked blobs in calibrated screen coordinates (x, y 0..1)"));
 
-	this->properties["rows"] = new moProperty(3);
+	this->properties["rows"] = new moProperty(3, "Number of calibration point rows (min 2)");
 	this->properties["rows"]->setMin(2);
 	this->properties["rows"]->addCallback(mocalibrationmodule_update_size, this);
-	this->properties["cols"] = new moProperty(3);
+	this->properties["cols"] = new moProperty(3, "Number of calibration point columns (min 2)");
 	this->properties["cols"]->setMin(2);
 	this->properties["cols"]->addCallback(mocalibrationmodule_update_size, this);
-	this->properties["screenPoints"] = new moProperty(moPointList());
-	this->properties["surfacePoints"] = new moProperty(moPointList());
+	this->properties["screenPoints"] = new moProperty(moPointList(), "Calibration target points in screen space (0..1, generated)");
+	this->properties["surfacePoints"] = new moProperty(moPointList(), "Measured touch positions for each screen point");
 	this->properties["surfacePoints"]->addCallback(mocalibrationmodule_surfacepoints_changed, this);
-	this->properties["calibrate"] = new moProperty(false);
+	this->properties["calibrate"] = new moProperty(false, "Start calibration: touch each displayed point in turn");
 	this->properties["calibrate"]->addCallback(mocalibrationmodule_activate_calibration, this);
 	// Minimum frames that the user has to press a calibration point
-	this->properties["duration_per_point"] = new moProperty(50);
+	this->properties["duration_per_point"] = new moProperty(50, "Frames a point must be touched before moving to the next");
 	this->properties["duration_per_point"]->addCallback(mocalibrationmodule_activate_calibration, this);
 
 	this->retriangulate = false;
-	this->rect = cvRect(0, 0, 5000, 5000);
-	this->storage = cvCreateMemStorage(0);
+	this->rect = cv::Rect(0, 0, 5000, 5000);
 	this->active_point = 0;
 	this->last_id = -1;
 	this->last_finished_id = -1;
@@ -120,7 +119,8 @@ void moCalibrationModule::buildScreenPoints() {
 }
 
 moCalibrationModule::~moCalibrationModule() {
-	cvReleaseMemStorage(&(this->storage));
+	delete this->subdiv;
+	this->subdiv = NULL;
 }
 
 void moCalibrationModule::guiFeedback(const std::string& type, double x, double y) {
@@ -157,33 +157,27 @@ void moCalibrationModule::guiBuild(void) {
 
 	this->gui.push_back("color 255 255 255");
 
-    CvSeqReader  reader;
-    int i, total = this->subdiv->edges->total;
-    int elem_size = this->subdiv->edges->elem_size;
+	std::vector<cv::Vec6f> triangleList;
+	this->subdiv->getTriangleList(triangleList);
 
-    cvStartReadSeq( (CvSeq*)(this->subdiv->edges), &reader, 0 );
+	for ( size_t i = 0; i < triangleList.size(); i++ ) {
+		cv::Vec6f t = triangleList[i];
+		cv::Point2f pts[3] = {
+			cv::Point2f(t[0], t[1]),
+			cv::Point2f(t[2], t[3]),
+			cv::Point2f(t[4], t[5])
+		};
 
-    for( i = 0; i < total; i++ )
-    {
-        CvQuadEdge2D* edge = (CvQuadEdge2D*)(reader.ptr);
-
-        if( CV_IS_SET_ELEM( edge ))
-        {
-			CvSubdiv2DPoint* org_pt;
-			CvSubdiv2DPoint* dst_pt;
-			moPoint org;
-			moPoint dst;
-
-			org_pt = cvSubdiv2DEdgeOrg((CvSubdiv2DEdge)edge);
-			dst_pt = cvSubdiv2DEdgeDst((CvSubdiv2DEdge)edge);
-
-           if(  org_pt && dst_pt &&
-                 this->delaunayToScreen.find(org_pt) != this->delaunayToScreen.end() &&
-                 this->delaunayToScreen.find(dst_pt) != this->delaunayToScreen.end() )
-
-			{
-				org = this->delaunayToScreen[org_pt];
-				dst = this->delaunayToScreen[dst_pt];
+		// Draw edges of triangle, but only if both vertices map to screen points
+		for (int j = 0; j < 3; j++) {
+			int next = (j + 1) % 3;
+			int vid1 = this->subdiv->findNearest(pts[j]);
+			int vid2 = this->subdiv->findNearest(pts[next]);
+			if (vid1 >= 0 && vid2 >= 0 &&
+				this->delaunayToScreen.find(vid1) != this->delaunayToScreen.end() &&
+				this->delaunayToScreen.find(vid2) != this->delaunayToScreen.end()) {
+				moPoint org = this->delaunayToScreen[vid1];
+				moPoint dst = this->delaunayToScreen[vid2];
 
 				oss.str("");
 				oss << "line " << int(org.x * 1000.);
@@ -191,13 +185,9 @@ void moCalibrationModule::guiBuild(void) {
 				oss << " " << int(dst.x * 1000.);
 				oss << " " << int(dst.y * 1000.);
 				this->gui.push_back(oss.str());
-				LOG(MO_DEBUG, "drawing line: " << i << "   surface pos:" << org_pt->pt.x << ","<< org_pt->pt.y<<"|"<<dst_pt->pt.x << ","<< dst_pt->pt.y);
-				LOG(MO_DEBUG, "    creen points: " << oss.str());
 			}
-        }
-
-        CV_NEXT_SEQ_ELEM( elem_size, reader );
-    }
+		}
+	}
 
 	// draw touches (since touch can be changed, if we lock input
 	// we'll not hve trouble)
@@ -240,15 +230,16 @@ void moCalibrationModule::triangulate() {
 	assert(screenPoints.size() == surfacePoints.size());
 
 	this->delaunayToScreen.clear();
-    this->subdiv = cvCreateSubdivDelaunay2D(this->rect, this->storage);
+	delete this->subdiv;
+	this->subdiv = new cv::Subdiv2D(this->rect);
 
-	//add all the  surfacepoints we collected to the subdivision
-	//use the delaunayToScreen map to associate them with corrosponding screen point
+	//add all the surfacepoints we collected to the subdivision
+	//use the delaunayToScreen map to associate them with corresponding screen point
 	moPointList::iterator it, its;
-	for(it = surfacePoints.begin(), its = screenPoints.begin(); it != surfacePoints.end();  it++, its++) {
-		CvPoint2D32f fp = cvPoint2D32f(it->x, it->y);
-		CvSubdiv2DPoint *delaunayPoint = cvSubdivDelaunay2DInsert(subdiv, fp);
-		this->delaunayToScreen[delaunayPoint] = (*its);
+	for(it = surfacePoints.begin(), its = screenPoints.begin(); it != surfacePoints.end(); it++, its++) {
+		cv::Point2f fp(it->x, it->y);
+		int vid = this->subdiv->insert(fp);
+		this->delaunayToScreen[vid] = (*its);
 	}
 
 	this->retriangulate = false;
@@ -362,12 +353,11 @@ void moCalibrationModule::transformPoints() {
 		double blob_y = (*it)->properties["y"]->asDouble();
 
 		// Find the closest edge the point falls onto or right to
-		CvSubdiv2DEdge edge;
-		CvSubdiv2DPoint* vertex;
-		CvPoint2D32f P = cvPoint2D32f(blob_x, blob_y);
-		CvSubdiv2DPointLocation loc;
-		loc = cvSubdiv2DLocate(this->subdiv, P, &edge, &vertex);
-		if (loc == CV_PTLOC_VERTEX) {
+		int edge = 0;
+		int vertex = 0;
+		cv::Point2f P(blob_x, blob_y);
+		int loc = this->subdiv->locate(P, edge, vertex);
+		if (loc == cv::Subdiv2D::PTLOC_VERTEX) {
 			moPoint screen_point = this->delaunayToScreen[vertex];
 			moDataGenericContainer *blob = new moDataGenericContainer();
 			blob->properties["type"] = new moProperty("trackedblob");
@@ -384,14 +374,17 @@ void moCalibrationModule::transformPoints() {
 		// around the right facet, to get the vertices that make up the triangle containing P.
 		//
 		// A, B, C are given in surface coordinates!
-		CvSubdiv2DPoint* A = cvSubdiv2DEdgeOrg(edge);
-		edge = cvSubdiv2DGetEdge( edge, CV_NEXT_AROUND_RIGHT );
-		CvSubdiv2DPoint* B = cvSubdiv2DEdgeOrg(edge);
-		edge = cvSubdiv2DGetEdge( edge, CV_NEXT_AROUND_RIGHT );
-		CvSubdiv2DPoint* C = cvSubdiv2DEdgeOrg(edge);
-		CvPoint2D32f a = A->pt,
-					 b = B->pt,
-					 c = C->pt;
+		int orgV = 0, dstV = 0;
+		this->subdiv->edgeOrg(edge, nullptr);
+		int eA = edge;
+		orgV = this->subdiv->edgeOrg(eA);
+		int eB = this->subdiv->getEdge(eA, cv::Subdiv2D::NEXT_AROUND_RIGHT);
+		int vidB = this->subdiv->edgeOrg(eB);
+		int eC = this->subdiv->getEdge(eB, cv::Subdiv2D::NEXT_AROUND_RIGHT);
+		int vidC = this->subdiv->edgeOrg(eC);
+		cv::Point2f a = this->subdiv->getVertex(orgV),
+					 b = this->subdiv->getVertex(vidB),
+					 c = this->subdiv->getVertex(vidC);
 
 		// XXX Should this computation turn out to be too costly for each blob in each frame,
 		//	   it can be speeded up by computing a map of surface2screen points for each pixel
@@ -410,9 +403,9 @@ void moCalibrationModule::transformPoints() {
 		// with alpha, beta and gamma each between 0 and 1)
 		float gamma = 1.0f - alpha - beta;
 
-		moPoint A_screen = this->delaunayToScreen[A];
-		moPoint B_screen = this->delaunayToScreen[B];
-		moPoint C_screen = this->delaunayToScreen[C];
+		moPoint A_screen = this->delaunayToScreen[orgV];
+		moPoint B_screen = this->delaunayToScreen[vidB];
+		moPoint C_screen = this->delaunayToScreen[vidC];
 
 		// Transform the point into screen space by interpolating the three vertices
 		// of the enclosing triangle in screen space with the barycentric coordinates.

@@ -2,25 +2,25 @@
 #include <assert.h>
 #include "moThresholdModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Threshold, "native", "Thresholding to throw away all values below or above certain threshold");
+MODULE_DECLARE(Threshold, "native", "Converts a grayscale image to a binary image: pixels above 'threshold' become white (255), others black, or uses adaptive thresholding against the local mean. Expects a 1-channel image and stops with an error otherwise; typically followed by BlobFinder.");
 
 moThresholdModule::moThresholdModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// declare properties
-	this->properties["threshold"] = new moProperty(50);
+	this->properties["threshold"] = new moProperty(50, "Threshold value 0-255 (adaptive: offset above local mean)");
 	this->properties["threshold"]->setMin(0);
 	this->properties["threshold"]->setMax(255);
-	this->properties["adaptive"] = new moProperty(false);
-	this->properties["block_size"] = new moProperty(21); // size fo neighbor hood to compare to for adaptive threshold
+	this->properties["adaptive"] = new moProperty(false, "Compare each pixel to its neighborhood instead of a fixed value");
+	this->properties["block_size"] = new moProperty(21, "Neighborhood size (px, odd) for adaptive threshold"); // size fo neighbor hood to compare to for adaptive threshold
 
-	this->properties["mode"] = new moProperty("mean");
+	this->properties["mode"] = new moProperty("mean", "Adaptive method: mean or gaussian weighted neighborhood");
 	this->properties["mode"]->setChoices("mean;gaussian");
 
-	this->properties["type"] = new moProperty("binary");
+	this->properties["type"] = new moProperty("binary", "Threshold type; adaptive supports only binary and binary_inv");
 	this->properties["type"]->setChoices("binary;binary_inv;trunc;tozero;tozero_inv");
 
 	// Register filter parameters for auto-reprocessing
@@ -112,8 +112,8 @@ void moThresholdModule::applyFilter(cv::Mat &image)
 			image,
 			*this->output_buffer,
 			255.0, //max value is output of where threshold was passed
-			this->getCvAdaptativeType(this->property("mode").asString()),
-			this->getCvType(this->property("type").asString()),
+			this->getCvMode(this->property("mode").asString()),
+			this->getCvAdaptativeType(this->property("type").asString()),
 			block_size,
 			this->property("threshold").asDouble()*-1 //other way around on adpative, pass if src > (AVRG(block) - this arg)...so pixel pass if brighter than average neighboorhood + thresh (-1* -thresh)
 		);

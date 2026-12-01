@@ -2,19 +2,19 @@
 #include <assert.h>
 #include "moSmoothModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Smooth, "native", "Smooth an image with one of several filters");
+MODULE_DECLARE(Smooth, "native", "Smooths the image to reduce noise using a median, gaussian or box blur filter. Works on grayscale or color images; grayscale output is on the image8 port.");
 
 moSmoothModule::moSmoothModule() : moImageFilterModule8() {
 
 	MODULE_INIT();
 
 	// declare properties
-	this->properties["size"] = new moProperty(1);
+	this->properties["size"] = new moProperty(1, "Filter radius; kernel size is 2*size+1");
 	this->properties["size"]->setMin(1);
 	this->properties["size"]->setMax(6);
-	this->properties["filter"] = new moProperty("median");
+	this->properties["filter"] = new moProperty("median", "Filter type: median, gaussian, blur or blur_no_scale");
 	this->properties["filter"]->setChoices("median;gaussian;blur;blur_no_scale");
 
 	// Register filter parameters for auto-reprocessing
@@ -25,7 +25,7 @@ moSmoothModule::moSmoothModule() : moImageFilterModule8() {
 moSmoothModule::~moSmoothModule() {
 }
 
-// Obsolete with OpenCV 4.x - filter type now handled in applyFilter()
+// Obsolete with OpenCV 5.x C++ API - filter type now handled in applyFilter()
 /*
 int moSmoothModule::toCvType(const std::string &filter) {
 	if ( filter == "median" )

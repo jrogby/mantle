@@ -1,3 +1,4 @@
+import { portTypeInfo, imageHint } from './porttypes.js';
 // UI Manager - Handles all interface updates
 
 export class UIManager {
@@ -61,10 +62,12 @@ export class UIManager {
             previewImage: document.getElementById('preview-image'),
             previewEmpty: document.getElementById('preview-empty'),
 
-            // Toast
-            toastContainer: document.getElementById('toast-container')
+            // Status Bar
+            statusBar: document.getElementById('status-bar'),
+            statusMessage: document.getElementById('status-message')
         };
 
+        this.statusTimeout = null;
         this.setupEventListeners();
     }
 
@@ -133,6 +136,8 @@ export class UIManager {
                     if (node) {
                         this.app.createModule(node.name, node.x + 50, node.y + 50);
                     }
+                } else if (action === 'disconnect-all' && nodeId) {
+                    this.app.disconnectAll(nodeId);
                 } else if (action === 'preview' && nodeId) {
                     // Switch to preview tab and show preview
                     this.switchTab('preview');
@@ -307,63 +312,201 @@ export class UIManager {
 
         // Update tab contents
         this.elements.tabContents.forEach(content => {
-            content.classList.toggle('active', content.id === `${tabName}-panel`);
+            content.classList.toggle('active', content.id === `tab-${tabName}`);
         });
     }
 
     updateStatus(status) {
-        const isRunning = status && status.status === 'running';
+        // true/false, or 'starting' / 'offline'
+        const state = status === true ? 'running' : status === false ? 'stopped'
+            : (typeof status === 'string' ? status : (status?.status === 'running' ? 'running' : 'stopped'));
+        const isRunning = state === 'running';
+        const text = { running: 'Running', stopped: 'Stopped', starting: 'Starting…', offline: 'Server offline' }[state];
+        const tip = {
+            running: 'Pipeline is running',
+            stopped: 'Pipeline is stopped - press Start',
+            starting: 'Starting the pipeline…',
+            offline: 'Cannot reach the movid server - is it running?'
+        }[state];
 
         if (this.elements.statusIndicator) {
-            this.elements.statusIndicator.className = 'status-indicator ' + (isRunning ? 'running' : 'stopped');
+            this.elements.statusIndicator.className = 'status-indicator ' + state;
+            this.elements.statusIndicator.title = tip;
         }
-
-        if (this.elements.statusText) {
-            this.elements.statusText.textContent = isRunning ? 'Running' : 'Stopped';
-        }
+        const label = this.elements.statusText || this.elements.statusIndicator;
+        if (label && label.textContent !== text) label.textContent = text;
 
         if (this.elements.startBtn) {
-            this.elements.startBtn.disabled = isRunning;
+            this.elements.startBtn.disabled = state !== 'stopped';
         }
 
         if (this.elements.stopBtn) {
             this.elements.stopBtn.disabled = !isRunning;
+            if (state === 'offline' && this.elements.startBtn) this.elements.startBtn.disabled = true;
         }
     }
 
-    updateFPS(stats) {
-        if (!this.elements.fpsDisplay) return;
-
-        if (stats && stats.fps !== undefined) {
-            this.elements.fpsDisplay.textContent = `${Math.round(stats.fps)} FPS`;
-        } else {
-            this.elements.fpsDisplay.textContent = '-- FPS';
+    // stats: { moduleId: { average_fps, average_process_time (s), average_wait_time, total_process_frame, ... } }
+    // Pipeline FPS = the slowest source module (camera/video/image); CPU = sum of module time per frame.
+    perfSummary(stats) {
+        const modules = this.lastStatus?.modules || {};
+        const entries = Object.entries(stats || {}).filter(([, s]) => s && s.active !== 0 && s.average_fps > 0);
+        if (!entries.length) return null;
+        const sources = entries.filter(([id]) => !(modules[id]?.inputs || []).length);
+        const fpsOf = (list) => list.map(([, s]) => s.average_fps).filter(f => f > 0);
+        const fpsList = fpsOf(sources).length ? fpsOf(sources) : fpsOf(entries);
+        const fps = fpsList.length ? Math.min(...fpsList) : 0;
+        const cpuMs = entries.reduce((a, [, s]) => a + (s.average_process_time || 0) * 1000, 0);
+        let slowest = null;
+        for (const [id, s] of entries) {
+            if (!slowest || s.average_process_time > slowest.s.average_process_time) slowest = { id, s };
         }
+        return { fps, cpuMs, slowest, budgetMs: fps > 0 ? 1000 / fps : 33.3 };
+    }
+
+    updateFPS(stats) {
+        const el = this.elements.fpsDisplay;
+        if (!el) return;
+        const sum = this.perfSummary(stats);
+        if (!sum || !this.app.isRunning) {
+            el.textContent = 'FPS: --';
+            el.title = 'Start the pipeline to see performance';
+            el.className = 'fps-display';
+            return;
+        }
+        el.textContent = `${sum.fps.toFixed(0)} FPS · ${sum.cpuMs.toFixed(1)} ms`;
+        const load = sum.cpuMs / sum.budgetMs;
+        el.className = 'fps-display ' + (load > 0.9 ? 'perf-bad' : load > 0.6 ? 'perf-warn' : 'perf-ok');
+        el.title = `Pipeline: ${sum.fps.toFixed(1)} frames/s (slowest source)\n` +
+            `Processing: ${sum.cpuMs.toFixed(1)} ms per frame across all modules (${Math.round(load * 100)}% of the frame time)\n` +
+            (sum.slowest ? `Slowest module: ${sum.slowest.id} (${(sum.slowest.s.average_process_time * 1000).toFixed(1)} ms)` : '');
     }
 
     updateStats(status) {
         if (!status || !this.elements.infoPanel) return;
+        this.lastStatus = status;
 
-        const moduleCount = Object.keys(status.modules || {}).length;
-        const connectionCount = this.app.canvas.connections.length;
+        const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const modules = status.modules || {};
+        const moduleCount = Object.keys(modules).length;
+        const connections = this.app.canvas.connections;
+        const selectedId = this.app.selectedModule;
+        const mod = selectedId ? modules[selectedId] : null;
 
-        this.elements.infoPanel.innerHTML = `
+        let html = '';
+        if (mod) {
+            const portRows = (ports, dir) => ports.map((p, i) => {
+                const t = portTypeInfo(p.type);
+                const hint = imageHint(p);
+                let link;
+                if (dir === 'in') {
+                    const c = connections.find(c => c.to === selectedId && c.toIdx === i);
+                    link = c ? `from <b>${esc(c.from)}</b> · ${c.fromIdx}` : '<span class="muted">not connected</span>';
+                } else {
+                    const cs = connections.filter(c => c.from === selectedId && c.fromIdx === i);
+                    link = cs.length ? 'to ' + cs.map(c => `<b>${esc(c.to)}</b> · ${c.toIdx}`).join(', ') : '<span class="muted">not connected</span>';
+                }
+                return `
+                    <div class="port-row">
+                        <span class="port-dot" style="--c:${t.color}"></span>
+                        <div class="port-main">
+                            <div><b>${i}</b> ${esc(p.name)} <span class="type-badge" style="--c:${t.color}">${esc(t.label)}${hint ? ' ' + hint : ''}</span> <code>${esc(p.type)}</code></div>
+                            ${p.description ? `<div class="port-desc">${esc(p.description)}</div>` : ''}
+                            <div class="port-link">${link}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            const infos = mod.propertiesInfos || {};
+            const props = Object.keys(infos)
+                .filter(k => !['id', 'x', 'y', 'gui_feedback', 'use_thread'].includes(k))
+                .sort()
+                .map(k => {
+                    const pi = infos[k] || {};
+                    const range = (pi.min !== undefined || pi.max !== undefined)
+                        ? ` · ${pi.min ?? '…'}–${pi.max ?? '…'}` : '';
+                    const choices = pi.choices ? ` · ${esc(String(pi.choices).split(';').join(' / '))}` : '';
+                    return `
+                        <div class="prop-row">
+                            <div><b>${esc(k)}</b> <span class="muted">${esc(pi.type || '')}${range}${choices}</span>
+                                 <span class="prop-val">${esc(mod.properties?.[k])}</span></div>
+                            ${pi.description ? `<div class="port-desc">${esc(pi.description)}</div>` : ''}
+                        </div>`;
+                }).join('');
+
+            html += `
+                <div class="info-section">
+                    <h4>${esc(mod.name)} <span class="muted">${esc(selectedId)}</span></h4>
+                    <p class="module-desc">${esc(mod.description || 'No description.')}</p>
+                    <div class="info-row"><span class="info-label">Author:</span><span class="info-value">${esc(mod.author || '—')}</span></div>
+                </div>
+                ${(mod.inputs || []).length ? `<div class="info-section"><h4>Inputs</h4>${portRows(mod.inputs, 'in')}</div>` : ''}
+                ${(mod.outputs || []).length ? `<div class="info-section"><h4>Outputs</h4>${portRows(mod.outputs, 'out')}</div>` : ''}
+                ${props ? `<div class="info-section"><h4>Properties</h4>${props}</div>` : ''}`;
+        } else {
+            html += `<div class="info-section"><p class="muted">Select a module to see its description, inputs/outputs and properties.</p></div>`;
+        }
+
+        // ---- performance
+        const stats = this.app.stats || {};
+        const sum = this.app.isRunning ? this.perfSummary(stats) : null;
+        const ms = (s) => ((s?.average_process_time || 0) * 1000);
+        if (mod && sum && stats[selectedId]) {
+            const s = stats[selectedId];
+            html += `
+                <div class="info-section">
+                    <h4>Performance</h4>
+                    <div class="info-row"><span class="info-label">Rate:</span><span class="info-value">${s.average_fps.toFixed(1)} fps</span></div>
+                    <div class="info-row"><span class="info-label">Processing:</span><span class="info-value">${ms(s).toFixed(2)} ms / frame</span></div>
+                    <div class="info-row"><span class="info-label">Waiting:</span><span class="info-value">${((s.average_wait_time || 0) * 1000).toFixed(1)} ms / frame</span></div>
+                    <div class="info-row"><span class="info-label">Frames:</span><span class="info-value">${s.total_process_frame}</span></div>
+                    <div class="info-row"><span class="info-label">Share of frame time:</span><span class="info-value">${Math.round(ms(s) / sum.budgetMs * 100)}%</span></div>
+                </div>`;
+        }
+        if (sum) {
+            const rows = Object.entries(stats)
+                .filter(([, s]) => s.total_process_frame > 0 || s.average_fps > 0)   // sinks like Dump never "process"
+                .sort((a, b) => ms(b[1]) - ms(a[1]))
+                .map(([id, s]) => {
+                    const share = Math.min(1, ms(s) / sum.budgetMs);
+                    const cls = share > 0.6 ? 'perf-bad' : share > 0.3 ? 'perf-warn' : 'perf-ok';
+                    const isSlow = sum.slowest && sum.slowest.id === id && ms(s) > 1;
+                    return `
+                        <tr class="${id === selectedId ? 'sel' : ''}">
+                            <td title="${esc(modules[id]?.name || '')}">${esc(id)}${isSlow ? ' <span class="slow-tag">slowest</span>' : ''}</td>
+                            <td class="num">${s.average_fps.toFixed(0)}</td>
+                            <td class="num">${ms(s).toFixed(1)}</td>
+                            <td class="bar"><span class="${cls}" style="width:${(share * 100).toFixed(0)}%"></span></td>
+                        </tr>`;
+                }).join('');
+            html += `
+                <div class="info-section">
+                    <h4>Pipeline performance</h4>
+                    <div class="info-row"><span class="info-label">Frame rate:</span><span class="info-value">${sum.fps.toFixed(1)} fps</span></div>
+                    <div class="info-row"><span class="info-label">Processing / frame:</span><span class="info-value">${sum.cpuMs.toFixed(1)} ms of ${sum.budgetMs.toFixed(1)} ms</span></div>
+                    <table class="perf-table">
+                        <thead><tr><th>Module</th><th class="num">fps</th><th class="num">ms</th><th>load</th></tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                    <p class="muted perf-note">ms = processing time per frame (1 s average). Load = share of the time available per frame.</p>
+                </div>`;
+        } else {
+            html += `<div class="info-section"><h4>Performance</h4><p class="muted">Start the pipeline to see frame rates and processing times.</p></div>`;
+        }
+
+        html += `
             <div class="info-section">
-                <h4>Pipeline Statistics</h4>
-                <div class="info-row">
-                    <span class="info-label">Status:</span>
-                    <span class="info-value">${status.status || 'unknown'}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-label">Modules:</span>
-                    <span class="info-value">${moduleCount}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-label">Connections:</span>
-                    <span class="info-value">${connectionCount}</span>
-                </div>
-            </div>
-        `;
+                <h4>Pipeline</h4>
+                <div class="info-row"><span class="info-label">Status:</span><span class="info-value">${status.running ? 'Running' : 'Stopped'}</span></div>
+                <div class="info-row"><span class="info-label">Modules:</span><span class="info-value">${moduleCount}</span></div>
+                <div class="info-row"><span class="info-label">Connections:</span><span class="info-value">${connections.length}</span></div>
+            </div>`;
+
+        // only touch the DOM when something changed (keeps scroll position)
+        if (html !== this.lastInfoHtml) {
+            this.lastInfoHtml = html;
+            this.elements.infoPanel.innerHTML = html;
+        }
     }
 
     setCanvasMode(mode) {
@@ -411,7 +554,10 @@ export class UIManager {
                     const item = document.createElement('div');
                     item.className = 'slot-item';
                     item.dataset.slotId = slot.id;
-                    item.textContent = slot.name || `Slot ${slot.id}`;
+                    item.textContent = slot.lastmod
+                        ? `Slot ${slot.id} — saved ${new Date(slot.lastmod * 1000).toLocaleString()}`
+                        : `Slot ${slot.id} — empty`;
+                    if (!slot.lastmod) item.classList.add('empty');
                     item.addEventListener('click', () => {
                         list.querySelectorAll('.slot-item').forEach(i => i.classList.remove('selected'));
                         item.classList.add('selected');
@@ -444,6 +590,55 @@ export class UIManager {
         this.hideModal();
     }
 
+    async showPresetDialog() {
+        if (!this.elements.modal || !this.elements.modalBody) return;
+        try {
+            const presets = await this.app.api.getPresets();
+            this.elements.modalTitle.textContent = 'Camera Presets';
+            this.elements.modalBody.innerHTML = '<p class="preset-hint">Camera → filters → display. Loading replaces the current pipeline.</p><div class="slot-list preset-list"></div>';
+            const list = this.elements.modalBody.querySelector('.preset-list');
+            if (presets.length === 0) {
+                list.innerHTML = '<div class="slot-item">No presets found in presets/camera/</div>';
+            }
+            presets.forEach(p => {
+                const item = document.createElement('div');
+                item.className = 'slot-item preset-item';
+                item.dataset.name = p.name;
+                item.dataset.title = p.title;
+                const t = document.createElement('div');
+                t.className = 'preset-title';
+                t.textContent = p.title;
+                const d = document.createElement('div');
+                d.className = 'preset-desc';
+                d.textContent = p.description;
+                item.append(t, d);
+                item.addEventListener('click', () => {
+                    list.querySelectorAll('.slot-item').forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+                });
+                item.addEventListener('dblclick', () => {
+                    this.app.loadPreset(p.name, p.title);
+                    this.hideModal();
+                });
+                list.appendChild(item);
+            });
+
+            this.elements.modalConfirm.textContent = 'Load';
+            this.elements.modalConfirm.onclick = () => {
+                const selected = list.querySelector('.slot-item.selected');
+                if (selected) {
+                    this.app.loadPreset(selected.dataset.name, selected.dataset.title);
+                    this.hideModal();
+                }
+            };
+            this.elements.modalCancel.onclick = () => this.hideModal();
+            this.elements.modalClose.onclick = () => this.hideModal();
+            this.elements.modal.style.display = 'flex';
+        } catch (error) {
+            this.showToast('Failed to load preset list', 'error');
+        }
+    }
+
     showSaveDialog() {
         if (!this.elements.modal || !this.elements.modalBody) return;
 
@@ -451,7 +646,8 @@ export class UIManager {
         this.elements.modalBody.innerHTML = `
             <div class="form-group">
                 <label for="slot-id">Slot Number:</label>
-                <input type="number" id="slot-id" class="form-control" min="0" max="99" value="0">
+                <input type="number" id="slot-id" class="form-control" min="1" max="10" value="1">
+                <small>Slots 1–10</small>
             </div>
         `;
 
@@ -459,6 +655,10 @@ export class UIManager {
         this.elements.modalConfirm.textContent = 'Save';
         this.elements.modalConfirm.onclick = () => {
             const slotId = parseInt(this.elements.modalBody.querySelector('#slot-id').value);
+            if (!(slotId >= 1 && slotId <= 10)) {
+                this.showToast('Slot must be between 1 and 10', 'error');
+                return;
+            }
             this.app.saveSlot(slotId);
             this.hideModal();
         };
@@ -481,20 +681,27 @@ export class UIManager {
     }
 
     showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        toast.textContent = message;
+        // Clear any existing timeout
+        if (this.statusTimeout) {
+            clearTimeout(this.statusTimeout);
+        }
 
-        this.elements.toastContainer.appendChild(toast);
+        // Update message
+        this.elements.statusMessage.textContent = message;
 
-        // Trigger animation
-        setTimeout(() => toast.classList.add('show'), 10);
+        // Remove all type classes
+        this.elements.statusBar.classList.remove('success', 'error', 'warning', 'info');
 
-        // Remove after 3 seconds
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        // Add the new type class
+        if (type !== 'info') {
+            this.elements.statusBar.classList.add(type);
+        }
+
+        // Auto-clear after 5 seconds
+        this.statusTimeout = setTimeout(() => {
+            this.elements.statusMessage.textContent = '';
+            this.elements.statusBar.classList.remove('success', 'error', 'warning', 'info');
+        }, 5000);
     }
 
     updatePreview(moduleId) {

@@ -3,7 +3,7 @@
 #include "../moLog.h"
 #include "../moUtils.h"
 
-MODULE_DECLARE(AbstractBlobTracker, "native", "Abstract blob tracking module that makes adding new trackers easy.");
+MODULE_DECLARE(AbstractBlobTracker, "native", "Base class for blob trackers (not meant to be used directly). Takes a 'blob' list, assigns persistent blob_id values across frames and outputs a 'trackedblob' list; use GreedyBlobTracker or MunkresBlobTracker instead.");
 
 int moAbstractBlobTrackerModule::id_counter = 0;
 
@@ -17,15 +17,15 @@ moAbstractBlobTrackerModule::moAbstractBlobTrackerModule() : moModule(MO_MODULE_
 
 	// declare input/output
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-				"data", "blob", "Data stream of type 'blob'"));
+				"data", "blob", "List of untracked blobs (x, y normalized 0..1)"));
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-				"data", "trackedblob", "Data stream of type 'trackedblob'"));
+				"data", "trackedblob", "List of tracked blobs with persistent blob_id"));
 
-	this->properties["max_age"] = new moProperty(10);
-	this->properties["min_age"] = new moProperty(3);
+	this->properties["max_age"] = new moProperty(10, "Frames a lost blob is kept alive before it is dropped");
+	this->properties["min_age"] = new moProperty(3, "Frames a new blob must persist before it is output");
 	// The maximum amount of degrees a blob may be rotated before we consider
 	// the rotation having gone to the next quadrant.
-	this->properties["max_rotation_speed"] = new moProperty(46);
+	this->properties["max_rotation_speed"] = new moProperty(46, "Max angle change per frame (deg) before a flip is assumed");
 
 	this->new_blobs = new moDataGenericList();
 	this->old_blobs = new moDataGenericList();

@@ -6,7 +6,7 @@
 #include "../moDataStream.h"
 #include "moBinaryMaskModule.h"
 
-MODULE_DECLARE(BinaryMask, "native", "Everything that's black in the second image is black in the output image. Rest unchanged.");
+MODULE_DECLARE(BinaryMask, "native", "Masks the first image with the second: pixels are bitwise ANDed, so everything black in the mask becomes black in the output. Both images must have the same size and channel count; typically the mask is a binary (0/255) image.");
 
 moBinaryMaskModule::moBinaryMaskModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OUTPUT) {
 	MODULE_INIT();
@@ -18,11 +18,11 @@ moBinaryMaskModule::moBinaryMaskModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OU
 
 	// declare inputs/output
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"image", "cv::Mat", "Original image"));
+			"image", "cv::Mat", "Image to mask (same size and channels as the mask)"));
 	this->declareInput(1, &this->mask, new moDataStreamInfo(
-			"mask", "cv::Mat", "Binary mask image."));
+			"mask", "cv::Mat", "Mask image (0 = black out, 255 = keep)"));
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-			"masked", "cv::Mat", "Result of the masking."));
+			"masked", "cv::Mat", "Masked image (same format as the input image)"));
 }
 
 moBinaryMaskModule::~moBinaryMaskModule() {

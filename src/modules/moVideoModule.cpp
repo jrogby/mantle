@@ -1,11 +1,11 @@
 
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
 #include "moVideoModule.h"
 #include "../moDataStream.h"
 #include "../moLog.h"
 
-MODULE_DECLARE(Video, "native", "Provide a stream from a video file");
+MODULE_DECLARE(Video, "native", "Plays a video file frame by frame as a pipeline source, optionally looping at the end. Output is a 3-channel BGR image.");
 
 moVideoModule::moVideoModule() : moModule(MO_MODULE_OUTPUT) {
 
@@ -16,11 +16,11 @@ moVideoModule::moVideoModule() : moModule(MO_MODULE_OUTPUT) {
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"video", "cv::Mat", "Video image stream"));
+			"video", "cv::Mat", "Video frames (3-channel BGR, 8-bit)"));
 
 	// declare properties
-	this->properties["filename"] = new moProperty("");
-	this->properties["loop"] = new moProperty(true);
+	this->properties["filename"] = new moProperty("", "Path of the video file to play");
+	this->properties["loop"] = new moProperty(true, "Restart the video when it reaches the end");
 }
 
 moVideoModule::~moVideoModule() {

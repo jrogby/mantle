@@ -1,0 +1,16 @@
+# title: Blob finder
+# description: Highpass + threshold, then outline bright blobs.
+pipeline create Camera cam
+pipeline create GrayScale gray
+pipeline create Highpass hp
+pipeline create Threshold thresh
+pipeline create BlobFinder blobs
+pipeline create ImageDisplay out
+pipeline connect cam 0 gray 0
+pipeline connect gray 0 hp 0
+pipeline connect hp 0 thresh 0
+pipeline connect thresh 0 blobs 0
+pipeline connect blobs 0 out 0
+pipeline set thresh threshold 40
+pipeline set blobs min_size 25
+pipeline set out name "Blobs"

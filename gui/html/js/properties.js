@@ -5,15 +5,33 @@ export class PropertyEditor {
         this.app = app;
         this.currentModule = null;
         this.panel = document.getElementById('properties-content');
+
+        // Instant-apply state, per property key:
+        //   timers:   debounce timers for text/number/slider input
+        //   inflight: key -> true while a request is being sent
+        //   queued:   key -> latest value waiting for the in-flight request to finish
+        this.debounceMs = 250;
+        this.timers = new Map();
+        this.inflight = new Map();
+        this.queued = new Map();
+    }
+
+    setHeader(text) {
+        const h = document.getElementById('selected-module-name');
+        if (h) h.textContent = text;
     }
 
     show(node) {
+        this.flushPending();
         this.currentModule = node;
+        this.setHeader(`${node.name} · ${node.id}`);
         this.render();
     }
 
     hide() {
+        this.flushPending();
         this.currentModule = null;
+        this.setHeader('No Selection');
         if (this.panel) {
             this.panel.innerHTML = '<p class="empty-state">Select a module to edit properties</p>';
         }
@@ -45,13 +63,14 @@ export class PropertyEditor {
         // Generate form fields for each property
         Object.entries(props).forEach(([key, info]) => {
             // Skip internal properties
-            if (key === 'x' || key === 'y' || key === 'id') return;
+            if (['x', 'y', 'id', 'gui_feedback'].includes(key)) return;
 
             const value = values[key] !== undefined ? values[key] : info.default;
-            const type = info.type || 'string';
+            // server sends choices as "a;b;c"; render those as a dropdown
+            const type = (typeof info.choices === 'string' && info.choices.length) ? 'choice' : (info.type || 'string');
 
             html += `<div class="form-group">`;
-            html += `<label for="prop-${key}">${this.formatLabel(key)}</label>`;
+            html += `<label for="prop-${key}">${this.formatLabel(key)}<span class="prop-status" data-status="${key}"></span></label>`;
 
             switch (type) {
                 case 'integer':
@@ -82,7 +101,7 @@ export class PropertyEditor {
             }
 
             if (info.description) {
-                html += `<small class="form-help">${info.description}</small>`;
+                html += `<small class="form-help">${this.escape(info.description)}</small>`;
             }
 
             // Add warning for critical file properties
@@ -94,11 +113,8 @@ export class PropertyEditor {
         });
 
         html += `
-                <div class="form-actions">
-                    <button type="button" class="btn btn-primary" id="apply-properties">Apply</button>
-                    <button type="button" class="btn" id="reset-properties">Reset</button>
-                </div>
             </form>
+            <small class="form-help">Changes apply instantly.</small>
         `;
 
         this.panel.innerHTML = html;
@@ -124,6 +140,9 @@ export class PropertyEditor {
     }
 
     renderFloatInput(key, value, info) {
+        // server sends doubles as "0.020000": show them trimmed (0.02)
+        const num = Number(value);
+        if (Number.isFinite(num)) value = String(Number(num.toFixed(6)));
         const min = info.min !== undefined ? info.min : '';
         const max = info.max !== undefined ? info.max : '';
 
@@ -203,7 +222,8 @@ export class PropertyEditor {
     }
 
     renderChoiceInput(key, value, info) {
-        const choices = info.choices || [];
+        const choices = Array.isArray(info.choices) ? info.choices
+            : String(info.choices || '').split(';').filter(c => c.length);
 
         let html = `<select id="prop-${key}" name="${key}" class="form-control">`;
 
@@ -216,7 +236,13 @@ export class PropertyEditor {
         return html;
     }
 
+    escape(s) {
+        return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
     formatLabel(key) {
+        const labels = { use_thread: 'Run in own thread' };
+        if (labels[key]) return labels[key];
         // Convert snake_case or camelCase to Title Case
         return key
             .replace(/([A-Z])/g, ' $1')
@@ -250,81 +276,133 @@ export class PropertyEditor {
             });
         });
 
-        // Apply button
-        const applyBtn = this.panel.querySelector('#apply-properties');
-        if (applyBtn) {
-            applyBtn.addEventListener('click', () => {
-                this.applyChanges();
-            });
-        }
+        // Instant apply: debounced for typing/sliders, immediate for checkbox/select
+        const form = this.panel.querySelector('.property-form');
+        form.addEventListener('submit', (e) => e.preventDefault());
 
-        // Reset button
-        const resetBtn = this.panel.querySelector('#reset-properties');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', () => {
-                this.render();
-            });
-        }
+        this.panel.querySelectorAll('[name]').forEach(input => {
+            const key = input.name;
+            const immediate = input.type === 'checkbox' || input.tagName === 'SELECT';
+            if (immediate) {
+                input.addEventListener('change', () => this.scheduleSet(key, 0));
+            } else {
+                input.addEventListener('input', () => this.scheduleSet(key, this.debounceMs));
+                // commit right away on Enter / leaving the field
+                input.addEventListener('change', () => this.scheduleSet(key, 0));
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); this.scheduleSet(key, 0); }
+                });
+            }
+        });
 
-        // Auto-apply on Enter
-        this.panel.querySelectorAll('.form-control').forEach(input => {
-            input.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    this.applyChanges();
-                }
-            });
+        // sliders drive their number input, debounced like typing
+        this.panel.querySelectorAll('.form-slider').forEach(slider => {
+            const key = slider.id.replace('slider-', '');
+            slider.addEventListener('input', () => this.scheduleSet(key, this.debounceMs));
+            slider.addEventListener('change', () => this.scheduleSet(key, 0));
         });
     }
 
-    async applyChanges() {
-        if (!this.currentModule) return;
+    // Read + validate the current value of a property field; undefined = don't send
+    readValue(key) {
+        const info = this.currentModule?.propertiesInfos?.[key];
+        const input = this.panel.querySelector(`#prop-${CSS.escape(key)}`);
+        if (!info || !input) return undefined;
 
-        const form = this.panel.querySelector('.property-form');
-        const formData = new FormData(form);
-        const properties = {};
+        const clamp = (v) => {
+            if (info.min !== undefined && info.min !== '' && v < Number(info.min)) v = Number(info.min);
+            if (info.max !== undefined && info.max !== '' && v > Number(info.max)) v = Number(info.max);
+            return v;
+        };
 
-        // Collect all form values
-        for (const [key, value] of formData.entries()) {
-            const info = this.currentModule.propertiesInfos[key];
-            if (!info) continue;
+        switch (info.type) {
+            case 'integer':
+            case 'int': {
+                if (input.value.trim() === '') return undefined;   // mid-edit
+                const v = parseInt(input.value, 10);
+                return Number.isFinite(v) ? clamp(v) : undefined;
+            }
+            case 'double':
+            case 'float': {
+                if (/^[-+.]?$|[eE.]$/.test(input.value.trim())) return undefined;  // "-", ".", "1." ...
+                const v = parseFloat(input.value);
+                return Number.isFinite(v) ? clamp(v) : undefined;
+            }
+            case 'boolean':
+            case 'bool':
+                return input.checked;
+            default:
+                return input.value;
+        }
+    }
 
-            // Convert value to appropriate type
-            switch (info.type) {
-                case 'integer':
-                case 'int':
-                    properties[key] = parseInt(value, 10);
-                    break;
+    scheduleSet(key, delay) {
+        const slider = this.panel.querySelector(`#slider-${CSS.escape(key)}`);
+        const input = this.panel.querySelector(`#prop-${CSS.escape(key)}`);
+        // keep slider and number box in sync immediately (visual only)
+        if (slider && input && document.activeElement === slider) input.value = slider.value;
+        else if (slider && input && input.value !== '') slider.value = input.value;
 
-                case 'double':
-                case 'float':
-                    properties[key] = parseFloat(value);
-                    break;
+        clearTimeout(this.timers.get(key));
+        this.setStatus(key, 'pending');
+        this.timers.set(key, setTimeout(() => {
+            this.timers.delete(key);
+            const value = this.readValue(key);
+            if (value === undefined) { this.setStatus(key, ''); return; }
+            this.send(this.currentModule, key, value);
+        }, delay));
+    }
 
-                case 'boolean':
-                case 'bool':
-                    properties[key] = value === 'on' || value === 'true';
-                    break;
-
-                default:
-                    properties[key] = value;
+    // Serialize per property: only one request in flight, newest value wins.
+    async send(module, key, value) {
+        if (!module) return;
+        const qkey = `${module.id}\u0000${key}`;
+        if (this.inflight.get(qkey)) {
+            this.queued.set(qkey, { module, key, value });
+            return;
+        }
+        if (module.properties && module.properties[key] === value) {
+            this.setStatus(key, 'ok', module);
+            return;
+        }
+        this.inflight.set(qkey, true);
+        try {
+            await this.app.api.setModuleProperties(module.id, { [key]: value });
+            if (module.properties) module.properties[key] = value;
+            this.setStatus(key, 'ok', module);
+        } catch (error) {
+            this.setStatus(key, 'error', module);
+            this.app.ui.showToast(`Failed to set ${key}: ${error.message}`, 'error');
+        } finally {
+            this.inflight.delete(qkey);
+            const next = this.queued.get(qkey);
+            if (next) {
+                this.queued.delete(qkey);
+                this.send(next.module, next.key, next.value);
             }
         }
+    }
 
-        // Handle checkboxes (they don't appear in FormData when unchecked)
-        this.panel.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
-            if (!formData.has(checkbox.name)) {
-                properties[checkbox.name] = false;
-            }
-        });
+    // Send any debounced edits before switching modules
+    flushPending() {
+        if (!this.currentModule || !this.panel) return;
+        for (const [key, timer] of this.timers) {
+            clearTimeout(timer);
+            const value = this.readValue(key);
+            if (value !== undefined) this.send(this.currentModule, key, value);
+        }
+        this.timers.clear();
+    }
 
-        try {
-            await this.app.api.setModuleProperties(this.currentModule.id, properties);
-            this.app.ui.showToast('Properties updated', 'success');
-
-            // Update local node data
-            Object.assign(this.currentModule.properties, properties);
-        } catch (error) {
-            this.app.ui.showToast('Failed to update properties: ' + error.message, 'error');
+    setStatus(key, state, module = this.currentModule) {
+        if (module !== this.currentModule || !this.panel) return;
+        const el = this.panel.querySelector(`[data-status="${CSS.escape(key)}"]`);
+        if (!el) return;
+        el.dataset.state = state;
+        el.title = { pending: 'Applying…', ok: 'Applied', error: 'Failed to apply' }[state] || '';
+        if (state === 'ok') {
+            clearTimeout(el._fade);
+            el._fade = setTimeout(() => { if (el.dataset.state === 'ok') el.dataset.state = ''; }, 1200);
         }
     }
 }

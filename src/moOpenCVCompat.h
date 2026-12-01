@@ -1,29 +1,27 @@
 /**
- * OpenCV 4.x Compatibility Header
+ * OpenCV headers used by movid.
  *
- * OpenCV 4.x reorganized headers. This file provides compatibility
- * by including the correct OpenCV 4.x headers.
- *
- * Old style (OpenCV 1.x - 3.x):
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
- *
- * New style (OpenCV 4.x+):
- *   #include <opencv2/opencv.hpp>
+ * movid targets OpenCV 5.x only. Notes on what moved in 5.x:
+ *   - geometry functions (boundingRect, convexHull, ...) -> opencv2/geometry.hpp
+ *   - CascadeClassifier -> opencv_contrib xobjdetect (included where needed)
  */
 
 #ifndef _MOVID_OPENCV_COMPAT_H_
 #define _MOVID_OPENCV_COMPAT_H_
 
-// Include all necessary OpenCV 4.x headers
 #include <opencv2/opencv.hpp>
+
+#if CV_VERSION_MAJOR < 5
+#error "movid requires OpenCV 5.x"
+#endif
+
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <opencv2/highgui.hpp>
+#include <opencv2/geometry.hpp>
 #include <opencv2/video.hpp>
 #include <opencv2/videoio.hpp>
 
-// For backward compatibility with C API (if still needed)
-// Note: C API is deprecated in OpenCV 4.x
 using namespace cv;
 
 #endif // _MOVID_OPENCV_COMPAT_H_

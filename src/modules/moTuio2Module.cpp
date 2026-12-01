@@ -30,7 +30,7 @@
 #include "../moOSC.h"
 #include "../moUtils.h"
 
-MODULE_DECLARE(Tuio2, "native", "Convert stream to TUIO2 format");
+MODULE_DECLARE(Tuio2, "native", "Sends tracked blobs as TUIO 2.0 messages over OSC/UDP to ip:port (pointers, tokens, bounds and hand/finger relations). Expects a 'trackedblob' list from a tracker.");
 
 enum {
 	TUIO2_UNKNOWN = 0,
@@ -47,12 +47,12 @@ moTuio2Module::moTuio2Module() : moModule(MO_MODULE_INPUT) {
 	this->frame	= 0;
 
 	// declare properties
-	this->properties["ip"] = new moProperty("127.0.0.1");
-	this->properties["port"] = new moProperty(3333);
+	this->properties["ip"] = new moProperty("127.0.0.1", "Destination IP address of the TUIO 2 client");
+	this->properties["port"] = new moProperty(3333, "Destination UDP port (TUIO default 3333)");
 
 	// declare input
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"data", "trackedblob", "Data stream with type of 'trackedblob'"));
+			"data", "trackedblob", "List of tracked blobs (blob_id, x, y 0..1)"));
 }
 
 moTuio2Module::~moTuio2Module(){

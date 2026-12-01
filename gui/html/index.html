@@ -34,6 +34,7 @@
                 Layout
             </button>
             <div class="separator"></div>
+            <button id="btn-presets" class="btn btn-secondary" title="Load a camera preset pipeline">Presets</button>
             <button id="btn-load" class="btn btn-secondary" title="Load Pipeline">Load</button>
             <button id="btn-save" class="btn btn-secondary" title="Save Pipeline">Save</button>
             <div class="separator"></div>
@@ -236,6 +237,7 @@
     <div id="context-menu" class="context-menu" style="display: none;">
         <div class="context-menu-item" data-action="delete">Delete</div>
         <div class="context-menu-item" data-action="duplicate">Duplicate</div>
+        <div class="context-menu-item" data-action="disconnect-all">Disconnect all</div>
         <div class="context-menu-separator"></div>
         <div class="context-menu-item" data-action="preview">Show Preview</div>
     </div>
@@ -257,8 +259,10 @@
         </div>
     </div>
 
-    <!-- Toast Notifications -->
-    <div id="toast-container" class="toast-container"></div>
+    <!-- Status Bar -->
+    <div id="status-bar" class="status-bar">
+        <span id="status-message"></span>
+    </div>
 
     <script src="js/app.js" type="module"></script>
 </body>

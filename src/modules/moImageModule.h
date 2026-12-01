@@ -2,7 +2,7 @@
 #ifndef MO_IMAGE_H
 #define MO_IMAGE_H
 
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 #include "../moModule.h"
 
 class moDataStream;

@@ -6,7 +6,7 @@
 #include "../moDataStream.h"
 #include "moCombineModule.h"
 
-MODULE_DECLARE(Combine, "native", "Take the maximum color from 2 image");
+MODULE_DECLARE(Combine, "native", "Overlays the second image on top of the first: wherever the second image's first channel is non-zero it replaces the first image, black is transparent. Both images must have the same size; useful for drawing debug output over the camera image.");
 
 moCombineModule::moCombineModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OUTPUT) {
 	MODULE_INIT();
@@ -20,9 +20,9 @@ moCombineModule::moCombineModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OUTPUT) 
 	this->declareInput(0, &this->input1, new moDataStreamInfo(
 			"image1", "cv::Mat", "Background image"));
 	this->declareInput(1, &this->input2, new moDataStreamInfo(
-			"image2", "cv::Mat", "Image to combine to background (black is transparent)"));
+			"image2", "cv::Mat", "Overlay image, same size and type; black pixels are transparent"));
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-			"combine", "cv::Mat", "Result of the combine"));
+			"combine", "cv::Mat", "Background with the overlay drawn on top"));
 }
 
 moCombineModule::~moCombineModule() {

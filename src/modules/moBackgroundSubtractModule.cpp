@@ -2,12 +2,9 @@
 #include <assert.h>
 #include "moBackgroundSubtractModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(BackgroundSubtract, "native",
-	"Subtracts the background from the current input image.\n" \
-	"If 'toggle' is set to true, subtract each second frame.\n" \
-	"Otherwise stores next frame as background once when 'recapture is set to true.'");
+MODULE_DECLARE(BackgroundSubtract, "native", "Subtracts a stored background frame from each incoming image so only changes remain. The next frame is stored as background whenever 'recapture' is set; with 'toggle' a new background is captured every other frame. Grayscale input yields output on the image8 port.");
 
 moBackgroundSubtractModule::moBackgroundSubtractModule() : moImageFilterModule8() {
 
@@ -16,9 +13,9 @@ moBackgroundSubtractModule::moBackgroundSubtractModule() : moImageFilterModule8(
 	this->bg_buffer = NULL;
 
 	// declare properties
-	this->properties["recapture"] = new moProperty(true);
-	this->properties["toggle"] = new moProperty(false);
-	this->properties["absolute"] = new moProperty(false);
+	this->properties["recapture"] = new moProperty(true, "Store the next frame as the new background");
+	this->properties["toggle"] = new moProperty(false, "Recapture the background on every second frame");
+	this->properties["absolute"] = new moProperty(false, "Use absolute difference instead of clipped subtraction");
 }
 
 moBackgroundSubtractModule::~moBackgroundSubtractModule() {

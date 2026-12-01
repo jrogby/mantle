@@ -82,6 +82,16 @@ static void stats_process(mo_module_stats_t *s) {
 	}
 }
 
+void moModule::statsMarkWait() {
+	// reclassify the time spent so far in this update() as waiting (e.g. blocking on a camera)
+	stats_wait(&this->stats);
+}
+
+bool moModule::statsActive(double max_idle) {
+	return this->is_started && this->stats._last_time > 0 &&
+		(moUtils::time() - this->stats._last_time) < max_idle;
+}
+
 moModule::moModule(unsigned int capabilities) {
 	this->capabilities	= capabilities;
 	this->is_started	= false;
@@ -98,11 +108,11 @@ moModule::moModule(unsigned int capabilities) {
 
 	memset(&this->stats,0,sizeof(mo_module_stats_t));
 
-	this->properties["use_thread"] = new moProperty(false);
+	this->properties["use_thread"] = new moProperty(false, "Run this module in its own worker thread so heavy modules (trackers, detectors) work in parallel with the rest. Takes effect at the next Start; leave off for light filters");
 
 	// create the default properties used for gui
 	// the gui_feedback will be formatted as [down|move|up];x;y
-	this->properties["gui_feedback"] = new moProperty("");
+	this->properties["gui_feedback"] = new moProperty("", "Internal: mouse feedback from module GUIs");
 	this->properties["gui_feedback"]->addCallback(module_gui_feedback_cb, this);
 }
 
@@ -186,6 +196,8 @@ void _thread_process(moThread *thread) {
 
 void moModule::start() {
 	this->use_thread = this->property("use_thread").asBool();
+	// fresh statistics for every run (no stale averages from the previous run)
+	memset(&this->stats, 0, sizeof(mo_module_stats_t));
 	stats_init(&this->stats);
 	if ( this->use_thread ) {
 		if ( this->thread_trigger == NULL ) {
@@ -398,9 +410,11 @@ bool moModule::serializeCreation(std::ostringstream &oss, bool do_data) {
 						<< (*it).first << " " << id << "_"
 						<< (*it).first << std::endl;
 				} else {
+					std::string v = ((*it).second)->asString();
+					if ( v.find_first_of(" \t") != std::string::npos || v.empty() )
+						v = "\"" + v + "\"";
 					oss << "pipeline set " << id << " "
-						<< (*it).first << " "
-						<< ((*it).second)->asString() << std::endl;
+						<< (*it).first << " " << v << std::endl;
 				}
 			}
 		}

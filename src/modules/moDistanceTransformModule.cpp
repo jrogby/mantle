@@ -4,21 +4,21 @@
 #include <assert.h>
 #include "moDistanceTransformModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(DistanceTransform, "native", "Assign each pixel a color representing pixel's distance to the closest contour.");
+MODULE_DECLARE(DistanceTransform, "native", "Replaces each non-zero pixel with its distance to the nearest zero (black) pixel, scaled to 8-bit. Expects a binary image (color input is converted to grayscale) and outputs a 1-channel image; useful to find centers of thick regions such as a palm.");
 
 moDistanceTransformModule::moDistanceTransformModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// The factor by which the resulting image is scaled (for visibility)
-	this->properties["scale"] = new moProperty(5);
+	this->properties["scale"] = new moProperty(5, "Multiplier from distance (px) to output brightness");
 	this->properties["scale"]->setMin(1);
 	this->properties["scale"]->setMax(255);
-	this->properties["mask_size"] = new moProperty("5");
+	this->properties["mask_size"] = new moProperty("5", "Distance mask size: 3, 5 or Precise");
 	this->properties["mask_size"]->setChoices("3;5;Precise");
-	this->properties["metric"] = new moProperty("L2");
+	this->properties["metric"] = new moProperty("L2", "Distance metric used for the transform");
 	this->properties["metric"]->setChoices("L2;L1;L12;Fair;Welsch");
 }
 

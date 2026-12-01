@@ -1,0 +1,8 @@
+# title: Skin color
+# description: Segment skin-colored regions with a YCrCb threshold.
+pipeline create Camera cam
+pipeline create YCrCbThreshold skin
+pipeline create ImageDisplay out
+pipeline connect cam 0 skin 0
+pipeline connect skin 0 out 0
+pipeline set out name "Skin"

@@ -3,23 +3,23 @@
 #include <assert.h>
 #include "moPeakFinderModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(PeakFinder, "native", "PeakFinder Description");
+MODULE_DECLARE(PeakFinder, "native", "Finds the brightest pixels whose value lies between min_value and max_value and draws a box around up to max_peaks of them. Expects a 1-channel 8-bit image (e.g. from DistanceTransform); output is a black image with the peaks marked.");
 
 moPeakFinderModule::moPeakFinderModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// The minimum value a peak must have
-	this->properties["min_value"] = new moProperty(0.);
+	this->properties["min_value"] = new moProperty(0., "Only pixels brighter than this are considered");
 	// The maximum value a peak may have
-	this->properties["max_value"] = new moProperty(255.);
+	this->properties["max_value"] = new moProperty(255., "Only pixels darker than this are considered");
 	// The maximum number of peaks that you want. Takes the strongest peaks.
 	// If this is set to 0, it returns all peaks.
-	this->properties["max_peaks"] = new moProperty(1);
+	this->properties["max_peaks"] = new moProperty(1, "Maximum number of peaks to keep (0 = all)");
 	// Avoid duplicate peaks that are close to each other.
-	this->properties["merge_distance"] = new moProperty(4.);
+	this->properties["merge_distance"] = new moProperty(4., "Distance (px) for merging peaks (currently unused)");
 }
 
 moPeakFinderModule::~moPeakFinderModule() {

@@ -3,9 +3,18 @@
 #define MO_IMAGE_FILTER_MODULE_H
 
 #include <string>
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 #include "../moModule.h"
 #include "../moDataStream.h"
+
+// Thread-safe publish of an image to a stream: consumers copy the data under the
+// stream lock, so swapping the Mat header under that lock means they never see a
+// half-written frame (needed when the producer runs in its own thread).
+static inline void moPublishMat(moDataStream *ds, cv::Mat &dst, const cv::Mat &src) {
+	if ( ds ) ds->lock();
+	dst = src;
+	if ( ds ) ds->unlock();
+}
 
 class moImageFilterModule : public moModule {
 

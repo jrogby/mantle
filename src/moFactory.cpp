@@ -20,7 +20,7 @@ void moFactory::init() {
 	REGISTER_MODULE(BinaryMask);
 	REGISTER_MODULE(BlobFinder)
 	// TODO: Re-enable after migration to cv::Mat is complete
-	//REGISTER_MODULE(Calibration);
+	REGISTER_MODULE(Calibration);
 	REGISTER_MODULE(Camera);
 	REGISTER_MODULE(Canny);
 	REGISTER_MODULE(Combine);
@@ -29,21 +29,33 @@ void moFactory::init() {
 	REGISTER_MODULE(Dump);
 	REGISTER_MODULE(Erode);
 	REGISTER_MODULE(EqualizeHist);
+	REGISTER_MODULE(EyeTracker);
+	REGISTER_MODULE(EyeTracker2);
+	REGISTER_MODULE(FaceDetector);
 	// TODO: Re-enable after migration to cv::Mat is complete
-	//REGISTER_MODULE(FiducialFinder);
-	//REGISTER_MODULE(FingerTipFinder);
+	REGISTER_MODULE(FiducialFinder);
+	REGISTER_MODULE(FingerTipFinder);
 	REGISTER_MODULE(GrayScale);
 	REGISTER_MODULE(GreedyBlobTracker);
 	REGISTER_MODULE(Highpass);
 	REGISTER_MODULE(Hsv);
 	// TODO: Re-enable after migration to cv::Mat is complete
-	//REGISTER_MODULE(HuObjectFinder);
+	REGISTER_MODULE(HuObjectFinder);
 	REGISTER_MODULE(Image);
 	REGISTER_MODULE(ImageDisplay);
 	REGISTER_MODULE(Invert);
 	REGISTER_MODULE(Justify);
 	REGISTER_MODULE(Mask);
 	REGISTER_MODULE(MirrorImage);
+	REGISTER_MODULE(MultiPersonTracker);
+	REGISTER_MODULE(LaserEyes);
+	REGISTER_MODULE(ThermalScan);
+	REGISTER_MODULE(NeonGaze);
+	REGISTER_MODULE(FunhouseMirror);
+	REGISTER_MODULE(AsciiMirror);
+	REGISTER_MODULE(Disguise);
+	REGISTER_MODULE(GazeShooter);
+	REGISTER_MODULE(ParticleMirror);
 	REGISTER_MODULE(MunkresBlobTracker);
 	REGISTER_MODULE(PeakFinder);
 	REGISTER_MODULE(Roi);

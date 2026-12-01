@@ -1,116 +1,66 @@
 #!/bin/bash
-# Build script for Movid
-# This script provides a simple way to build Movid on Unix-like systems
+# Movid Build & Test Script - Idiot-proof edition
 
-set -e  # Exit on error
+set -e
 
-# Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+BLUE='\033[0;34m'
+NC='\033[0m'
 
-# Default values
 BUILD_MODE="normal"
 CLEAN_BUILD=false
-USE_CMAKE=false
+RUN_TESTS=false
 
-# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --debug)
-            BUILD_MODE="debug"
-            shift
-            ;;
-        --clean)
-            CLEAN_BUILD=true
-            shift
-            ;;
-        --cmake)
-            USE_CMAKE=true
-            shift
-            ;;
-        --help)
+        --debug) BUILD_MODE="debug"; shift ;;
+        --clean) CLEAN_BUILD=true; shift ;;
+        --test) RUN_TESTS=true; shift ;;
+        --help|-h)
             echo "Movid Build Script"
-            echo "Usage: $0 [options]"
+            echo "Usage: ./build.sh [--clean] [--debug] [--test] [--help]"
             echo ""
-            echo "Options:"
-            echo "  --debug       Build in debug mode"
-            echo "  --clean       Clean before building"
-            echo "  --cmake       Use CMake instead of SCons"
-            echo "  --help        Show this help message"
+            echo "  --clean   Clean before building"
+            echo "  --debug   Build in debug mode"
+            echo "  --test    Run tests after build"
+            echo "  --help    Show this help"
             exit 0
             ;;
-        *)
-            echo -e "${RED}Unknown option: $1${NC}"
-            exit 1
-            ;;
+        *) echo -e "${RED}Unknown: $1${NC}"; exit 1 ;;
     esac
 done
 
-# Check for required tools
-check_tool() {
-    if ! command -v $1 &> /dev/null; then
-        echo -e "${RED}Error: $1 is not installed${NC}"
-        echo "Please install $1 and try again"
-        exit 1
-    fi
-}
+echo -e "${BLUE}═══════════════════════════════════${NC}"
+echo -e "${BLUE}  Movid Build System${NC}"
+echo -e "${BLUE}═══════════════════════════════════${NC}"
 
-echo -e "${GREEN}Movid Build Script${NC}"
-echo "=================="
-echo ""
+[ ! -f "SConstruct" ] && echo -e "${RED}✗ Run from Movid root${NC}" && exit 1
 
-if [ "$USE_CMAKE" = true ]; then
-    echo "Using CMake build system..."
-    check_tool cmake
+command -v scons >/dev/null || { echo -e "${RED}✗ SCons not found${NC}"; exit 1; }
 
-    # Create build directory
-    mkdir -p build
-    cd build
+if [ "$CLEAN_BUILD" = true ]; then
+    echo -e "${YELLOW}Cleaning...${NC}"
+    scons -c >/dev/null 2>&1 || true
+    rm -rf build/ .sconsign.dblite 2>/dev/null || true
+fi
 
-    if [ "$CLEAN_BUILD" = true ]; then
-        echo -e "${YELLOW}Cleaning build directory...${NC}"
-        rm -rf *
-    fi
-
-    # Configure
-    CMAKE_FLAGS=""
-    if [ "$BUILD_MODE" = "debug" ]; then
-        CMAKE_FLAGS="-DBUILD_DEBUG=ON"
-    fi
-
-    echo "Configuring with CMake..."
-    cmake .. $CMAKE_FLAGS
-
-    # Build
-    echo "Building..."
-    cmake --build . -- -j$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-
-    echo -e "${GREEN}Build complete!${NC}"
-    echo "Binary location: build/movid"
-
+echo -e "${YELLOW}Building ($BUILD_MODE mode)...${NC}"
+if scons mode=$BUILD_MODE; then
+    echo -e "${GREEN}✓ Build complete!${NC}"
+    [ ! -x "./build/movid" ] && chmod +x ./build/movid
 else
-    echo "Using SCons build system (default)..."
-    check_tool scons
+    echo -e "${RED}✗ Build failed${NC}"
+    exit 1
+fi
 
-    if [ "$CLEAN_BUILD" = true ]; then
-        echo -e "${YELLOW}Cleaning...${NC}"
-        scons -c
-    fi
-
-    # Build with SCons
-    echo "Building in $BUILD_MODE mode..."
-    scons mode=$BUILD_MODE
-
-    echo -e "${GREEN}Build complete!${NC}"
-    echo "Binary location: ./movid"
+if [ "$RUN_TESTS" = true ]; then
+    echo -e "${YELLOW}Running tests...${NC}"
+    command -v uv >/dev/null || { echo -e "${RED}✗ uv not found (brew install uv)${NC}"; exit 1; }
+    uv run python tests/integration/test_api.py
 fi
 
 echo ""
-echo "To run Movid, execute:"
-if [ "$USE_CMAKE" = true ]; then
-    echo "  ./build/movid"
-else
-    echo "  ./movid"
-fi
+echo -e "${GREEN}Run: ./build/movid${NC}"
+echo -e "${GREEN}GUI: http://127.0.0.1:7500/${NC}"

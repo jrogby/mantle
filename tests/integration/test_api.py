@@ -13,7 +13,10 @@ import signal
 from typing import Dict, List, Optional
 
 BASE_URL = "http://127.0.0.1:7500"
-MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../movid')
+# Check for movid in build directory first, fallback to root
+MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../build/movid')
+if not os.path.exists(MOVID_PATH):
+    MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../movid')
 
 class MovidAPITest:
     def __init__(self, base_url: str = BASE_URL):
@@ -25,7 +28,7 @@ class MovidAPITest:
         """Start Movid daemon process"""
         if not os.path.exists(MOVID_PATH):
             print(f"✗ Movid binary not found at {MOVID_PATH}")
-            print("  Please build Movid first: make")
+            print("  Please build Movid first: ./build.sh")
             return False
 
         print(f"Starting Movid daemon...")
@@ -98,7 +101,8 @@ class MovidAPITest:
         try:
             response = requests.get(f"{self.base_url}/factory/list")
             data = response.json()
-            modules = data.get('modules', {})
+            # API returns 'details' not 'modules'
+            modules = data.get('details', {})
             passed = len(modules) > 0
             self.log_test("Factory list", passed, f"Found {len(modules)} modules")
             return passed
@@ -153,10 +157,10 @@ class MovidAPITest:
             response = requests.get(
                 f"{self.base_url}/pipeline/connect",
                 params={
-                    'objectname': src,
-                    'output': src_out,
-                    'inputname': dst,
-                    'input': dst_in
+                    'out': src,
+                    'outidx': src_out,
+                    'in': dst,
+                    'inidx': dst_in
                 }
             )
             data = response.json()
@@ -246,8 +250,9 @@ class MovidAPITest:
         if not self.test_stop_pipeline():
             return False
 
-        # Cleanup
-        self.test_remove_module("all")
+        # Cleanup - remove individual modules
+        self.test_remove_module(disp_id)
+        self.test_remove_module(img_id)
 
         return True
 

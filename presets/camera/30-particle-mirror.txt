@@ -1,0 +1,16 @@
+# title: Fun: Particle mirror
+# description: Your picture as 20,000 living particles that scatter from where you look, flow with your head and explode on a blink.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create EyeTracker2 eyes
+pipeline create ParticleMirror fx
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 eyes 0
+pipeline connect faces 1 eyes 1
+pipeline connect eyes 2 fx 0
+pipeline connect eyes 1 fx 1
+pipeline connect fx 0 out 0
+pipeline set faces markers 0
+pipeline set eyes markers 0
+pipeline set out name "Particle mirror"

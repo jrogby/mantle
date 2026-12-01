@@ -1,15 +1,15 @@
 
 #include "moMirrorImageModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(MirrorImage, "native", "Mirror an image. Flip it around x or y axis or both.");
+MODULE_DECLARE(MirrorImage, "native", "Flips the image around the x axis, the y axis or both. Works on any image; useful when the camera sees the surface from behind.");
 
 moMirrorImageModule::moMirrorImageModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
-	this->properties["mirrorAxis"] = new moProperty("x");
+	this->properties["mirrorAxis"] = new moProperty("x", "Flip axis: x, y or both");
 }
 
 moMirrorImageModule::~moMirrorImageModule() {

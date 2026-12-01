@@ -1,0 +1,8 @@
+# title: Mirror
+# description: Horizontally mirrored camera image (selfie view).
+pipeline create Camera cam
+pipeline create MirrorImage mirror
+pipeline create ImageDisplay out
+pipeline connect cam 0 mirror 0
+pipeline connect mirror 0 out 0
+pipeline set out name "Mirror"

@@ -1,9 +1,9 @@
 
 #include "moInvertModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Invert, "native", "Calculate the invert of an image");
+MODULE_DECLARE(Invert, "native", "Inverts the image (each pixel becomes 255 - value), turning dark into bright and vice versa. Works on any 8-bit image; useful to make dark objects white before BlobFinder.");
 
 moInvertModule::moInvertModule() {
 	MODULE_INIT();

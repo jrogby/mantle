@@ -188,6 +188,28 @@ body {
     color: var(--text-secondary);
 }
 
+.status-indicator.starting {
+    background: rgba(255, 185, 0, 0.18);
+    color: #c08a00;
+}
+
+.status-indicator.offline {
+    background: rgba(209, 52, 56, 0.18);
+    color: #d13438;
+}
+
+.status-indicator.running::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem; height: 0.5rem;
+    margin-right: 0.4rem;
+    border-radius: 50%;
+    background: currentColor;
+    animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes status-pulse { 50% { opacity: 0.3; } }
+
 .fps-display {
     padding: 0.5rem 1rem;
     font-family: 'Courier New', monospace;
@@ -198,7 +220,7 @@ body {
 /* Main Container */
 .main-container {
     display: flex;
-    height: calc(100vh - 60px);
+    height: calc(100vh - 60px - 32px); /* navbar height - status bar height */
     overflow: hidden;
 }
 
@@ -668,37 +690,46 @@ body {
     gap: 0.5rem;
 }
 
-/* Toast Notifications */
-.toast-container {
+/* Status Bar */
+.status-bar {
     position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 1001;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.toast {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 32px;
     background: var(--bg-secondary);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 1rem 1.5rem;
-    min-width: 300px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    animation: slideIn 0.3s ease-out;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    padding: 0 1rem;
+    z-index: 1001;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    transition: background-color 0.2s ease;
 }
 
-.toast.success {
-    border-left: 4px solid var(--success-color);
+.status-bar.success {
+    background: rgba(76, 175, 80, 0.15);
+    border-top-color: var(--success-color);
+    color: var(--success-color);
 }
 
-.toast.error {
-    border-left: 4px solid var(--danger-color);
+.status-bar.error {
+    background: rgba(244, 67, 54, 0.15);
+    border-top-color: var(--danger-color);
+    color: var(--danger-color);
 }
 
-.toast.warning {
-    border-left: 4px solid var(--warning-color);
+.status-bar.warning {
+    background: rgba(255, 152, 0, 0.15);
+    border-top-color: var(--warning-color);
+    color: var(--warning-color);
+}
+
+#status-message {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Property Form Styles */
@@ -862,6 +893,34 @@ body {
     color: white;
 }
 
+.slot-item.empty {
+    opacity: 0.55;
+}
+
+.preset-hint {
+    margin: 0 0 0.75rem;
+    opacity: 0.75;
+}
+
+.preset-list {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.preset-title {
+    font-weight: 600;
+}
+
+.preset-desc {
+    font-size: 0.85em;
+    opacity: 0.75;
+    margin-top: 0.15rem;
+}
+
+.slot-item.selected .preset-desc {
+    opacity: 0.9;
+}
+
 @keyframes slideIn {
     from {
         transform: translateX(400px);
@@ -891,3 +950,69 @@ body {
 ::-webkit-scrollbar-thumb:hover {
     background: var(--bg-hover);
 }
+
+/* Instant-apply status dot next to property labels */
+.prop-status {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    vertical-align: middle;
+    background: transparent;
+    transition: background 0.2s;
+}
+.prop-status[data-state="pending"] { background: #d7ba7d; }
+.prop-status[data-state="ok"]      { background: #4ec9b0; }
+.prop-status[data-state="error"]   { background: #f48771; }
+
+/* ---- Info tab: module details ---- */
+.info-section h4 .muted { font-weight: normal; font-size: 0.8em; }
+.muted { opacity: 0.6; }
+.module-desc { margin: 0.25rem 0 0.75rem; line-height: 1.45; }
+.port-row { display: flex; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border-color); }
+.port-row:last-child, .prop-row:last-child { border-bottom: none; }
+.port-dot {
+    flex: 0 0 auto; width: 11px; height: 11px; margin-top: 3px; border-radius: 50%;
+    border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 60%, transparent);
+}
+.port-main { min-width: 0; flex: 1; }
+.port-main code { font-size: 0.78em; opacity: 0.6; }
+.type-badge {
+    display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 0.72em; font-weight: 600;
+    color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); vertical-align: 1px;
+}
+.port-desc { font-size: 0.85em; opacity: 0.8; margin-top: 2px; line-height: 1.35; }
+.port-link { font-size: 0.8em; opacity: 0.7; margin-top: 2px; }
+.prop-row { padding: 0.4rem 0; border-bottom: 1px solid var(--border-color); }
+.prop-val {
+    float: right; font-family: ui-monospace, Menlo, monospace; font-size: 0.8em;
+    max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tab-info { overflow-y: auto; }
+
+/* ---- performance ---- */
+.fps-display.perf-ok   { color: #4ec9b0; }
+.fps-display.perf-warn { color: #d7ba7d; }
+.fps-display.perf-bad  { color: #f48771; }
+.perf-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.85em; }
+.perf-table th { text-align: left; font-weight: 600; opacity: 0.7; padding: 2px 4px; }
+.perf-table td { padding: 3px 4px; border-top: 1px solid var(--border-color); }
+.perf-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.perf-table tr.sel td { background: color-mix(in srgb, var(--accent-color) 20%, transparent); }
+.perf-table td.bar { width: 30%; }
+.perf-table td.bar span { display: block; height: 6px; border-radius: 3px; min-width: 2px; }
+.perf-table td.bar span.perf-ok   { background: #4ec9b0; }
+.perf-table td.bar span.perf-warn { background: #d7ba7d; }
+.perf-table td.bar span.perf-bad  { background: #f48771; }
+.slow-tag { font-size: 0.75em; color: #f48771; border: 1px solid #f48771; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
+.perf-note { font-size: 0.75em; margin-top: 0.4rem; }
+
+/* ---- Info tab layout ---- */
+#tab-info { padding: 0.75rem 1rem 1.5rem; }
+.info-section { margin-bottom: 1.1rem; }
+.info-section h4 { margin: 0 0 0.45rem; font-size: 0.95rem; }
+.info-row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 2px 0; font-size: 0.9em; }
+.info-label { opacity: 0.7; }
+.info-value { font-variant-numeric: tabular-nums; text-align: right; }

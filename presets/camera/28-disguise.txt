@@ -1,0 +1,16 @@
+# title: Fun: Disguise
+# description: Drawn-on sunglasses, moustache, top hat, clown, cat, pirate, nerd and cyber visor that follow your head. Blink to change outfit.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create EyeTracker2 eyes
+pipeline create Disguise fx
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 eyes 0
+pipeline connect faces 1 eyes 1
+pipeline connect eyes 2 fx 0
+pipeline connect eyes 1 fx 1
+pipeline connect fx 0 out 0
+pipeline set faces markers 0
+pipeline set eyes markers 0
+pipeline set out name "Disguise"

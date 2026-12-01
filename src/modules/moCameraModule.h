@@ -21,6 +21,7 @@ private:
 	cv::VideoCapture *camera;
 	moDataStream *stream;
 	moDataStream *monochrome;
+	cv::Mat frame; // must outlive update(): streams hold a pointer to it
 
 
 	MODULE_INTERNALS();

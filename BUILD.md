@@ -16,7 +16,7 @@ This document describes how to build Movid on different platforms.
 - **macOS**: Version 13 (Ventura) minimum, macOS 14 (Sonoma) or later recommended
 - **Xcode**: Version 15.0 or later with Command Line Tools
 - **Homebrew**: Latest version
-- **OpenCV**: 4.8+ with Metal backend (`brew install opencv`)
+- **OpenCV**: 5.x (`brew install opencv`; needs contrib modules incl. `xobjdetect`)
 - **Python**: 3.11+ (Python 2 is NOT supported)
 - **SCons**: Build system (`brew install scons` or `pip install scons`)
 
@@ -80,19 +80,24 @@ scons -c                # Clean build artifacts
 
 ### Using CMake
 
+CMake builds **MUST** use a separate build directory (enforced):
+
 ```bash
-mkdir build
-cd build
+mkdir build && cd build
 cmake ..                     # Configure
-cmake --build .              # Build
-cmake --build . --target install  # Install
+cmake --build .              # Build (creates build/bin/movid)
 ```
+
+The binary will be at `build/bin/movid` with a convenience symlink at `./movid` in the project root.
 
 For debug builds with CMake:
 ```bash
+mkdir build && cd build
 cmake -DBUILD_DEBUG=ON ..
 cmake --build .
 ```
+
+**Note**: In-source builds are blocked to keep the source tree clean.
 
 ## Building on macOS with Apple Silicon M3+
 

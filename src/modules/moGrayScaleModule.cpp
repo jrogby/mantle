@@ -2,9 +2,9 @@
 #include <assert.h>
 #include "moGrayScaleModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(GrayScale, "native", "Converts input image to a one channel grayscale image");
+MODULE_DECLARE(GrayScale, "native", "Converts a 3-channel BGR color image to a 1-channel 8-bit grayscale image. Place it after Camera or Image before filters that need grayscale input.");
 
 moGrayScaleModule::moGrayScaleModule() : moImageFilterModule(){
 	MODULE_INIT();

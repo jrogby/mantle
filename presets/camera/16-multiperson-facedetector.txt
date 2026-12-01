@@ -1,0 +1,12 @@
+# title: Multi-person + face detector
+# description: MultiPersonTracker driven by FaceDetector: per-person IDs, irises and gaze using YuNet faces and eye landmarks.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create MultiPersonTracker people
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 people 0
+pipeline connect faces 1 people 1
+pipeline connect people 0 out 0
+pipeline set faces markers 0
+pipeline set out name "People (YuNet)"

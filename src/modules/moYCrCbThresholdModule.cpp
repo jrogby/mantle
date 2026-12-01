@@ -2,31 +2,31 @@
 #include <assert.h>
 #include "moYCrCbThresholdModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(YCrCbThreshold, "native", "YCrCbThreshold filter (can be used for color tracking)");
+MODULE_DECLARE(YCrCbThreshold, "native", "Color filter: converts a 3-channel BGR image to YCrCb and outputs a 1-channel binary image where pixels inside all Y/Cr/Cb ranges are white. The defaults roughly match skin color, e.g. for FingerTipFinder.");
 
 moYCrCbThresholdModule::moYCrCbThresholdModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// declare properties her, e.g:
-	this->properties["Y_min"] = new moProperty(0);
+	this->properties["Y_min"] = new moProperty(0, "Minimum luma Y (0-255)");
 	this->properties["Y_min"]->setMin(0);
 	this->properties["Y_min"]->setMax(255);
-	this->properties["Y_max"] = new moProperty(255);
+	this->properties["Y_max"] = new moProperty(255, "Maximum luma Y (0-255)");
 	this->properties["Y_max"]->setMin(0);
 	this->properties["Y_max"]->setMax(255);
-	this->properties["Cr_min"] = new moProperty(145);
+	this->properties["Cr_min"] = new moProperty(145, "Minimum red-difference Cr (0-255)");
 	this->properties["Cr_min"]->setMin(0);
 	this->properties["Cr_min"]->setMax(255);
-	this->properties["Cr_max"] = new moProperty(175);
+	this->properties["Cr_max"] = new moProperty(175, "Maximum red-difference Cr (0-255)");
 	this->properties["Cr_max"]->setMin(0);
 	this->properties["Cr_max"]->setMax(255);
-	this->properties["Cb_min"] = new moProperty(100);
+	this->properties["Cb_min"] = new moProperty(100, "Minimum blue-difference Cb (0-255)");
 	this->properties["Cb_min"]->setMin(0);
 	this->properties["Cb_min"]->setMax(255);
-	this->properties["Cb_max"] = new moProperty(130);
+	this->properties["Cb_max"] = new moProperty(130, "Maximum blue-difference Cb (0-255)");
 	this->properties["Cb_max"]->setMin(0);
 	this->properties["Cb_max"]->setMax(255);
 

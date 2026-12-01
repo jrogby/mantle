@@ -115,13 +115,13 @@ class MovidApp {
         return descriptions[name] || 'Module for image processing';
     }
 
-    async updateStatus() {
+    async updateStatus(epoch) {
         try {
             const status = await this.api.getPipelineStatus();
+            // a start/stop happened while this request was in flight: its answer is stale
+            if (epoch !== undefined && epoch !== (this.stateEpoch || 0)) return;
             // running is an integer: 0 or 1
             this.isRunning = status.status.running === 1;
-
-            // Update UI
             this.ui.updateStatus(this.isRunning);
 
             // Update canvas with module positions
@@ -137,6 +137,9 @@ class MovidApp {
 
         } catch (error) {
             console.error('Failed to update status:', error);
+            this.isRunning = false;
+            this.stats = {};
+            this.ui.updateStatus('offline');
         }
     }
 
@@ -146,6 +149,7 @@ class MovidApp {
         document.getElementById('btn-stop').addEventListener('click', () => this.stopPipeline());
         document.getElementById('btn-autolayout').addEventListener('click', () => this.autoLayout());
         document.getElementById('btn-load').addEventListener('click', () => this.loadPipeline());
+        document.getElementById('btn-presets').addEventListener('click', () => this.ui.showPresetDialog());
         document.getElementById('btn-save').addEventListener('click', () => this.savePipeline());
 
         // Zoom controls
@@ -182,12 +186,23 @@ class MovidApp {
 
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
-            // Delete selected module with Delete or Backspace key
-            if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedModule) {
-                // Don't delete if typing in an input field
-                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
-                    return;
-                }
+            // Don't interfere with typing in form fields
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+                return;
+            }
+            if (e.key === 'Escape') {
+                this.canvas.cancelInteraction();
+                return;
+            }
+            if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+
+            // A selected connection takes priority over a selected module
+            const conn = this.canvas.selectedConnection;
+            if (conn) {
+                e.preventDefault();
+                this.canvas.selectedConnection = null;
+                this.disconnectInput(conn.to, conn.toIdx);
+            } else if (this.selectedModule) {
                 e.preventDefault();
                 this.deleteModule(this.selectedModule);
             }
@@ -219,9 +234,9 @@ class MovidApp {
                         loop: 'true'
                     });
                 } else if (moduleName === 'Image') {
-                    // Set a default image file
+                    // Set a default image file that exists
                     await this.api.setModuleProperties(moduleId, {
-                        filename: 'media/image.jpg'
+                        filename: 'media/fidtest1.jpg'
                     });
                 } else if (moduleName === 'Camera') {
                     // Set default camera index
@@ -276,9 +291,55 @@ class MovidApp {
         }
     }
 
+    async disconnectInput(inputModule, inputIdx, { quiet = false } = {}) {
+        try {
+            await this.api.disconnect(inputModule, inputIdx);
+            await this.updateStatus();
+            if (!quiet) this.ui.showToast('Disconnected', 'success');
+        } catch (error) {
+            console.error('Failed to disconnect:', error);
+            this.ui.showToast('Failed to disconnect', 'error');
+            await this.updateStatus();
+        }
+    }
+
+    // Move a wire: connect the new input, then clear the old one
+    async rerouteConnection(conn, newInputModule, newInputIdx) {
+        try {
+            await this.api.connect(conn.from, conn.fromIdx, newInputModule, newInputIdx);
+            if (conn.to !== newInputModule || conn.toIdx !== newInputIdx) {
+                await this.api.disconnect(conn.to, conn.toIdx);
+            }
+            await this.updateStatus();
+            this.ui.showToast('Connection moved', 'success');
+        } catch (error) {
+            console.error('Failed to move connection:', error);
+            this.ui.showToast('Failed to move connection', 'error');
+            await this.updateStatus();
+        }
+    }
+
+    // Remove every wire into or out of a module
+    async disconnectAll(moduleId) {
+        const conns = this.canvas.connections.filter(c => c.from === moduleId || c.to === moduleId);
+        if (conns.length === 0) {
+            this.ui.showToast('Module has no connections', 'info');
+            return;
+        }
+        try {
+            for (const c of conns) await this.api.disconnect(c.to, c.toIdx);
+            this.ui.showToast(`Removed ${conns.length} connection${conns.length > 1 ? 's' : ''}`, 'success');
+        } catch (error) {
+            console.error('Failed to disconnect all:', error);
+            this.ui.showToast('Failed to disconnect', 'error');
+        }
+        await this.updateStatus();
+    }
+
     selectModule(moduleId) {
         this.selectedModule = moduleId;
         this.canvas.selectNode(moduleId);
+        if (this.ui.lastStatus) this.ui.updateStats(this.ui.lastStatus);
 
         if (moduleId) {
             const node = this.canvas.nodes.find(n => n.id === moduleId);
@@ -290,6 +351,21 @@ class MovidApp {
             this.propertyEditor.hide();
             this.ui.hidePreview();
         }
+    }
+
+    // Save many node positions, then refresh once (avoids nodes jumping back
+    // to stale server positions while a layout is being saved)
+    async saveNodePositions(nodes) {
+        try {
+            await Promise.all(nodes.flatMap(n => [
+                this.api.setModuleProperties(n.id, { x: n.x }),
+                this.api.setModuleProperties(n.id, { y: n.y }),
+            ]));
+        } catch (error) {
+            console.error('Failed to save layout:', error);
+            this.ui.showToast('Failed to save layout', 'error');
+        }
+        await this.updateStatus();
     }
 
     async updateModuleProperty(moduleId, propertyName, value) {
@@ -317,7 +393,10 @@ class MovidApp {
                 }
             }
 
+            this.stateEpoch = (this.stateEpoch || 0) + 1;
+            this.ui.updateStatus('starting');
             await this.api.startPipeline();
+            this.stateEpoch++;
             this.isRunning = true;
             this.ui.updateStatus(true);
             this.ui.showToast('Pipeline started', 'success');
@@ -367,8 +446,12 @@ class MovidApp {
 
     async stopPipeline() {
         try {
+            this.stateEpoch = (this.stateEpoch || 0) + 1;
             await this.api.stopPipeline();
+            this.stateEpoch++;
             this.isRunning = false;
+            this.stats = {};
+            this.ui.updateFPS(this.stats);
             this.ui.updateStatus(false);
 
             // Update preview to hide stream
@@ -420,6 +503,20 @@ class MovidApp {
         }
     }
 
+    async loadPreset(name, title) {
+        try {
+            const wasRunning = this.isRunning;
+            if (wasRunning) await this.api.stopPipeline?.();
+            await this.api.loadPreset(name);
+            await this.updateStatus();
+            this.canvas.autoLayout?.();
+            this.ui.showToast(`Loaded preset "${title || name}" - press Start to run`, 'success');
+        } catch (error) {
+            console.error('Failed to load preset:', error);
+            this.ui.showToast('Failed to load preset: ' + error.message, 'error');
+        }
+    }
+
     async saveSlot(slotIdx) {
         try {
             await this.api.saveSlot(slotIdx);
@@ -431,14 +528,25 @@ class MovidApp {
     }
 
     startUpdateLoop() {
-        setInterval(async () => {
-            await this.updateStatus();
-
-            if (this.isRunning) {
-                const stats = await this.api.getStats();
-                this.ui.updateFPS(stats);
+        // Sequential loop (never overlapping requests): a slow server can't deliver
+        // replies out of order and flip the Running/Stopped indicator back and forth.
+        const tick = async () => {
+            const epoch = this.stateEpoch || 0;
+            try {
+                const [, res] = await Promise.all([
+                    this.updateStatus(epoch),
+                    this.api.getStats().catch(() => null)
+                ]);
+                if (epoch === (this.stateEpoch || 0)) {
+                    this.stats = (this.isRunning && res?.stats) ? res.stats : {};
+                    this.ui.updateFPS(this.stats);
+                    if (this.ui.lastStatus) this.ui.updateStats(this.ui.lastStatus);
+                }
+            } finally {
+                this.updateTimer = setTimeout(tick, 1000);
             }
-        }, 1000);
+        };
+        tick();
     }
 }
 

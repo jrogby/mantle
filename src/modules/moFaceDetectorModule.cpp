@@ -1,0 +1,325 @@
+/*
+ * Fast multi-face detector: YuNet (Wu, Peng & Yu 2023; model MIT License,
+ * Copyright (c) 2020 Shiqi Yu, from opencv_zoo) through OpenCV's
+ * cv::FaceDetectorYN. Handles several faces, turned/tilted heads and partial
+ * occlusion far better than Haar cascades, at a few ms per frame (detection
+ * runs on a downscaled copy, see detect_width).
+ *
+ * Each face gets a persistent ID (greedy IoU matching) and lightly smoothed
+ * box/landmarks, so it can drive EyeTracker / MultiPersonTracker directly:
+ * connect "faces" -> tracker input "faces" and "source" -> tracker input
+ * "image". Faces are pushed before the source frame, so the tracker always
+ * receives the face data that belongs to the frame it processes.
+ *
+ * Outputs:
+ *   0 "image"  : input frame with optional markers (box, landmarks, ID).
+ *   1 "faces"  : list (type "face"), one entry per face, normalized 0..1:
+ *                  id, age, score
+ *                  x, y, width, height         face center and size
+ *                  face_x, face_y              face top-left
+ *                  left_eye_x/_y, right_eye_x/_y   eye centers (image left/right)
+ *                  nose_x/_y, mouth_left_x/_y, mouth_right_x/_y
+ *                  landmarks = 1, frame_width, frame_height (px)
+ *   2 "source" : clean input frame (BGR) matching the face data.
+ *   3 "mask"   : 1-channel segmentation mask, 255 inside faces (ellipse or box).
+ */
+
+#include <assert.h>
+#include <algorithm>
+#include <cmath>
+#include "moFaceDetectorModule.h"
+#include "moFaceUtils.h"
+#include "../moLog.h"
+
+MODULE_DECLARE(FaceDetector, "native", "Fast CNN face detector (YuNet): finds multiple faces, including turned or tilted heads, with 5 landmarks each (eyes, nose, mouth corners) and persistent IDs. Outputs face data for EyeTracker/MultiPersonTracker ('faces' input), the clean source frame and a face segmentation mask.");
+
+static void fd_model_changed(moProperty *property, void *userdata) {
+	assert(userdata != NULL);
+	static_cast<moFaceDetectorModule *>(userdata)->requestModelReload();
+}
+
+moFaceDetectorModule::moFaceDetectorModule() : moImageFilterModule() {
+	MODULE_INIT();
+	this->property("use_thread").set(true);   // CNN: run in parallel by default
+
+	this->model_loaded = false;
+	this->next_id = 1;
+
+	if ( this->input_infos.count(0) )
+		this->input_infos[0]->setDescription("Camera image: color (3-channel BGR) or grayscale, 8-bit");
+	if ( this->output_infos.count(0) )
+		this->output_infos[0]->setDescription("Input image with face boxes and landmarks drawn on top (BGR)");
+
+	this->output_faces = new moDataStream("face");
+	this->declareOutput(1, &this->output_faces, new moDataStreamInfo(
+			"faces", "face", "One entry per face: id, score, box, eye/nose/mouth landmarks (normalized 0..1)"));
+	this->output_source = new moDataStream("cv::Mat");
+	this->declareOutput(2, &this->output_source, new moDataStreamInfo(
+			"source", "cv::Mat", "Clean input frame (3-channel BGR) in sync with 'faces' - feed this to the tracker's image input"));
+	this->output_mask = new moDataStream("cv::Mat");
+	this->declareOutput(3, &this->output_mask, new moDataStreamInfo(
+			"mask", "cv::Mat", "Face segmentation mask (1-channel, 255 inside faces)"));
+
+	this->properties["model"] = new moProperty("data/models/face_detection_yunet_2023mar.onnx", "YuNet ONNX model file");
+	this->properties["model"]->addCallback(fd_model_changed, this);
+	this->properties["score_threshold"] = new moProperty(0.6, "Minimum confidence 0..1 for a face (lower finds more, with more false faces)");
+	this->properties["score_threshold"]->addCallback(fd_model_changed, this);
+	this->properties["nms_threshold"] = new moProperty(0.3, "Overlap above which duplicate detections are merged");
+	this->properties["nms_threshold"]->addCallback(fd_model_changed, this);
+	this->properties["max_faces"] = new moProperty(16, "Maximum number of faces reported");
+	this->properties["max_faces"]->setMin(1);
+	this->properties["max_faces"]->setMax(100);
+	this->properties["detect_width"] = new moProperty(320, "Run detection on a copy this wide (px) for speed; 0 = full resolution");
+	this->properties["detect_width"]->setMin(0);
+	this->properties["detect_width"]->setMax(1920);
+
+	this->properties["smoothing"] = new moProperty(0.4, "0 = raw boxes, 0.9 = very smooth");
+	this->properties["max_missed"] = new moProperty(5, "Frames a lost face keeps its ID (not reported while missing)");
+	this->properties["max_missed"]->setMin(0);
+	this->properties["max_missed"]->setMax(60);
+
+	this->properties["mask_shape"] = new moProperty("ellipse", "Shape of each face in the mask output");
+	this->properties["mask_shape"]->setChoices("ellipse;box");
+	this->properties["mask_margin"] = new moProperty(0.1, "Grow each face region in the mask by this fraction");
+
+	this->properties["markers"] = new moProperty(true, "Draw boxes/landmarks on the image output (off = clean image)");
+	this->properties["show_landmarks"] = new moProperty(true, "Marker: eye, nose and mouth points");
+	this->properties["show_labels"] = new moProperty(true, "Marker: ID and confidence label");
+}
+
+moFaceDetectorModule::~moFaceDetectorModule() {
+	this->clearFaces();
+	delete this->output_faces;
+	delete this->output_source;
+	delete this->output_mask;
+}
+
+void moFaceDetectorModule::stop() {
+	moImageFilterModule::stop();
+	this->tracked.clear();
+}
+
+void moFaceDetectorModule::clearFaces() {
+	for ( moDataGenericList::iterator it = this->faces.begin(); it != this->faces.end(); it++ )
+		delete (*it);
+	this->faces.clear();
+}
+
+void moFaceDetectorModule::loadModel() {
+	this->model_loaded = true;
+	this->detector.release();
+	this->detector_size = cv::Size();
+	std::string model = this->property("model").asString();
+	try {
+		this->detector = cv::FaceDetectorYN::create(model, "", cv::Size(320, 320),
+			(float) this->property("score_threshold").asDouble(),
+			(float) this->property("nms_threshold").asDouble(), 5000);
+	} catch ( cv::Exception &e ) {
+		this->detector.release();
+		LOGM(MO_ERROR, "unable to load face model " << model << ": " << e.what());
+	}
+	if ( this->detector.empty() )
+		this->setError("Unable to load face detection model");
+}
+
+// greedy IoU matching to keep IDs, with light smoothing
+void moFaceDetectorModule::track(const std::vector<Face> &det) {
+	float s = (float) std::min(0.95, std::max(0.0, this->property("smoothing").asDouble()));
+	std::vector<bool> used_det(det.size(), false), used_trk(this->tracked.size(), false);
+	struct Pair { double o; size_t t, d; };
+	std::vector<Pair> pairs;
+	for ( size_t t = 0; t < this->tracked.size(); t++ )
+		for ( size_t d = 0; d < det.size(); d++ ) {
+			double o = moFace::iou(this->tracked[t].box, det[d].box);
+			if ( o > 0.2 )
+				pairs.push_back({ o, t, d });
+		}
+	std::sort(pairs.begin(), pairs.end(), [](const Pair &a, const Pair &b) { return a.o > b.o; });
+	for ( size_t i = 0; i < pairs.size(); i++ ) {
+		if ( used_trk[pairs[i].t] || used_det[pairs[i].d] )
+			continue;
+		used_trk[pairs[i].t] = used_det[pairs[i].d] = true;
+		Face &f = this->tracked[pairs[i].t];
+		const Face &d = det[pairs[i].d];
+		// follow large moves immediately, damp jitter
+		float move = (float) (cv::norm((f.box.tl() + f.box.br()) * 0.5f - (d.box.tl() + d.box.br()) * 0.5f) / std::max(1.f, f.box.width));
+		float k = 1.f - (move > 0.25f ? s * 0.3f : s);
+		f.box = cv::Rect2f(f.box.x + (d.box.x - f.box.x) * k, f.box.y + (d.box.y - f.box.y) * k,
+		                   f.box.width + (d.box.width - f.box.width) * k, f.box.height + (d.box.height - f.box.height) * k);
+		for ( int j = 0; j < 5; j++ ) {
+			f.lm[j] += (d.lm[j] - f.lm[j]) * k;
+			f.lm_raw[j] = d.lm[j];
+		}
+		f.score = d.score;
+		f.missed = 0;
+		f.age++;
+	}
+	int max_missed = this->property("max_missed").asInteger();
+	std::vector<Face> kept;
+	for ( size_t t = 0; t < this->tracked.size(); t++ ) {
+		if ( !used_trk[t] )
+			this->tracked[t].missed++;
+		if ( this->tracked[t].missed <= max_missed )
+			kept.push_back(this->tracked[t]);
+	}
+	for ( size_t d = 0; d < det.size(); d++ ) {
+		if ( used_det[d] )
+			continue;
+		Face f = det[d];
+		f.id = this->next_id++;
+		f.age = 1;
+		f.missed = 0;
+		kept.push_back(f);
+	}
+	this->tracked.swap(kept);
+}
+
+void moFaceDetectorModule::applyFilter(cv::Mat &image) {
+	if ( !this->model_loaded )
+		this->loadModel();
+	this->clearFaces();
+
+	cv::Mat color;
+	if ( image.channels() == 1 )
+		cv::cvtColor(image, color, cv::COLOR_GRAY2BGR);
+	else
+		color = image;
+
+	// detect on a downscaled copy
+	std::vector<Face> det;
+	if ( !this->detector.empty() ) {
+		int dw = this->property("detect_width").asInteger();
+		double scale = (dw > 0 && dw < color.cols) ? (double) dw / color.cols : 1.0;
+		cv::Mat small;
+		if ( scale < 1.0 )
+			cv::resize(color, small, cv::Size(), scale, scale, cv::INTER_AREA);
+		else
+			small = color;
+		if ( small.size() != this->detector_size ) {
+			this->detector->setInputSize(small.size());
+			this->detector_size = small.size();
+		}
+		cv::Mat out;
+		try {
+			this->detector->detect(small, out);
+		} catch ( cv::Exception &e ) {
+			LOGM(MO_ERROR, "face detection failed: " << e.what());
+		}
+		float inv = (float) (1.0 / scale);
+		int maxf = this->property("max_faces").asInteger();
+		for ( int i = 0; i < out.rows && (int) det.size() < maxf; i++ ) {
+			const float *r = out.ptr<float>(i);
+			Face f;
+			f.id = 0;
+			f.age = 0;
+			f.missed = 0;
+			f.box = cv::Rect2f(r[0] * inv, r[1] * inv, r[2] * inv, r[3] * inv);
+			// YuNet order: right eye, left eye, nose, right mouth, left mouth (subject's sides);
+			// store by image position instead (index 0 = image left)
+			cv::Point2f e1(r[4] * inv, r[5] * inv), e2(r[6] * inv, r[7] * inv);
+			cv::Point2f m1(r[10] * inv, r[11] * inv), m2(r[12] * inv, r[13] * inv);
+			f.lm[0] = e1.x <= e2.x ? e1 : e2;
+			f.lm[1] = e1.x <= e2.x ? e2 : e1;
+			f.lm[2] = cv::Point2f(r[8] * inv, r[9] * inv);
+			f.lm[3] = m1.x <= m2.x ? m1 : m2;
+			f.lm[4] = m1.x <= m2.x ? m2 : m1;
+			f.score = r[14];
+			for ( int j = 0; j < 5; j++ )
+				f.lm_raw[j] = f.lm[j];
+			det.push_back(f);
+		}
+	}
+	this->track(det);
+
+	// data + mask for faces seen this frame
+	double W = color.cols, H = color.rows;
+	cv::Mat mask = cv::Mat::zeros(color.size(), CV_8U);
+	bool ellipse = this->property("mask_shape").asString() != "box";
+	double margin = this->property("mask_margin").asDouble();
+	for ( size_t i = 0; i < this->tracked.size(); i++ ) {
+		const Face &f = this->tracked[i];
+		if ( f.missed > 0 )
+			continue;
+		moDataGenericContainer *c = new moDataGenericContainer();
+		c->properties["implements"] = new moProperty("pos,size,face,landmarks");
+		c->properties["id"] = new moProperty(f.id);
+		c->properties["age"] = new moProperty(f.age);
+		c->properties["score"] = new moProperty((double) f.score);
+		c->properties["x"] = new moProperty((f.box.x + f.box.width / 2) / W);
+		c->properties["y"] = new moProperty((f.box.y + f.box.height / 2) / H);
+		c->properties["width"] = new moProperty(f.box.width / W);
+		c->properties["height"] = new moProperty(f.box.height / H);
+		c->properties["face_x"] = new moProperty(f.box.x / W);
+		c->properties["face_y"] = new moProperty(f.box.y / H);
+		const char *names[5][2] = {
+			{ "left_eye_x", "left_eye_y" }, { "right_eye_x", "right_eye_y" }, { "nose_x", "nose_y" },
+			{ "mouth_left_x", "mouth_left_y" }, { "mouth_right_x", "mouth_right_y" } };
+		for ( int j = 0; j < 5; j++ ) {
+			// raw landmarks: consumers crop eyes from them, smoothing would add lag
+			c->properties[names[j][0]] = new moProperty(f.lm_raw[j].x / W);
+			c->properties[names[j][1]] = new moProperty(f.lm_raw[j].y / H);
+		}
+		c->properties["landmarks"] = new moProperty(1);
+		c->properties["frame_width"] = new moProperty(color.cols);
+		c->properties["frame_height"] = new moProperty(color.rows);
+		this->faces.push_back(c);
+
+		cv::Point2f ctr(f.box.x + f.box.width / 2, f.box.y + f.box.height / 2);
+		cv::Size2f sz(f.box.width * (1 + margin), f.box.height * (1 + margin));
+		if ( ellipse )
+			cv::ellipse(mask, cv::RotatedRect(ctr, sz, 0), cv::Scalar(255), cv::FILLED, cv::LINE_AA);
+		else
+			cv::rectangle(mask, cv::Rect2f(ctr.x - sz.width / 2, ctr.y - sz.height / 2, sz.width, sz.height), cv::Scalar(255), cv::FILLED);
+	}
+
+	// markers
+	cv::Mat out = color;
+	if ( this->property("markers").asBool() ) {
+		out = color.clone();
+		float k = std::min(2.f, std::max(0.5f, out.rows / 720.f));
+		bool lms = this->property("show_landmarks").asBool();
+		bool labels = this->property("show_labels").asBool();
+		for ( size_t i = 0; i < this->tracked.size(); i++ ) {
+			const Face &f = this->tracked[i];
+			if ( f.missed > 0 )
+				continue;
+			cv::Scalar col = moFace::idColor(f.id);
+			// corner brackets
+			float L = std::min(f.box.width, f.box.height) * 0.2f;
+			int th = std::max(2, (int) std::lround(2.5f * k));
+			cv::Point2f c[4] = { f.box.tl(), { f.box.x + f.box.width, f.box.y }, { f.box.x, f.box.y + f.box.height }, f.box.br() };
+			float sx[4] = { 1, -1, 1, -1 }, sy[4] = { 1, 1, -1, -1 };
+			for ( int j = 0; j < 4; j++ ) {
+				cv::line(out, c[j], c[j] + cv::Point2f(sx[j] * L, 0), col, th, cv::LINE_AA);
+				cv::line(out, c[j], c[j] + cv::Point2f(0, sy[j] * L), col, th, cv::LINE_AA);
+			}
+			if ( lms ) {
+				for ( int j = 0; j < 5; j++ ) {
+					cv::circle(out, f.lm[j], std::max(3, (int) (4 * k)), cv::Scalar(20, 20, 20), cv::FILLED, cv::LINE_AA);
+					cv::circle(out, f.lm[j], std::max(2, (int) (3 * k)), j < 2 ? cv::Scalar(255, 255, 255) : col, cv::FILLED, cv::LINE_AA);
+				}
+			}
+			if ( labels ) {
+				char buf[32];
+				snprintf(buf, sizeof(buf), "#%d %.0f%%", f.id, f.score * 100);
+				int base = 0;
+				double fs = 0.5 * k;
+				cv::Size ts = cv::getTextSize(buf, cv::FONT_HERSHEY_SIMPLEX, fs, 1, &base);
+				cv::Rect pill((int) f.box.x, (int) f.box.y - ts.height - (int) (12 * k), ts.width + (int) (12 * k), ts.height + (int) (8 * k));
+				if ( pill.y < 0 )
+					pill.y = (int) (f.box.y + f.box.height + 4 * k);
+				cv::rectangle(out, pill, col, cv::FILLED, cv::LINE_AA);
+				cv::putText(out, buf, cv::Point(pill.x + (int) (6 * k), pill.y + pill.height - (int) (4 * k)),
+				            cv::FONT_HERSHEY_SIMPLEX, fs, cv::Scalar(20, 20, 20), 1, cv::LINE_AA);
+			}
+		}
+	}
+
+	// faces first, then the frame they belong to (keeps consumers in sync)
+	this->output_faces->push(&this->faces);
+	moPublishMat(this->output_source, this->source, color);
+	moPublishMat(this->output_mask, this->mask, mask);
+	this->output_source->push(&this->source);
+	this->output_mask->push(&this->mask);
+	*this->output_buffer = out;
+}

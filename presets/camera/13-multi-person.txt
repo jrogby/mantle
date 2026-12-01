@@ -1,0 +1,8 @@
+# title: Multi-person tracker
+# description: Tracks every face with a persistent ID plus per-person gaze. Outputs: annotated image, face data, clean source frame.
+pipeline create Camera cam
+pipeline create MultiPersonTracker people
+pipeline create ImageDisplay out
+pipeline connect cam 0 people 0
+pipeline connect people 0 out 0
+pipeline set out name "People"

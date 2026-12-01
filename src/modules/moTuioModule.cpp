@@ -36,7 +36,7 @@
 #include "../moOSC.h"
 #include "../moUtils.h"
 
-MODULE_DECLARE(Tuio, "native", "Convert stream to TUIO format (touch & fiducial)");
+MODULE_DECLARE(Tuio, "native", "Sends tracked blobs as TUIO 1.1 messages over OSC/UDP to ip:port: /tuio/2Dcur for touches, /tuio/2Dobj for fiducials and objects. Expects a 'trackedblob' list from a tracker or Calibration.");
 
 enum {
 	TUIO_UNKNOWN = 0,
@@ -55,12 +55,12 @@ moTuioModule::moTuioModule() : moModule(MO_MODULE_INPUT) {
 
 	// declare inputs
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"data", "trackedblob", "Data stream with type of 'trackedblob'"));
+			"data", "trackedblob", "List of tracked blobs (blob_id, x, y 0..1)"));
 
 	// declare properties
-	this->properties["ip"] = new moProperty("127.0.0.1");
-	this->properties["port"] = new moProperty(3333);
-	this->properties["sendsize"] = new moProperty(true);
+	this->properties["ip"] = new moProperty("127.0.0.1", "Destination IP address of the TUIO client");
+	this->properties["port"] = new moProperty(3333, "Destination UDP port (TUIO default 3333)");
+	this->properties["sendsize"] = new moProperty(true, "Append blob width and height to 2Dcur messages");
 }
 
 moTuioModule::~moTuioModule(){

@@ -21,22 +21,22 @@
 #include <assert.h>
 #include "moFingerTipFinderModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(FingerTipFinder, "native", "Module capable of detecting hands in an image. Detection is based on color-segmentation, contour-shape and distance transform. Finds fingertips & centerpoint of the palm.");
+MODULE_DECLARE(FingerTipFinder, "native", "Detects a hand in a binary image and finds its fingertips and palm center from the contour's convexity defects. Expects a 1-channel binary image of the segmented hand (e.g. from YCrCbThreshold); outputs a blob list with the palm center and up to five fingertips.");
 
-struct Point {
+struct FTPoint {
 	int x;
 	int y;
 
-	Point(int x, int y) {
+	FTPoint(int x, int y) {
 		this->x = x;
 		this->y = y;
 	}
 };
 
-typedef std::pair<float, CvConvexityDefect*> depthToDefect;
-typedef std::pair<double, Point> doubleToPoint;
+typedef std::pair<float, int> depthToIndex; // depth + defect index
+typedef std::pair<double, FTPoint> doubleToPoint;
 
 template <class T>
 bool sort_pred(T left, T right) { return left.first > right.first; }
@@ -53,22 +53,20 @@ moFingerTipFinderModule::moFingerTipFinderModule() : moImageFilterModule(){
 
 	this->output_data = new moDataStream("blob");
 	this->declareOutput(1, &this->output_data, new moDataStreamInfo(
-			"data", "blob", "Data stream with blobs"));
+			"data", "blob", "List of blobs: palm center and fingertips, x, y (0..1)"));
 
-	this->storage = cvCreateMemStorage(0);
-	this->properties["min_distance"] = new moProperty(20.);
-	this->properties["min_area"] = new moProperty(150.);
-	this->properties["merge_distance"] = new moProperty(25.);
+	this->properties["min_distance"] = new moProperty(20., "Min convexity defect depth (px) for a finger gap");
+	this->properties["min_area"] = new moProperty(150., "Min contour area (px) to be considered a hand");
+	this->properties["merge_distance"] = new moProperty(25., "Fingertips closer than this (px) are merged");
 	this->properties["merge_distance"]->setMin(0.0);
 	this->properties["merge_distance"]->setMax(100.0);
-	this->properties["adaptive_merge"] = new moProperty(true);
+	this->properties["adaptive_merge"] = new moProperty(true, "Automatically adjust merge_distance when not 5 fingers are found");
 
 	this->setInputType(0, "cv::Mat");
 	this->setOutputType(0, "cv::Mat");
 }
 
 moFingerTipFinderModule::~moFingerTipFinderModule() {
-	cvReleaseMemStorage(&this->storage);
 }
 
 void moFingerTipFinderModule::clearFingertips() {
@@ -79,27 +77,28 @@ void moFingerTipFinderModule::clearFingertips() {
 }
 
 void moFingerTipFinderModule::applyFilter(cv::Mat &image) {
-	CvSeq *contours = NULL;
-	IplImage *src;
+	std::vector<std::vector<cv::Point>> contours;
+	std::vector<cv::Vec4i> hierarchy;
 
 	this->clearFingertips();
 
 	// First step, search contours
-	src = static_cast<cv::Mat*>(this->input->getData());
-	image.copyTo( this->output_buffer);
-	cvFindContours(this->output_buffer, this->storage, &contours, sizeof(CvContour), CV_RETR_CCOMP);
-	cvZero(this->output_buffer);
+	cv::Mat temp;
+	image.copyTo(temp);
+	cv::findContours(temp, contours, hierarchy, cv::RETR_CCOMP, cv::CHAIN_APPROX_SIMPLE);
+	if (this->output_buffer)
+		this->output_buffer->setTo(cv::Scalar(0));
 
 	// No contours found ? Just leave :)
-	if ( contours == NULL )
+	if ( contours.empty() )
 		goto send_and_exit;
 
 	// Search palm center, if not found, leave.
-	if ( ! this->searchPalmCenter(source, contours) )
+	if ( ! this->searchPalmCenter(image, contours) )
 		goto send_and_exit;
 
 	// Search finger, if any problem, leave.
-	if ( ! this->searchFingerTips(source, contours) ) {
+	if ( ! this->searchFingerTips(image, contours) ) {
 		this->clearFingertips();
 		goto send_and_exit;
 	}
@@ -109,48 +108,41 @@ send_and_exit:;
 	this->output_data->push(&this->fingertips);
 }
 
-bool moFingerTipFinderModule::searchPalmCenter(IplImage *source, CvSeq *contours) {
-	CvPoint botleft, topright;
-	CvSize size = source->size();
-	IplImage* filledhand, *dist;
-	bool found_center;
-	char *data;
+bool moFingerTipFinderModule::searchPalmCenter(cv::Mat &source, const std::vector<std::vector<cv::Point>> &contours) {
+	cv::Point botleft, topright;
+	cv::Size size = source.size();
+	bool found_center = false;
 	double min, max, cur_val;
 	double tolerance = 0.5;
 	int peak_x = 0, peak_y = 0;
-	unsigned int step, rows, cols, radius;
-	int xsum = 0, ysum = 0;
 	unsigned int i, j;
 	std::vector<doubleToPoint> peaks;
 	std::vector<doubleToPoint> strong_peaks;
 	moDataGenericContainer *item;
-	
+
 	// Draw contours
-	filledhand = new cv::Mat(size, CV_MAKETYPE( IPL_DEPTH_8U,  1));
-	dist = new cv::Mat(size, CV_MAKETYPE( IPL_DEPTH_32F,  1));
+	cv::Mat filledhand = cv::Mat::zeros(size, CV_8UC1);
+	cv::Mat dist;
 
-	cvDrawContours(filledhand, contours, cvScalarAll(255), cvScalarAll(255), 100, CV_FILLED);
-	cvDistTransform(filledhand, dist, CV_DIST_L2, CV_DIST_MASK_PRECISE);
-	cvConvertScale(dist, this->output_buffer, 5, 0);
+	cv::drawContours(filledhand, contours, -1, cv::Scalar(255), cv::FILLED);
+	cv::distanceTransform(filledhand, dist, cv::DIST_L2, cv::DIST_MASK_PRECISE);
 
-	delete filledhand; filledhand = NULL;
-	delete dist; dist = NULL;
+	cv::Mat scaled;
+	dist.convertTo(scaled, CV_8UC1, 5.0, 0);
+	scaled.copyTo(*this->output_buffer);
 
 	// Find all the peaks in the image that have their value
 	// between min_dist_value and max_dist_value
-	step = this->output_buffer->colsStep;
-	rows = this->output_buffer->rows;
-	cols = this->output_buffer->cols;
-	// XXX use proper values...
+	int rows = this->output_buffer->rows;
+	int cols = this->output_buffer->cols;
 	min = 0.0;
 	max = 500.;
-	data = this->output_buffer->imageData;
 
-	for ( i = 0; i < cols; i++ ) {
-		for ( j = 0; j < rows; j++ ) {
-			cur_val = ((int)data[j * step + i]);
+	for ( i = 0; i < (unsigned int)cols; i++ ) {
+		for ( j = 0; j < (unsigned int)rows; j++ ) {
+			cur_val = this->output_buffer->at<uchar>(j, i);
 			if ( (min < cur_val) && (cur_val < max) )
-				peaks.push_back(doubleToPoint(cur_val, Point(i, j)));
+				peaks.push_back(doubleToPoint(cur_val, FTPoint(i, j)));
 		}
 	}
 
@@ -161,9 +153,12 @@ bool moFingerTipFinderModule::searchPalmCenter(IplImage *source, CvSeq *contours
 	// We're only interested in the strongest peak. Discard the rest.
 	std::sort(peaks.begin(), peaks.end(), sort_pred<doubleToPoint>);
 
+	found_center = true;
+
 	// Likely we have many strong peaks with a very similar value in
 	// close proximity to each other. In that case, take the mean
 	// of their position.
+	int xsum = 0, ysum = 0;
 	for ( i = 0; i < peaks.size(); i++)
 		if (peaks[0].first - peaks[i].first < tolerance)
 			strong_peaks.push_back(peaks[i]);
@@ -178,13 +173,13 @@ bool moFingerTipFinderModule::searchPalmCenter(IplImage *source, CvSeq *contours
 
 	// Draw the contour, fingertips and palm center
 	if ( this->output->getObserverCount() > 0 ) {
-		cvZero(this->output_buffer);
-		cvDrawContours(this->output_buffer, contours, cvScalarAll(255), cvScalarAll(255), 100);
-		radius = 5;
+		this->output_buffer->setTo(cv::Scalar(0));
+		cv::drawContours(*this->output_buffer, contours, -1, cv::Scalar(255));
+		unsigned int radius = 5;
 		if ( found_center ) {
-			botleft = cvPoint(cvRound(peak_x-radius), cvRound(peak_y-radius));
-			topright = cvPoint(cvRound(peak_x+radius), cvRound(peak_y+radius));
-			cvRectangle(this->output_buffer, botleft, topright, CV_RGB(255, 255, 255));
+			botleft = cv::Point(peak_x - (int)radius, peak_y - (int)radius);
+			topright = cv::Point(peak_x + (int)radius, peak_y + (int)radius);
+			cv::rectangle(*this->output_buffer, botleft, topright, cv::Scalar(255));
 		}
 	}
 
@@ -192,59 +187,60 @@ bool moFingerTipFinderModule::searchPalmCenter(IplImage *source, CvSeq *contours
 	item = new moDataGenericContainer();
 	item->properties["type"] = new moProperty("blob");
 	item->properties["implements"] = new moProperty("handcenter,pos,node");
-	item->properties["x"] = new moProperty(peak_x / static_cast<float>(size.cols));
-	item->properties["y"] = new moProperty(peak_y / static_cast<float>(size.rows));
+	item->properties["x"] = new moProperty(peak_x / static_cast<float>(size.width));
+	item->properties["y"] = new moProperty(peak_y / static_cast<float>(size.height));
 	item->properties["node_id"] = new moProperty(0);
 	this->fingertips.push_back(item);
 
 	return true;
 }
 
-bool moFingerTipFinderModule::searchFingerTips(IplImage *source, CvSeq *contours) {
-	CvSize size = source->size();
-	CvConvexityDefect *defect;
-	CvPoint *p1, *p2, *p;
-	CvSeq *max_cont, *cur_cont, *hull, *defects;
+bool moFingerTipFinderModule::searchFingerTips(cv::Mat &source, const std::vector<std::vector<cv::Point>> &contours) {
+	cv::Size size = source.size();
 	double area, max_area = 0;
 	double min_dist, distance, merge_distance;
 	float depth;
-	std::vector<CvPoint*> points;
-	std::vector<depthToDefect> def_depths;
+	std::vector<cv::Point> points;
+	std::vector<depthToIndex> def_depths;
 	std::vector<double> distances;
 	std::vector<int> suppressed;
 	unsigned int i, j, radius;
 	moDataGenericContainer *item;
 
 	// Find the exterior contour (i.e. the hand has to be white) that has the greatest area
-	max_cont = cur_cont = contours;
-	while ( cur_cont != 0 ) {
-		area = cvContourArea(cur_cont);
+	int max_cont_idx = 0;
+	for (size_t ci = 0; ci < contours.size(); ci++) {
+		area = cv::contourArea(contours[ci]);
 		area *= area;
 		if ( area >= max_area ) {
 			max_area = area;
-			max_cont = cur_cont;
+			max_cont_idx = ci;
 		}
-		cur_cont = cur_cont->h_next;
 	}
 
 	// Ignore contours whose area is too small, they're likely not hands anyway
 	if ( max_area < this->property("min_area").asDouble() )
 		return false;
-	contours = max_cont;
 
-	// Compute the convex hull of the contour
-	hull = cvConvexHull2(contours, contours->storage, CV_CLOCKWISE, 0);
+	const std::vector<cv::Point> &contour = contours[max_cont_idx];
+
+	// Compute the convex hull of the contour (returns indices)
+	std::vector<int> hull_indices;
+	cv::convexHull(contour, hull_indices, true, false);
 
 	// Compute the convexity defects of the convex contour with respect to the convex hull.
 	// The fingertips are at the start and endpoints of the defects
-	defects = cvConvexityDefects(contours, hull, contours->storage);
+	std::vector<cv::Vec4i> defects;
+	if (hull_indices.size() > 2 && contour.size() > 2)
+		cv::convexityDefects(contour, hull_indices, defects);
 
 	// Sort the defects based on their distance from the convex hull
-	for( i = 0; i < static_cast<unsigned int>(defects->total); i++ ) {
-		defect = reinterpret_cast<CvConvexityDefect*>(cvGetSeqElem (defects, i));
-		def_depths.push_back(depthToDefect(defect.depth(), defect));
+	// Vec4i: [start_index, end_index, farthest_pt_index, fixpt_depth]
+	for( i = 0; i < defects.size(); i++ ) {
+		float d = defects[i][3] / 256.0f; // fixpt_depth is in fixed-point (8.8)
+		def_depths.push_back(depthToIndex(d, i));
 	}
-	std::sort(def_depths.begin(), def_depths.end(), sort_pred<depthToDefect>);
+	std::sort(def_depths.begin(), def_depths.end(), sort_pred<depthToIndex>);
 
 	// Find the start and end points of the 4 best defects
 	for ( i = 0; i < def_depths.size(); i++ ) {
@@ -255,20 +251,20 @@ bool moFingerTipFinderModule::searchFingerTips(IplImage *source, CvSeq *contours
 		min_dist = this->property("min_distance").asDouble();
 		if ( min_dist > depth )
 			continue;
-		defect = def_depths[i].second;
-		points.push_back(defect->start);
-		points.push_back(defect->end);
+		int defect_idx = def_depths[i].second;
+		points.push_back(contour[defects[defect_idx][0]]); // start point
+		points.push_back(contour[defects[defect_idx][1]]); // end point
 	}
 
 	// Merge almost coinciding points
 	merge_distance = this->property("merge_distance").asDouble();
 	for ( i = 0; i < points.size(); i++ ) {
-		p1 = points[i];
+		cv::Point &p1 = points[i];
 		for ( j = i + 1; j < points.size(); j++ ) {
 			if ( _in2(suppressed, j) )
 				continue;
-			p2 = points[j];
-			distance = sqrt(pow(p1->x - p2->x, 2.0) + pow(p1->y - p2->y, 2.0));
+			cv::Point &p2 = points[j];
+			distance = sqrt(pow((double)(p1.x - p2.x), 2.0) + pow((double)(p1.y - p2.y), 2.0));
 			distances.push_back(distance);
 			if ( distance <= merge_distance )
 				suppressed.push_back(j);
@@ -284,18 +280,18 @@ bool moFingerTipFinderModule::searchFingerTips(IplImage *source, CvSeq *contours
 		std::sort(distances.begin(), distances.end());
 
 		// Now we want to set the merge_distance to a bit more than the
-		// largest of the three smallest distances.			
+		// largest of the three smallest distances.
 		this->property("merge_distance").set(distances[2] + 1.);
 	}
 
 	// Draw fingers
 	if ( this->output->getObserverCount() > 0 ) {
-		radius = cvRound(10);
+		radius = 10;
 		for ( i = 0; i < points.size(); i++ ) {
 			if ( _in2(suppressed, i) )
 				continue;
-			cvCircle(this->output_buffer, *points[i],
-					radius, CV_RGB(255, 255, 255), -1);
+			cv::circle(*this->output_buffer, points[i],
+					radius, cv::Scalar(255), -1);
 		}
 	}
 
@@ -304,12 +300,12 @@ bool moFingerTipFinderModule::searchFingerTips(IplImage *source, CvSeq *contours
 		if ( _in2(suppressed, i) )
 			continue;
 
-		p = points[i];
+		cv::Point &p = points[i];
 		item = new moDataGenericContainer();
 		item->properties["type"] = new moProperty("blob");
 		item->properties["implements"] = new moProperty("fingertip,pos,node");
-		item->properties["x"] = new moProperty(p->x / static_cast<float>(size.cols));
-		item->properties["y"] = new moProperty(p->y / static_cast<float>(size.rows));
+		item->properties["x"] = new moProperty(p.x / static_cast<float>(size.width));
+		item->properties["y"] = new moProperty(p.y / static_cast<float>(size.height));
 		item->properties["node_id"] = new moProperty(static_cast<int>(i + 1));
 		item->properties["parent_node_id"] = new moProperty(0);
 		this->fingertips.push_back(item);
@@ -317,4 +313,3 @@ bool moFingerTipFinderModule::searchFingerTips(IplImage *source, CvSeq *contours
 
 	return true;
 }
-

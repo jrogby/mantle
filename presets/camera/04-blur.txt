@@ -1,0 +1,10 @@
+# title: Gaussian blur
+# description: Smooth the camera image with a gaussian filter.
+pipeline create Camera cam
+pipeline create Smooth blur
+pipeline create ImageDisplay out
+pipeline connect cam 0 blur 0
+pipeline connect blur 0 out 0
+pipeline set blur filter gaussian
+pipeline set blur size 4
+pipeline set out name "Blur"

@@ -5,8 +5,6 @@
 #include "../moDataGenericContainer.h"
 #include "moImageFilterModule.h"
 
-class CvSeq;
-
 class moFingerTipFinderModule : public moImageFilterModule {
 public:
 	moFingerTipFinderModule();
@@ -20,13 +18,10 @@ protected:
 	void applyFilter(cv::Mat &image);
 	void clearFingertips();
 
-	bool searchFingerTips(cv::Mat*, CvSeq *);
-	bool searchPalmCenter(cv::Mat*, CvSeq *);
-
-	CvMemStorage *storage;
+	bool searchFingerTips(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
+	bool searchPalmCenter(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
 
 	MODULE_INTERNALS();
 };
 
 #endif
-

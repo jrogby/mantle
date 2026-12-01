@@ -6,7 +6,7 @@
 #include <math.h>
 #include <fstream>
 #include <iostream>
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 #include "../moDataGenericContainer.h"
 #include "../moLog.h"
 #include "../moUtils.h"
@@ -21,24 +21,21 @@ public:
 	moHuObjectFinderModule();
 	virtual ~moHuObjectFinderModule();
 
-	std::vector<CvSeq*> stored_contours;
+	std::vector<std::vector<cv::Point>> stored_contours;
 	bool contours_restored;
-	
+
 protected:
 	cv::Mat* mask;
 	moDataStream* output_mask;
 	void applyFilter(cv::Mat &image);
 	void clearRecognizedObjects();
-	void serializeContour(CvSeq*);
-	float boundingBoxCheck(CvSeq *cont1, CvSeq *cont2, CvBox2D &mar);
-	match findMatchingShape(CvSeq *cont, CvBox2D &mar);
+	void serializeContour(const std::vector<cv::Point> &cont);
+	float boundingBoxCheck(const std::vector<cv::Point> &cont1, const std::vector<cv::Point> &cont2, cv::RotatedRect &mar);
+	match findMatchingShape(const std::vector<cv::Point> &cont, cv::RotatedRect &mar);
 	moDataGenericList recognized_objects;
 	moDataStream *output_data;
-
-	CvMemStorage *storage;
 
 	MODULE_INTERNALS();
 };
 
 #endif
-

@@ -1,0 +1,6 @@
+# title: Camera passthrough
+# description: Raw camera image, no filtering.
+pipeline create Camera cam
+pipeline create ImageDisplay out
+pipeline connect cam 0 out 0
+pipeline set out name "Camera"

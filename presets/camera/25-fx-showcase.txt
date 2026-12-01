@@ -1,0 +1,28 @@
+# title: Fun: all three effects
+# description: One face detector + EyeTracker2 feeding Laser eyes, Thermal scan and Neon gaze side by side (three windows).
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create EyeTracker2 eyes
+pipeline create LaserEyes laser
+pipeline create ThermalScan thermal
+pipeline create NeonGaze neon
+pipeline create ImageDisplay out1
+pipeline create ImageDisplay out2
+pipeline create ImageDisplay out3
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 eyes 0
+pipeline connect faces 1 eyes 1
+pipeline connect eyes 2 laser 0
+pipeline connect eyes 1 laser 1
+pipeline connect eyes 2 thermal 0
+pipeline connect eyes 1 thermal 1
+pipeline connect eyes 2 neon 0
+pipeline connect eyes 1 neon 1
+pipeline connect laser 0 out1 0
+pipeline connect thermal 0 out2 0
+pipeline connect neon 0 out3 0
+pipeline set faces markers 0
+pipeline set eyes markers 0
+pipeline set out1 name "Laser eyes"
+pipeline set out2 name "Thermal scan"
+pipeline set out3 name "Neon gaze"

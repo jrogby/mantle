@@ -1,19 +1,19 @@
 
 #include "moRoiModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Roi, "native", "Roi filter");
+MODULE_DECLARE(Roi, "native", "Crops the image to a rectangular region of interest given by left, top, width and height (clamped to the image). Works on any image; use it to ignore borders outside the tracking area.");
 
 moRoiModule::moRoiModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// declare properties
-	this->properties["left"] = new moProperty(20);
-	this->properties["top"] = new moProperty(10);
-	this->properties["width"] = new moProperty(200);
-	this->properties["height"] = new moProperty(100);
+	this->properties["left"] = new moProperty(20, "Left edge of the region (px)");
+	this->properties["top"] = new moProperty(10, "Top edge of the region (px)");
+	this->properties["width"] = new moProperty(200, "Width of the region (px)");
+	this->properties["height"] = new moProperty(100, "Height of the region (px)");
 
 }
 

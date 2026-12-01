@@ -4,7 +4,7 @@
 
 #define NORMALIZATION_FACTOR 10000.
 
-MODULE_DECLARE(MunkresBlobTracker, "native", "Track Blobs based on munkres algorithm.");
+MODULE_DECLARE(MunkresBlobTracker, "native", "Assigns persistent blob_id values by optimally matching blobs between frames with the Munkres (Hungarian) algorithm. Takes a 'blob' list and outputs a 'trackedblob' list; more robust than GreedyBlobTracker for many close touches.");
 
 moMunkresBlobTrackerModule::moMunkresBlobTrackerModule() : moAbstractBlobTrackerModule() {
 	MODULE_INIT();

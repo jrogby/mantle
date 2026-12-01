@@ -2,31 +2,31 @@
 #include <assert.h>
 #include "moHsvModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Hsv, "native", "Hsv filter (can be used for color tracking)");
+MODULE_DECLARE(Hsv, "native", "Color filter: converts a 3-channel BGR image to HSV and outputs a 1-channel binary image where pixels inside the H/S/V ranges are white. Useful for tracking colored objects.");
 
 moHsvModule::moHsvModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// declare properties her, e.g:
-	this->properties["hmin"] = new moProperty(0);
+	this->properties["hmin"] = new moProperty(0, "Minimum hue (0-180)");
 	this->properties["hmin"]->setMin(0);
 	this->properties["hmin"]->setMax(180);
-	this->properties["hmax"] = new moProperty(20);
+	this->properties["hmax"] = new moProperty(20, "Maximum hue (0-180)");
 	this->properties["hmax"]->setMin(0);
 	this->properties["hmax"]->setMax(180);
-	this->properties["smin"] = new moProperty(0);
+	this->properties["smin"] = new moProperty(0, "Minimum saturation (0-255)");
 	this->properties["smin"]->setMin(0);
 	this->properties["smin"]->setMax(255);
-	this->properties["smax"] = new moProperty(20);
+	this->properties["smax"] = new moProperty(20, "Maximum saturation (0-255)");
 	this->properties["smax"]->setMin(0);
 	this->properties["smax"]->setMax(255);
-	this->properties["vmin"] = new moProperty(0);
+	this->properties["vmin"] = new moProperty(0, "Minimum value/brightness (0-255)");
 	this->properties["vmin"]->setMin(0);
 	this->properties["vmin"]->setMax(255);
-	this->properties["vmax"] = new moProperty(255);
+	this->properties["vmax"] = new moProperty(255, "Maximum value/brightness (0-255)");
 	this->properties["vmax"]->setMin(0);
 	this->properties["vmax"]->setMax(255);
 

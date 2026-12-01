@@ -36,6 +36,10 @@ public:
 		this->type = type;
 	}
 
+	void setDescription(const std::string &description) {
+		this->description = description;
+	}
+
 	bool isStreamValid(moDataStream *stream);
 
 protected:

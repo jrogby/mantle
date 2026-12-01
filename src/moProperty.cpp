@@ -4,6 +4,12 @@
 #include <stdlib.h>
 #include <sstream>
 #include "moProperty.h"
+#include <mutex>
+
+// Property values are read by module worker threads (use_thread) while the web UI
+// sets them from the main thread; set() frees and reallocates the value.
+static std::recursive_mutex g_property_mtx;
+#define PROP_LOCK std::lock_guard<std::recursive_mutex> _plk(g_property_mtx)
 #include "moUtils.h"
 
 #ifdef _WIN32
@@ -276,43 +282,61 @@ void moProperty::init(const std::string &description) {
 void moProperty::set(bool value) {
 	if ( this->isReadOnly() )
 		return;
-	AUTOCONVERT(MO_PROPERTY_BOOL, value);
+	{
+		PROP_LOCK;
+		AUTOCONVERT(MO_PROPERTY_BOOL, value);
+	}
 	this->fireCallback();
 }
 
 void moProperty::set(std::string value) {
 	if ( this->isReadOnly() )
 		return;
-	AUTOCONVERT(MO_PROPERTY_STRING, value);
+	{
+		PROP_LOCK;
+		AUTOCONVERT(MO_PROPERTY_STRING, value);
+	}
 	this->fireCallback();
 }
 
 void moProperty::set(const char *value) {
 	if ( this->isReadOnly() )
 		return;
-	std::string s = std::string(value);
-	AUTOCONVERT(MO_PROPERTY_STRING, s);
+	{
+		PROP_LOCK;
+		std::string s = std::string(value);
+		AUTOCONVERT(MO_PROPERTY_STRING, s);
+	}
 	this->fireCallback();
 }
 
 void moProperty::set(int value) {
 	if ( this->isReadOnly() )
 		return;
-	AUTOCONVERT(MO_PROPERTY_INTEGER, value);
+	{
+		PROP_LOCK;
+		AUTOCONVERT(MO_PROPERTY_INTEGER, value);
+	}
 	this->fireCallback();
 }
 
 void moProperty::set(double value) {
 	if ( this->isReadOnly() )
 		return;
-	AUTOCONVERT(MO_PROPERTY_DOUBLE, value);
+	{
+		PROP_LOCK;
+		AUTOCONVERT(MO_PROPERTY_DOUBLE, value);
+	}
 	this->fireCallback();
 }
 
 void moProperty::set(moPointList value) {
 	if ( this->isReadOnly() )
 		return;
-	AUTOCONVERT(MO_PROPERTY_POINTLIST, value);
+	{
+		PROP_LOCK;
+		AUTOCONVERT(MO_PROPERTY_POINTLIST, value);
+	}
 	this->fireCallback();
 }
 
@@ -325,22 +349,27 @@ moPropertyType moProperty::getType() {
 }
 
 bool moProperty::asBool() {
+	PROP_LOCK;
 	return convertToBool(this->type, this->val);
 }
 
 std::string moProperty::asString() {
+	PROP_LOCK;
 	return convertToString(this->type, this->val);
 }
 
 double moProperty::asDouble() {
+	PROP_LOCK;
 	return convertToDouble(this->type, this->val);
 }
 
 int moProperty::asInteger() {
+	PROP_LOCK;
 	return convertToInteger(this->type, this->val);
 }
 
 moPointList moProperty::asPointList() {
+	PROP_LOCK;
 	return convertToPointList(this->type, this->val);
 }
 

@@ -1,0 +1,11 @@
+# title: Face mask (segmentation)
+# description: White ellipses where faces are, from FaceDetector's mask output. Shows the second window with the detections.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create ImageDisplay mask
+pipeline create ImageDisplay view
+pipeline connect cam 0 faces 0
+pipeline connect faces 3 mask 0
+pipeline connect faces 0 view 0
+pipeline set mask name "Face mask"
+pipeline set view name "Detections"

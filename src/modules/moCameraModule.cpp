@@ -5,9 +5,9 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "moCameraModule.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Camera, "native", "Fetch camera stream");
+MODULE_DECLARE(Camera, "native", "Captures live frames from a camera (selected by 'index') and outputs them as a source for the pipeline. Color frames go to the 'image' port (3-channel BGR); mono cameras output on 'image8'.");
 
 moCameraModule::moCameraModule() : moModule(MO_MODULE_OUTPUT) {
 
@@ -19,12 +19,12 @@ moCameraModule::moCameraModule() : moModule(MO_MODULE_OUTPUT) {
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"camera", "cv::Mat", "Image stream of the camera"));
+			"image", "cv::Mat", "Color image from the camera (3-channel BGR, 8-bit)"));
 	this->declareOutput(1, &this->monochrome, new moDataStreamInfo(
-			"camera", "cv::Mat", "Image stream of the camera"));
+			"image8", "cv::Mat", "Grayscale image from the camera (1-channel, 8-bit; only used if the camera delivers mono frames)"));
 
 	// declare properties
-	this->properties["index"] = new moProperty(0);
+	this->properties["index"] = new moProperty(0, "Camera device index (0 = first camera)");
 }
 
 moCameraModule::~moCameraModule() {
@@ -60,14 +60,22 @@ void moCameraModule::update() {
 	if ( this->camera != NULL ) {
 		// push a new image on the stream
 		LOGM(MO_TRACE, "push a new image on the stream");
-		cv::Mat frame;
-		if (this->camera->read(frame) && !frame.empty()) {
-			if (frame.channels() == 3)
-				this->stream->push(&frame);
-			else if (frame.channels() == 1)
-				this->monochrome->push(&frame);
+		cv::Mat captured;
+		bool got = this->camera->read(captured);
+		// read() blocks until the camera delivers a frame: that is waiting, not processing
+		this->statsMarkWait();
+		if (got && !captured.empty()) {
+			moDataStream *out = (captured.channels() == 1) ? this->monochrome : this->stream;
+			// swap in the new frame under the stream lock so readers never see a half-updated Mat
+			out->lock();
+			this->frame = captured;
+			out->unlock();
+			if (captured.channels() == 3)
+				this->stream->push(&this->frame);
+			else if (captured.channels() == 1)
+				this->monochrome->push(&this->frame);
 			else {
-				std::cout << "CAMERA: Unsupported amount of camera image channels " << frame.channels() << std::endl;
+				std::cout << "CAMERA: Unsupported amount of camera image channels " << captured.channels() << std::endl;
 				assert(0);
 			}
 			this->notifyUpdate();

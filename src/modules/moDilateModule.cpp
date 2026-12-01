@@ -1,13 +1,13 @@
 
 #include "moDilateModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Dilate, "native", "Dilates the image (make bright regions bigger)");
+MODULE_DECLARE(Dilate, "native", "Morphological dilation: grows bright regions and fills small dark holes. Works on any image, typically a binary image after Threshold to merge fragmented blobs.");
 
 moDilateModule::moDilateModule() {
 	MODULE_INIT();
-	this->properties["iterations"] = new moProperty(1);
+	this->properties["iterations"] = new moProperty(1, "Number of times the 3x3 dilation is applied");
 	this->addFilterParameter("iterations");
 
 	this->setInputType(0, "cv::Mat");

@@ -4,29 +4,29 @@
 #include "../moModule.h"
 #include "../moDataGenericContainer.h"
 #include "../moDataStream.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 #include "moJustifyModule.h"
 
-MODULE_DECLARE(Justify, "native", "Justify the x/y data: (X/Y) = ((ma,mb)/(mc,md)) * (x/y) + (dx/dy)");
+MODULE_DECLARE(Justify, "native", "Applies a linear transform to blob positions: X = ma*x + mb*y + dx, Y = mc*x + md*y + dy. Use it to shift, scale, rotate or flip blob coordinates.");
 
 moJustifyModule::moJustifyModule() : moModule(MO_MODULE_INPUT|MO_MODULE_OUTPUT) {
 
 	MODULE_INIT();
 
-	this->properties["dx"] = new moProperty(0.0);
-	this->properties["dx"] = new moProperty(0.0);
-	this->properties["ma"] = new moProperty(1.0);
-	this->properties["mb"] = new moProperty(0.0);
-	this->properties["mc"] = new moProperty(0.0);
-	this->properties["md"] = new moProperty(1.0);
+	this->properties["dx"] = new moProperty(0.0, "Offset added to the transformed X coordinate");
+	this->properties["dy"] = new moProperty(0.0, "Offset added to the transformed Y coordinate");
+	this->properties["ma"] = new moProperty(1.0, "Matrix coefficient: x contribution to X");
+	this->properties["mb"] = new moProperty(0.0, "Matrix coefficient: y contribution to X");
+	this->properties["mc"] = new moProperty(0.0, "Matrix coefficient: x contribution to Y");
+	this->properties["md"] = new moProperty(1.0, "Matrix coefficient: y contribution to Y");
 
 	this->input = NULL;
 	this->declareInput(0, &this->input, new moDataStreamInfo(
-			"data", "blob", "Data stream with type of blob"));
+			"data", "blob", "List of blobs (x, y 0..1)"));
 
 	this->output = new moDataStream("GenericTouch");
 	this->declareOutput(0, &this->output, new moDataStreamInfo(
-			"data", "blob", "Result of the justify"));
+			"data", "blob", "List of blobs with transformed x, y"));
 }
 
 moJustifyModule::~moJustifyModule() {

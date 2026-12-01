@@ -1,0 +1,12 @@
+# title: Highpass + amplify
+# description: Keep fine detail (highpass) and boost it; classic multitouch preprocessing.
+pipeline create Camera cam
+pipeline create GrayScale gray
+pipeline create Highpass hp
+pipeline create Amplify amp
+pipeline create ImageDisplay out
+pipeline connect cam 0 gray 0
+pipeline connect gray 0 hp 0
+pipeline connect hp 0 amp 0
+pipeline connect amp 0 out 0
+pipeline set out name "Highpass"

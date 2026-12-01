@@ -3,12 +3,12 @@
 #include "../moLog.h"
 #include "../moUtils.h"
 
-MODULE_DECLARE(GreedyBlobTracker, "native", "Track Blobs based on a simple greedy algorithm");
+MODULE_DECLARE(GreedyBlobTracker, "native", "Assigns persistent blob_id values by matching each new blob to the nearest blob from the previous frame (within max_distance). Takes a 'blob' list (e.g. from BlobFinder) and outputs a 'trackedblob' list for Calibration or Tuio.");
 
 moGreedyBlobTrackerModule::moGreedyBlobTrackerModule() : moAbstractBlobTrackerModule() {
 	MODULE_INIT();
 
-	this->properties["max_distance"] = new moProperty(0.1);
+	this->properties["max_distance"] = new moProperty(0.1, "Max distance (0..1 normalized) to match a blob to a previous one");
 }
 
 void moGreedyBlobTrackerModule::trackBlobs() {

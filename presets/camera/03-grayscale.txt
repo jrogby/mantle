@@ -1,0 +1,10 @@
+# title: Grayscale + equalize
+# description: Grayscale conversion with histogram equalization for contrast.
+pipeline create Camera cam
+pipeline create GrayScale gray
+pipeline create EqualizeHist eq
+pipeline create ImageDisplay out
+pipeline connect cam 0 gray 0
+pipeline connect gray 0 eq 0
+pipeline connect eq 1 out 0
+pipeline set out name "Grayscale"

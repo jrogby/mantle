@@ -9,8 +9,12 @@
 *.mode1v3
 *tehansen.pbxuser
 *.core
-build
+
+# Build directories (keep source tree clean)
 build/
+build-*/
+
+# Build artifacts (symlinks from build/)
 movid
 libmovid.a
 ptypes_test
@@ -42,3 +46,4 @@ Thumbs.db
 contrib/WOscLib-*
 contrib/jpeg-8*
 contrib/libevent*
+.venv/

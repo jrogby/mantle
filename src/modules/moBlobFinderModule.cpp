@@ -2,9 +2,9 @@
 #include <assert.h>
 #include "moBlobFinderModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(BlobFinder, "native", "ContourBlobs Description");
+MODULE_DECLARE(BlobFinder, "native", "Finds connected white regions (contours) in a binary image and outputs one blob per region whose bounding box area is between min_size and max_size. Expects a 1-channel binary image (e.g. after Threshold); the image output shows the filled contours.");
 
 moBlobFinderModule::moBlobFinderModule() : moImageFilterModule(){
 
@@ -12,14 +12,14 @@ moBlobFinderModule::moBlobFinderModule() : moImageFilterModule(){
 
 	this->output_data = new moDataStream("blob");
 	this->declareOutput(1, &this->output_data, new moDataStreamInfo(
-			"data", "blob", "Data stream with Blob info"));
+			"data", "blob", "List of blobs: x, y (center, 0..1), width, height (px)"));
 	this->blobs = new moDataGenericList();
 
 	// findContours works with single channel images
 	this->setInputType(0, "cv::Mat");
 
-	this->properties["min_size"] = new moProperty(2 * 2);
-	this->properties["max_size"] = new moProperty(50 * 50);
+	this->properties["min_size"] = new moProperty(2 * 2, "Minimum blob bounding box area in pixels");
+	this->properties["max_size"] = new moProperty(50 * 50, "Maximum blob bounding box area in pixels");
 }
 
 moBlobFinderModule::~moBlobFinderModule() {
@@ -38,7 +38,7 @@ void moBlobFinderModule::applyFilter(cv::Mat &image) {
 	this->clearBlobs();
 	image.copyTo(*this->output_buffer);
 
-	// Find contours using OpenCV 4.x C++ API
+	// Find contours using OpenCV C++ API
 	std::vector<std::vector<cv::Point>> contours;
 	std::vector<cv::Vec4i> hierarchy;
 	cv::findContours(*this->output_buffer, contours, hierarchy, cv::RETR_CCOMP, cv::CHAIN_APPROX_SIMPLE);

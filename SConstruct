@@ -33,7 +33,7 @@ libmovid_src = [
   'src/modules/moBackgroundSubtractModule.cpp',
   'src/modules/moBinaryMaskModule.cpp',
   'src/modules/moBlobFinderModule.cpp',
-  # 'src/modules/moCalibrationModule.cpp',  # TODO: Migrate Delaunay triangulation to cv::Subdiv2D
+  'src/modules/moCalibrationModule.cpp',
   'src/modules/moCameraModule.cpp',
   'src/modules/moCannyModule.cpp',
   'src/modules/moCombineModule.cpp',
@@ -41,17 +41,33 @@ libmovid_src = [
   'src/modules/moDistanceTransformModule.cpp',
   'src/modules/moDumpModule.cpp',
   'src/modules/moErodeModule.cpp',
+  'src/modules/moEyeTrackerModule.cpp',
+  'src/modules/moEyeTracker2Module.cpp',
+  'src/modules/moFaceDetectorModule.cpp',
+  'src/modules/moFaceUtils.cpp',
+  'src/modules/moFaceTrackerBase.cpp',
+  'src/modules/moMultiPersonTrackerModule.cpp',
+  'src/modules/moFaceFxBase.cpp',
+  'src/modules/moLaserEyesModule.cpp',
+  'src/modules/moThermalScanModule.cpp',
+  'src/modules/moNeonGazeModule.cpp',
+  'src/modules/moFunhouseMirrorModule.cpp',
+  'src/modules/moAsciiMirrorModule.cpp',
+  'src/modules/moDisguiseModule.cpp',
+  'src/modules/moGazeShooterModule.cpp',
+  'src/modules/moParticleMirrorModule.cpp',
   'src/modules/moEqualizeHistModule.cpp',
-  # 'src/modules/moFiducialFinderModule.cpp',  # TODO: Uses libfidtrack with IplImage*
-  # 'src/modules/moFingerTipFinderModule.cpp',  # TODO: Uses CvSeq for contours
+  'src/modules/moFiducialFinderModule.cpp',
+  'src/modules/moFingerTipFinderModule.cpp',
   'src/modules/moGreedyBlobTrackerModule.cpp',
   'src/modules/moMunkresBlobTrackerModule.cpp',
   'src/modules/moAbstractBlobTrackerModule.cpp',
   'src/modules/moGrayScaleModule.cpp',
   'src/modules/moHighpassModule.cpp',
   'src/modules/moHsvModule.cpp',
-  # 'src/modules/moHuObjectFinderModule.cpp',  # TODO: Uses CvSeq for shape matching
+  'src/modules/moHuObjectFinderModule.cpp',
   'src/modules/moImageDisplayModule.cpp',
+  'src/modules/moWindowSize.mm',
   'src/modules/moImageFilterModule.cpp',
   'src/modules/moImageModule.cpp',
   'src/modules/moInvertModule.cpp',
@@ -123,9 +139,9 @@ except:
 
 print('Building for Apple Silicon (ARM64) with Metal 3 support')
 
-# Add OpenCV flags and libs (try opencv4 first, then opencv)
+# Add OpenCV flags and libs (OpenCV 5.x only)
 opencv_found = False
-for pkg_name in ['opencv4', 'opencv']:
+for pkg_name in ['opencv5']:
   try:
     # Test if package exists
     ret = subprocess.call(['pkg-config', '--exists', pkg_name],
@@ -141,7 +157,7 @@ for pkg_name in ['opencv4', 'opencv']:
 
 if not opencv_found:
   print('Error: OpenCV not found via pkg-config.')
-  print('Please install OpenCV 4.x:')
+  print('Please install OpenCV 5.x:')
   print('  brew install opencv')
   Exit(1)
 
@@ -151,7 +167,7 @@ if os.environ.get('CXX'): env.Replace(CXX=os.environ['CXX'])
 
 # Add Apple frameworks for Apple Silicon
 env.Append(
-  FRAMEWORKS = ['Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
+  FRAMEWORKS = ['Cocoa', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
   CPPDEFINES = ['MOVID_APPLE_SILICON_ONLY', 'MOVID_M3_PLUS'],
   CCFLAGS = ['-target', 'arm64-apple-macos13'],
   CPPPATH = ['src']  # Add src directory for moOpenCVCompat.h and other headers
@@ -168,5 +184,20 @@ else:
 #################################################################
 # Build Rules for libmovid and movid daemon
 #################################################################
-libmovid = env.Library('libmovid', libmovid_src )
-env.Program('movid', daemon_src + [libmovid])
+
+# Use separate build directory
+build_dir = 'build'
+env.VariantDir(build_dir, 'src', duplicate=0)
+env.VariantDir(build_dir + '/contrib', 'contrib', duplicate=0)
+
+# Update source paths to use build directory
+libmovid_build_src = [src.replace('src/', build_dir + '/') for src in libmovid_src]
+libmovid_build_src = [src.replace('contrib/', build_dir + '/contrib/') for src in libmovid_build_src]
+daemon_build_src = [src.replace('src/', build_dir + '/') for src in daemon_src]
+
+# Build library and program in build directory ONLY
+libmovid = env.Library(build_dir + '/libmovid', libmovid_build_src)
+movid = env.Program(build_dir + '/movid', daemon_build_src + [libmovid])
+
+# Default target is the movid binary (no installation to root)
+Default(movid)

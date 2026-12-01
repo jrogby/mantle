@@ -5,9 +5,9 @@
 #include "../moModule.h"
 #include "../moDataStream.h"
 #include "moImageModule.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Image, "native", "Use a static image as source");
+MODULE_DECLARE(Image, "native", "Loads a static image file and outputs it repeatedly as a source, useful for testing a pipeline without a camera. Output is a 3-channel BGR image.");
 
 void fileChangedCallback(moProperty *prop, void *_inst) {
 	moImageModule *inst = static_cast<moImageModule*> (_inst);
@@ -23,10 +23,10 @@ moImageModule::moImageModule() : moModule(MO_MODULE_OUTPUT) {
 
 	// declare outputs
 	this->declareOutput(0, &this->stream, new moDataStreamInfo(
-			"image", "cv::Mat", "Image stream on a static image"));
+			"image", "cv::Mat", "Image loaded from file (3-channel BGR, 8-bit)"));
 
 	// declare properties
-	this->properties["filename"] = new moProperty("");
+	this->properties["filename"] = new moProperty("", "Path of the image file to load");
 	this->properties["filename"]->addCallback(fileChangedCallback, this);
 }
 

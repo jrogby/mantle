@@ -1,17 +1,17 @@
 
 #include "moHighpassModule.h"
 #include "../moLog.h"
-#include "moOpenCVCompat.h" // OpenCV 4.x compatibility
+#include "moOpenCVCompat.h" // OpenCV 5.x headers
 
-MODULE_DECLARE(Highpass, "native", "Highpass filter");
+MODULE_DECLARE(Highpass, "native", "High-pass filter: subtracts a blurred copy of the image to keep only fine detail, then blurs the result slightly to reduce noise. Typically used on grayscale input to isolate small bright spots such as fingertips in FTIR setups.");
 
 moHighpassModule::moHighpassModule() : moImageFilterModule(){
 
 	MODULE_INIT();
 
 	// declare properties
-	this->properties["size"] = new moProperty(2);
-	this->properties["blur"] = new moProperty(2);
+	this->properties["size"] = new moProperty(2, "Blur radius used for the background estimate (kernel = 2*size+1)");
+	this->properties["blur"] = new moProperty(2, "Blur radius applied to the result to reduce noise (kernel = 2*size+1)");
 
 }
 

@@ -71,12 +71,19 @@ export class API {
         return await this.request(`/pipeline/connect?${params.toString()}`);
     }
 
+    // Disconnect whatever feeds input `inputIdx` of `inputModule`
+    async disconnect(inputModule, inputIdx) {
+        const params = new URLSearchParams({ out: 'NULL', in: inputModule, inidx: inputIdx });
+        return await this.request(`/pipeline/connect?${params.toString()}`);
+    }
+
     // Slot management
     async getSlots() {
         const data = await this.request('/pipeline/slot/refresh');
         // The slot API returns a simple structure, let's parse it
         if (data && data.slots) {
-            return data.slots.map((name, idx) => ({ id: idx, name }));
+            // server slots are 1-based; lastmod = 0 means empty
+            return data.slots.map((slot, idx) => ({ id: idx + 1, lastmod: slot.lastmod || 0 }));
         }
         // Fallback to empty array
         return [];
@@ -88,6 +95,16 @@ export class API {
 
     async saveSlot(slotIdx) {
         return await this.request(`/pipeline/slot/save?idx=${slotIdx}`);
+    }
+
+    // Named camera presets (presets/camera/*.txt)
+    async getPresets() {
+        const data = await this.request('/pipeline/preset/list');
+        return (data && data.presets) ? data.presets : [];
+    }
+
+    async loadPreset(name) {
+        return await this.request(`/pipeline/preset/load?name=${encodeURIComponent(name)}`);
     }
 
     // Get stream URL for a module
