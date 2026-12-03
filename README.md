@@ -1,128 +1,102 @@
-# Movid
+# movid-v2
 
-Modern, high-performance computer vision framework for Apple Silicon.
+A reworked version of [Movid](https://github.com/tito/Movid), the modular
+computer-vision daemon written by Mathieu Virbel, Thomas Hansen and the other
+Movid authors around 2010. The original was built for multitouch tables:
+camera in, blob tracking, TUIO out. This project keeps that architecture —
+small modules connected into a pipeline, driven over HTTP from a browser — and
+brings it up to date for macOS on Apple silicon, with face tracking, ONNX face
+models and video recording on top.
 
-## Quick Start
+It is a separate project, not a drop-in update. Old pipeline files use the
+same syntax, but the build, the GUI and several modules
+have changed.
 
-```bash
-# Build
-make
+## What changed compared to Movid
 
-# Run
-./movid
+**Platform and build**
 
-# GUI
-open http://127.0.0.1:7500/gui/index.html
+- Targets macOS on Apple silicon only. Windows and Linux support was removed.
+- OpenCV 2.x → OpenCV 5 (found with `pkg-config opencv5`), C++17.
+- libevent 2 instead of 1.4.
+- Optional ONNX Runtime with the CoreML execution provider for the face
+  models; without it they fall back to OpenCV dnn.
+- SCons is still the main build (`./build.sh`); a CMake file is kept in sync.
+- Python 2 scripts were ported to Python 3; tests run through `uv`.
 
-# Test
-cd tests && make integration
+**New modules**
+
+- Faces: `FaceDetector` (YuNet / SCRFD), `EyeTracker`, `EyeTracker2`
+  (MediaPipe iris landmarks), `MultiPersonTracker`.
+- Face models: `FaceMask`, `FaceSwap`, `FaceRestore` (GFPGAN, CodeFormer,
+  GPEN-256), sharing one ONNX wrapper (`moOnnxModel`).
+- Effects: `LaserEyes`, `ThermalScan`, `NeonGaze`, `FunhouseMirror`,
+  `AsciiMirror`, `Disguise`, `GazeShooter`, `ParticleMirror`.
+- Output: `VideoWriter` — H.264 / HEVC / ProRes through the VideoToolbox
+  hardware encoders (via ffmpeg) or AVFoundation. When the source is a video
+  file, its sound is copied into the recording and no frames are dropped.
+
+**Existing modules**
+
+- `Camera`, `Video` and `Image` can scale frames to 50 % or 25 % for speed.
+- `Video` reopens when its file changes while the pipeline runs.
+- `ImageDisplay` follows the frame size, can always be closed, and the app
+  only shows a Dock icon while a window is open.
+- The original modules (blob finders, trackers, filters, TUIO 1.1 / 2.0) are
+  still there and were ported to the new OpenCV API.
+
+**GUI and server**
+
+- New browser GUI (plain ES modules, no build step): drag modules onto a
+  canvas, connect ports, edit properties, live MJPEG preview of any module.
+- Modules are grouped by task, the module list can be folded away, and file
+  properties can be typed, dropped from Finder or picked in a file browser.
+- Presets have categories you can filter on in the preset dialog.
+- Fixed a crash when stopping pipelines with threaded modules, and the quit
+  command now actually exits.
+
+## Getting started
+
+You need Xcode command line tools and Homebrew.
+
+```sh
+brew install opencv scons pkg-config ffmpeg
+brew install onnxruntime        # optional, faster face models
+./build.sh
+./download-models.sh            # face models, ~1.5 GB
+./run.sh
 ```
 
-## Platform
-- **Supported**: Apple Silicon M3+, macOS 13+
-- **Not Supported**: Intel Macs, M1/M2, Windows, Linux
+Then open <http://127.0.0.1:7500/> and load a preset (for example
+*Basic filters → Camera passthrough*). See [BUILD.md](BUILD.md) for details.
 
-## Architecture
+Run a pipeline file without the GUI:
 
-### Core (C++)
-- **Modules**: Video, image processing, tracking, ML
-- **Pipeline**: Connect modules, manage data flow
-- **Threading**: Per-module thread support
-- **GPU**: Metal 3 accelerated
-
-### GUI (Web)
-- Pure ES6 modules, no build tools
-- Dark theme, professional SVG icons
-- Real-time pipeline visualization
-- HTTP API at port 7500
-
-### Tests (Python + C++)
-- Integration tests: Fully automated
-- Unit tests: In progress
-- Run: `cd tests && make integration`
-
-## Directory Structure
-
-```
-movid                   # Daemon binary (symlink to build/bin/movid)
-libmovid.a              # Static library (symlink to build/lib/libmovid.a)
-build/                  # Build directory (CMake/SCons output)
-  bin/                  # Compiled binaries
-  lib/                  # Compiled libraries
-src/                    # C++ core
-  modules/              # All processing modules
-  moModule.*            # Module base class
-  moPipeline.*          # Pipeline management
-gui/html/               # Web GUI
-  js/                   # ES6 modules
-  css/                  # Dark theme
-tests/                  # Automated tests
-  integration/          # Python API tests
-  unit/                 # C++ unit tests
-presets/slots/          # Pipeline presets
-.github/agents/         # Agent team structure
+```sh
+./build/movid -l presets/camera/12-eyetracker.txt
 ```
 
-## Development
+## Layout
 
-### Agent Team
-- **Backend**: C++ core, modules, pipeline
-- **Frontend**: Web GUI, canvas, API integration
-- **Integration Tester**: API validation, workflows
-- **Unit Tester**: Module tests, benchmarks
-
-See `.github/agents/README.md` for details.
-
-### Building
-```bash
-make                    # Build all
-make clean              # Clean build
+```
+src/              daemon, pipeline and module code
+src/modules/      all modules (one .cpp/.h pair each)
+gui/html/         browser GUI
+presets/camera/   ready-made pipelines, grouped by category
+data/             cascades and models (ONNX models are downloaded, not committed)
+media/            sample video and images
+tests/            Python integration tests
+contrib/          bundled third-party libs (ptypes, libfidtrack, munkres)
+docs/             pipeline file format
 ```
 
-### Testing
-```bash
-cd tests
-make integration        # All integration tests
-python3 integration/test_api.py  # API tests only
-```
+## Face models and consent
 
-### Adding Modules
-1. Create `src/modules/moYourModule.cpp`
-2. Inherit from `moModule`
-3. Implement `update()` method
-4. Register in factory
-5. Add tests
-
-## Critical Rules
-
-### Memory Management
-```cpp
-// ✅ Heap allocate cv::Mat
-cv::Mat *frame = new cv::Mat();
-stream->push(frame);
-
-// ❌ Never stack allocate!
-cv::Mat frame;
-stream->push(&frame);  // CRASH!
-```
-
-### API Endpoints
-- `GET /factory/list` - Available modules
-- `GET /pipeline/create?objectname=Video` - Create module
-- `GET /pipeline/connect?...` - Connect modules
-- `GET /pipeline/start` - Start pipeline
-- `GET /pipeline/stop` - Stop pipeline
-
-## Dependencies
-- OpenCV 5.x (incl. contrib: `xobjdetect` for the EyeTracker cascades)
-- Apple Metal 3
-- ptypes (threading)
-- Python 3.8+ (tests)
+The face swap and restore models come from third parties and carry their own
+licences; check them before using the output for anything public. Only swap
+the faces of people who have agreed to it.
 
 ## License
-See LICENSE file
 
-## Links
-- Build Instructions: `BUILD.md`
-- Contributing: `CONTRIBUTING.md`
-- Platform Notes: `PLATFORM_CHANGES.md`
+Movid is distributed under the Q Public License; see [LICENSE](LICENSE) and
+[AUTHORS](AUTHORS). This project keeps that licence.

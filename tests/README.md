@@ -1,44 +1,25 @@
 # Tests
 
-Automated testing for Movid.
+The tests are Python scripts that start movid, drive it over the HTTP API and
+stop it again. You don't need a running instance.
 
-## Run Tests
-
-```bash
-make integration        # All tests (fully automated)
+```sh
+./run.sh test                         # from the project root, uses uv
 ```
 
-Tests automatically start/stop Movid - no manual setup needed.
+or, with `requests` installed in your own Python:
 
-## Test Suites
+```sh
+cd tests
+make integration
+```
 
-### Integration (Python)
-- `test_api.py` - HTTP API validation
-- `test_tracking_pipeline.py` - Pipeline workflows
-- **Status**: ✅ Working
+| Path                                      | What it covers                          |
+|-------------------------------------------|-----------------------------------------|
+| `integration/test_api.py`                 | the HTTP API: create, connect, set, start/stop |
+| `integration/test_tracking_pipeline.py`   | a blob tracking pipeline end to end     |
+| `ui/test_gui.html`                        | quick checks of the GUI, open in a browser |
+| `unit/`                                   | C++ unit tests — currently not built    |
 
-### Unit (C++)
-- `test_video_module.cpp` - Video module
-- `test_pipeline.cpp` - Pipeline management
-- **Status**: ⚠️ Disabled (library issues)
-
-### UI (Browser)
-- `test_gui.html` - GUI validation
-- **Status**: ✅ Working
-
-## Requirements
-- Python 3.8+
-- `pip3 install requests`
-
-## Files
-- `integration/` - Python tests
-- `unit/` - C++ tests (WIP)
-- `ui/` - Browser tests
-- `fixtures/` - Test data
-- `Makefile` - Test runner
-
----
-
-**For detailed instructions**, see:
-- Integration testing: `.github/agents/integration-test.md`
-- Unit testing: `.github/agents/unit-test.md`
+`../test_startstop.sh` repeatedly starts and stops a pipeline, which is useful
+when chasing teardown crashes.

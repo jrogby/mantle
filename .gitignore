@@ -51,3 +51,8 @@ contrib/libevent*
 # CoreML compiled model cache (ONNX Runtime)
 data/models/.coreml-cache/
 recordings/
+
+# ONNX face models are large; fetch them with ./download-models.sh
+data/models/*.onnx
+!data/models/face_detection_yunet_2023mar.onnx
+data/models/*.part
