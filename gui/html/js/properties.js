@@ -1,5 +1,7 @@
 // Property Editor - Dynamic property form generation
 
+import { FilePicker } from './filepicker.js';
+
 export class PropertyEditor {
     constructor(app) {
         this.app = app;
@@ -14,6 +16,7 @@ export class PropertyEditor {
         this.timers = new Map();
         this.inflight = new Map();
         this.queued = new Map();
+        this.filePicker = new FilePicker(app);
     }
 
     setHeader(text) {
@@ -174,22 +177,29 @@ export class PropertyEditor {
     }
 
     renderStringInput(key, value, info) {
-        // Check if it's a file path
-        if (key.includes('file') || key.includes('path') || key.includes('filename')) {
+        const v = this.escape(value ?? '');
+        const kind = FilePicker.kindFor(this.currentModule?.name, key);
+        if (kind !== null) {
+            // file property: type a path, drop a file, or browse
             return `
-                <div class="input-group">
-                    <input
-                        type="text"
-                        id="prop-${key}"
-                        name="${key}"
-                        value="${value}"
-                        class="form-control"
-                    >
-                    <button type="button" class="btn btn-icon" data-browse="${key}">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                            <path d="M9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.825a2 2 0 0 1-1.991-1.819l-.637-7a1.99 1.99 0 0 1 .342-1.31L.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3zm-8.322.12C1.72 3.042 1.95 3 2.19 3h5.396l-.707-.707A1 1 0 0 0 6.172 2H2.5a1 1 0 0 0-1 .981l.006.139z"/>
-                        </svg>
-                    </button>
+                <div class="file-field" data-file="${key}" data-kind="${kind}">
+                    <div class="file-row">
+                        <input
+                            type="text"
+                            id="prop-${key}"
+                            name="${key}"
+                            value="${v}"
+                            class="form-control"
+                            spellcheck="false"
+                            placeholder="Path, drop a file here, or browse"
+                        >
+                        <button type="button" class="btn btn-icon" data-browse="${key}" title="Browse for a file">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.825a2 2 0 0 1-1.991-1.819l-.637-7a1.99 1.99 0 0 1 .342-1.31L.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3zm-8.322.12C1.72 3.042 1.95 3 2.19 3h5.396l-.707-.707A1 1 0 0 0 6.172 2H2.5a1 1 0 0 0-1 .981l.006.139z"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="file-drop-hint">Drop file to use it</div>
                 </div>
             `;
         }
@@ -199,10 +209,18 @@ export class PropertyEditor {
                 type="text"
                 id="prop-${key}"
                 name="${key}"
-                value="${value}"
+                value="${v}"
                 class="form-control"
             >
         `;
+    }
+
+    // Put a chosen path into a file field and apply it right away
+    setFileValue(key, path) {
+        const input = this.panel.querySelector(`#prop-${CSS.escape(key)}`);
+        if (!input || path == null) return;
+        input.value = path;
+        this.scheduleSet(key, 0);
     }
 
     renderBooleanInput(key, value, info) {
@@ -266,13 +284,58 @@ export class PropertyEditor {
             });
         });
 
-        // Browse buttons (placeholder)
+        // File fields: browse dialog and drag-and-drop
         this.panel.querySelectorAll('[data-browse]').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
                 const key = btn.dataset.browse;
-                const input = this.panel.querySelector(`#prop-${key}`);
-                this.app.ui.showToast('File browser not implemented yet', 'info');
-                // TODO: Implement file browser dialog
+                const field = btn.closest('.file-field');
+                const input = this.panel.querySelector(`#prop-${CSS.escape(key)}`);
+                const module = this.currentModule;
+                const path = await this.filePicker.browse(field?.dataset.kind ?? '', input?.value);
+                if (path != null && module === this.currentModule) this.setFileValue(key, path);
+            });
+        });
+        this.panel.querySelectorAll('.file-field').forEach(field => {
+            const key = field.dataset.file;
+            let depth = 0;
+            field.addEventListener('dragenter', (e) => {
+                if (!e.dataTransfer?.types?.includes('Files')) return;
+                e.preventDefault();
+                depth++;
+                field.classList.add('drag-over');
+            });
+            field.addEventListener('dragover', (e) => {
+                if (!e.dataTransfer?.types?.includes('Files')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+            });
+            field.addEventListener('dragleave', () => {
+                if (--depth <= 0) { depth = 0; field.classList.remove('drag-over'); }
+            });
+            field.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                depth = 0;
+                field.classList.remove('drag-over');
+                const file = e.dataTransfer?.files?.[0];
+                if (!file) return;
+                const module = this.currentModule;
+                field.classList.add('uploading');
+                this.setStatus(key, 'pending');
+                this.app.ui.showToast(`Finding ${file.name}…`, 'info');
+                try {
+                    const { path, copied, ambiguous } = await this.filePicker.resolveDrop(file);
+                    if (module === this.currentModule) this.setFileValue(key, path);
+                    else this.send(module, key, path);
+                    this.app.ui.showToast(copied
+                        ? `Original of ${file.name} not found on disk; using a cached copy (${path})`
+                        : `Using ${path}${ambiguous ? ' (several matches; use Browse to pick another)' : ''}`,
+                        copied ? 'warning' : 'success');
+                } catch (error) {
+                    this.setStatus(key, 'error', module);
+                    this.app.ui.showToast(`Could not use ${file.name}: ${error.message}`, 'error');
+                } finally {
+                    field.classList.remove('uploading');
+                }
             });
         });
 

@@ -5,6 +5,7 @@ import { PipelineCanvas } from './canvas.js';
 import { API } from './api.js';
 import { UIManager } from './ui.js';
 import { PropertyEditor } from './properties.js';
+import { MODULE_GROUPS, MODULE_SUMMARIES } from './modulegroups.js';
 
 class MovidApp {
     constructor() {
@@ -48,9 +49,10 @@ class MovidApp {
                 return {
                     name,
                     category: this.categorizeModule(name, details),
+                    group: this.groupModule(name),
                     inputs: details?.inputs || [],
                     outputs: details?.outputs || [],
-                    description: this.getModuleDescription(name)
+                    description: this.getModuleDescription(name, details)
                 };
             });
 
@@ -60,6 +62,15 @@ class MovidApp {
             console.error('Failed to load modules:', error);
             this.ui.showToast('Failed to load modules', 'error');
         }
+    }
+
+    // Fine-grained sidebar groups, in display order. Modules not listed fall
+    // back to a group derived from their coarse type.
+    groupModule(name) {
+        for (const [group, names] of MODULE_GROUPS) {
+            if (names.includes(name)) return group;
+        }
+        return { input: 'Input', output: 'Output', filter: 'Other filters', ml: 'Other detection' }[this.categorizeModule(name)] || 'Other';
     }
 
     categorizeModule(name, details) {
@@ -95,24 +106,14 @@ class MovidApp {
         return 'utility';
     }
 
-    getModuleDescription(name) {
-        const descriptions = {
-            'Image': 'Load static image from file',
-            'Camera': 'Capture video from camera',
-            'ImageDisplay': 'Display image output',
-            'Erode': 'Morphological erosion operation',
-            'Dilate': 'Morphological dilation operation',
-            'Smooth': 'Apply smoothing filter',
-            'Threshold': 'Binary threshold operation',
-            'Canny': 'Canny edge detection',
-            'BlobTracker': 'Track blobs in image',
-            'FiducialTracker': 'Track fiducial markers',
-            'BackgroundSubtract': 'Subtract background',
-            'Amplify': 'Amplify image values',
-            'FingerTipFinder': 'Detect finger tips',
-            'PeakFinder': 'Find peaks in image'
-        };
-        return descriptions[name] || 'Module for image processing';
+    // Short sidebar line; the full text is the server's module description
+    getModuleDescription(name, details) {
+        const short = MODULE_SUMMARIES[name];
+        if (short) return short;
+        const full = (details?.description || '').trim();
+        if (!full) return 'Image processing module';
+        const first = full.match(/^.*?[.!?](\s|$)/);
+        return (first ? first[0] : full).trim();
     }
 
     async updateStatus(epoch) {
@@ -208,12 +209,12 @@ class MovidApp {
             }
         });
 
-        // Category selection
-        document.querySelectorAll('.category-header').forEach(header => {
-            header.addEventListener('click', () => {
-                const category = header.parentElement.dataset.category;
-                this.ui.selectCategory(category);
-            });
+        // Dropping a file outside a file field must not make the browser open it
+        window.addEventListener('dragover', (e) => {
+            if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+        });
+        window.addEventListener('drop', (e) => {
+            if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
         });
     }
 

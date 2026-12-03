@@ -1,6 +1,8 @@
 import { portTypeInfo, imageHint } from './porttypes.js';
 // UI Manager - Handles all interface updates
 
+import { MODULE_GROUPS } from './modulegroups.js';
+
 export class UIManager {
     constructor(app) {
         this.app = app;
@@ -14,7 +16,7 @@ export class UIManager {
             // Sidebars
             moduleList: document.getElementById('module-list'),
             moduleSearch: document.getElementById('module-search'),
-            categoryHeaders: document.querySelectorAll('.category-header'),
+            moduleCategories: document.getElementById('module-categories'),
 
             // Navigation
             startBtn: document.getElementById('btn-start'),
@@ -77,13 +79,19 @@ export class UIManager {
             this.filterModules(e.target.value);
         });
 
-        // Category filters (click on category headers)
-        this.elements.categoryHeaders.forEach(header => {
-            header.addEventListener('click', () => {
-                const category = header.parentElement.dataset.category;
-                this.selectCategory(category);
-            });
-        });
+        // Fold the module sidebar for more pipeline room (remembered)
+        const sidebar = document.querySelector('.sidebar-left');
+        const setFolded = (folded) => {
+            sidebar.classList.toggle('collapsed', folded);
+            try { localStorage.setItem('movid.sidebarFolded', folded ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+            // the canvas sizes itself on window resize
+            requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        };
+        document.getElementById('btn-sidebar-collapse')?.addEventListener('click', () => setFolded(true));
+        document.getElementById('btn-sidebar-expand')?.addEventListener('click', () => setFolded(false));
+        let folded = false;
+        try { folded = localStorage.getItem('movid.sidebarFolded') === '1'; } catch (e) { /* storage unavailable */ }
+        if (folded) setFolded(true);
 
         // Tabs
         this.elements.tabs.forEach(tab => {
@@ -213,6 +221,7 @@ export class UIManager {
     populateModuleList(modules) {
         const list = this.elements.moduleList;
         list.innerHTML = '';
+        this.buildModuleGroups(modules);
 
         // Count modules per category
         const counts = {
@@ -234,6 +243,7 @@ export class UIManager {
             item.draggable = true;
             item.dataset.module = module.name;
             item.dataset.category = category;
+            item.dataset.group = module.group || 'Other';
 
             // Get category icon (SVG icons)
             const icons = {
@@ -261,45 +271,76 @@ export class UIManager {
             list.appendChild(item);
         });
 
-        // Update category counts
-        Object.entries(counts).forEach(([category, count]) => {
-            const countEl = document.getElementById(`count-${category}`);
-            if (countEl) {
-                countEl.textContent = count;
-            }
+        this.applyModuleFilter();
+    }
+
+    // Sidebar groups (fine-grained categories), in MODULE_GROUPS order
+    buildModuleGroups(modules) {
+        const bar = this.elements.moduleCategories;
+        if (!bar) return;
+        const groups = [];
+        modules.forEach(m => {
+            const g = m.group || 'Other';
+            if (!groups.includes(g)) groups.push(g);
+        });
+        const order = MODULE_GROUPS.map(([g]) => g);
+        groups.sort((a, b) => {
+            const ia = order.indexOf(a), ib = order.indexOf(b);
+            return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
+        });
+
+        bar.innerHTML = '';
+        const add = (key, label, count) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'module-group';
+            b.dataset.group = key;
+            const name = document.createElement('span');
+            name.textContent = label;
+            const n = document.createElement('span');
+            n.className = 'category-count';
+            n.textContent = count;
+            b.append(name, n);
+            b.addEventListener('click', () => this.selectCategory(key));
+            bar.appendChild(b);
+        };
+        add('all', 'All', modules.length);
+        groups.forEach(g => add(g, g, modules.filter(m => (m.group || 'Other') === g).length));
+
+        let current = 'all';
+        try { current = localStorage.getItem('movid.moduleGroup') || 'all'; } catch (e) { /* storage unavailable */ }
+        if (current !== 'all' && !groups.includes(current)) current = 'all';
+        this.currentGroup = current;
+        this.moduleQuery = this.moduleQuery || '';
+        this.updateGroupButtons();
+    }
+
+    updateGroupButtons() {
+        this.elements.moduleCategories?.querySelectorAll('.module-group').forEach(b =>
+            b.classList.toggle('active', b.dataset.group === this.currentGroup));
+    }
+
+    // Show modules matching the selected group and the search text.
+    // While searching, all groups are searched.
+    applyModuleFilter() {
+        const q = (this.moduleQuery || '').toLowerCase();
+        this.elements.moduleList.querySelectorAll('.module-item').forEach(item => {
+            const inGroup = q !== '' || this.currentGroup === 'all' || item.dataset.group === this.currentGroup;
+            const text = (item.dataset.module + ' ' + item.dataset.group + ' ' + (item.textContent || '')).toLowerCase();
+            item.style.display = inGroup && (q === '' || text.includes(q)) ? 'block' : 'none';
         });
     }
 
     filterModules(query) {
-        const items = this.elements.moduleList.querySelectorAll('.module-item');
-        const lowerQuery = query.toLowerCase();
-
-        items.forEach(item => {
-            const name = item.dataset.module.toLowerCase();
-            const matches = name.includes(lowerQuery);
-            item.style.display = matches ? 'block' : 'none';
-        });
+        this.moduleQuery = query;
+        this.applyModuleFilter();
     }
 
     selectCategory(category) {
-        // Update active state on category headers
-        this.elements.categoryHeaders.forEach(header => {
-            const headerCategory = header.parentElement.dataset.category;
-            header.classList.toggle('active', headerCategory === category);
-        });
-
-        // Filter module items
-        const items = this.elements.moduleList.querySelectorAll('.module-item');
-        if (category === 'all') {
-            items.forEach(item => {
-                item.style.display = 'block';
-            });
-        } else {
-            items.forEach(item => {
-                const itemCategory = item.dataset.category;
-                item.style.display = itemCategory === category ? 'block' : 'none';
-            });
-        }
+        this.currentGroup = category;
+        try { localStorage.setItem('movid.moduleGroup', category); } catch (e) { /* storage unavailable */ }
+        this.updateGroupButtons();
+        this.applyModuleFilter();
     }
 
     switchTab(tabName) {
@@ -595,16 +636,50 @@ export class UIManager {
         try {
             const presets = await this.app.api.getPresets();
             this.elements.modalTitle.textContent = 'Camera Presets';
-            this.elements.modalBody.innerHTML = '<p class="preset-hint">Camera → filters → display. Loading replaces the current pipeline.</p><div class="slot-list preset-list"></div>';
+            this.elements.modalBody.innerHTML = '<p class="preset-hint">Camera → filters → display. Loading replaces the current pipeline.</p><div class="preset-categories"></div><div class="slot-list preset-list"></div>';
             const list = this.elements.modalBody.querySelector('.preset-list');
+            const bar = this.elements.modalBody.querySelector('.preset-categories');
             if (presets.length === 0) {
                 list.innerHTML = '<div class="slot-item">No presets found in presets/camera/</div>';
             }
+
+            // categories in preset order (presets are sorted by file name)
+            const categories = [];
+            presets.forEach(p => {
+                p.category = p.category || 'Other';
+                if (!categories.includes(p.category)) categories.push(p.category);
+            });
+            let current = null;
+            try { current = localStorage.getItem('movid.presetCategory'); } catch (e) { /* storage unavailable */ }
+            if (!categories.includes(current)) current = categories[0] || null;
+            const showCategory = (cat) => {
+                current = cat;
+                try { localStorage.setItem('movid.presetCategory', cat); } catch (e) { /* storage unavailable */ }
+                bar.querySelectorAll('.preset-category').forEach(b => b.classList.toggle('active', b.dataset.category === cat));
+                list.querySelectorAll('.preset-item').forEach(i => {
+                    const show = i.dataset.category === cat;
+                    i.style.display = show ? '' : 'none';
+                    if (!show) i.classList.remove('selected');
+                });
+                list.scrollTop = 0;
+            };
+            categories.forEach(cat => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'preset-category';
+                b.dataset.category = cat;
+                const n = presets.filter(p => p.category === cat).length;
+                b.textContent = `${cat} (${n})`;
+                b.addEventListener('click', () => showCategory(cat));
+                bar.appendChild(b);
+            });
+
             presets.forEach(p => {
                 const item = document.createElement('div');
                 item.className = 'slot-item preset-item';
                 item.dataset.name = p.name;
                 item.dataset.title = p.title;
+                item.dataset.category = p.category;
                 const t = document.createElement('div');
                 t.className = 'preset-title';
                 t.textContent = p.title;
@@ -622,6 +697,7 @@ export class UIManager {
                 });
                 list.appendChild(item);
             });
+            if (current) showCategory(current);
 
             this.elements.modalConfirm.textContent = 'Load';
             this.elements.modalConfirm.onclick = () => {
@@ -726,12 +802,19 @@ export class UIManager {
         if (!this.elements.previewImage || !this.elements.previewEmpty) return;
 
         if (isRunning && moduleId) {
-            // Show the stream
-            this.elements.previewImage.src = this.app.api.getStreamURL(moduleId, 2);
+            // Show the stream. Called on every status poll: only (re)connect when
+            // the module changed, else the MJPEG stream restarts and never shows.
+            if (this.previewModule !== moduleId || !this.elements.previewImage.src) {
+                this.previewModule = moduleId;
+                this.elements.previewImage.onerror = () => { this.previewModule = null; };
+                this.elements.previewImage.src = this.app.api.getStreamURL(moduleId, 2);
+            }
             this.elements.previewImage.style.display = 'block';
             this.elements.previewEmpty.style.display = 'none';
         } else {
             // Show empty state
+            this.previewModule = null;
+            this.elements.previewImage.removeAttribute('src');
             this.elements.previewImage.style.display = 'none';
             this.elements.previewEmpty.style.display = 'block';
             this.elements.previewEmpty.textContent = isRunning
@@ -743,8 +826,9 @@ export class UIManager {
     hidePreview() {
         if (!this.elements.previewImage || !this.elements.previewEmpty) return;
 
+        this.previewModule = null;
         this.elements.previewImage.style.display = 'none';
-        this.elements.previewImage.src = '';
+        this.elements.previewImage.removeAttribute('src');
         this.elements.previewEmpty.style.display = 'block';
         this.elements.previewEmpty.textContent = 'Select a module with output to preview';
     }
