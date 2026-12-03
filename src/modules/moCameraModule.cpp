@@ -6,6 +6,7 @@
 #include "../moDataStream.h"
 #include "moCameraModule.h"
 #include "moOpenCVCompat.h" // OpenCV 5.x headers
+#include "moInputScale.h"
 
 MODULE_DECLARE(Camera, "native", "Captures live frames from a camera (selected by 'index') and outputs them as a source for the pipeline. Color frames go to the 'image' port (3-channel BGR); mono cameras output on 'image8'.");
 
@@ -25,6 +26,7 @@ moCameraModule::moCameraModule() : moModule(MO_MODULE_OUTPUT) {
 
 	// declare properties
 	this->properties["index"] = new moProperty(0, "Camera device index (0 = first camera)");
+	this->properties["scale"] = moInputScaleProperty();
 }
 
 moCameraModule::~moCameraModule() {
@@ -65,6 +67,7 @@ void moCameraModule::update() {
 		// read() blocks until the camera delivers a frame: that is waiting, not processing
 		this->statsMarkWait();
 		if (got && !captured.empty()) {
+			moInputScale(captured, captured, moInputScaleFactor(this->property("scale").asString()));
 			moDataStream *out = (captured.channels() == 1) ? this->monochrome : this->stream;
 			// swap in the new frame under the stream lock so readers never see a half-updated Mat
 			out->lock();

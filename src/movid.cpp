@@ -47,10 +47,15 @@
 #include "moFactory.h"
 #include "moProperty.h"
 #include "moDataStream.h"
+#include "modules/moWindowSize.h"
 
 // libevent
 #include "event.h"
 #include "evhttp.h"
+#include <event2/buffer.h>
+#include <event2/http.h>
+#include <climits>
+#include <strings.h>
 
 #define MO_DAEMON	"movid"
 #define MO_GUIDIR	"gui/html"
@@ -150,13 +155,18 @@ struct chunk_req_state {
 	int delay;
 	std::string module_id;
 	int idx;
+	bool from_input;      // sink module (e.g. ImageDisplay): stream what it receives
 	moDataStream *source;
 };
 
 // the watched module may have been deleted (preset load, pipeline clear...)
 static bool stream_source_alive(struct chunk_req_state *state) {
 	moModule *m = pipeline->getModuleById(state->module_id);
-	return m != NULL && state->idx < m->getOutputCount() && m->getOutput(state->idx) == state->source;
+	if ( m == NULL )
+		return false;
+	if ( state->from_input )
+		return state->idx < m->getInputCount() && m->getInput(state->idx) == state->source;
+	return state->idx < m->getOutputCount() && m->getOutput(state->idx) == state->source;
 }
 
 static void stream_free(struct chunk_req_state *state) {
@@ -249,9 +259,7 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
 		goto stream_trickle_end;
 	}
 
-	if ( img->channels() == 3 )
-		cv::cvtColor(*img, *img, cv::COLOR_BGR2RGB);
-
+	// imencode takes BGR, like the pipeline: no channel swap
 	// if the depth is not CV_8U, create a temporary image, and convert to 8 bytes depth
 	if ( img->depth() != CV_8U ) {
 		convert = true;
@@ -324,9 +332,16 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 	if ( evhttp_find_header(&headers, "index") != NULL )
 		idx = atoi(evhttp_find_header(&headers, "index"));
 
-	if ( idx < 0 || idx >= module->getOutputCount() ) {
+	// modules without outputs (displays, writers) preview the image they receive
+	bool from_input = module->getOutputCount() == 0;
+	int count = from_input ? module->getInputCount() : module->getOutputCount();
+	if ( idx < 0 || idx >= count ) {
 		evhttp_clear_headers(&headers);
 		return web_error(req, "invalid index");
+	}
+	if ( from_input && module->getInput(idx) == NULL ) {
+		evhttp_clear_headers(&headers);
+		return web_error(req, "input not connected");
 	}
 
 	state = new chunk_req_state();
@@ -348,7 +363,8 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 
 	state->module_id = evhttp_find_header(&headers, "objectname");
 	state->idx = idx;
-	state->source = module->getOutput(idx);
+	state->from_input = from_input;
+	state->source = from_input ? module->getInput(idx) : module->getOutput(idx);
 	state->stream->setInput(state->source);
 
 	// prepare connection
@@ -990,7 +1006,7 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 
 //
 // Named presets (presets/camera/*.txt). First lines may contain
-// "# title: ..." and "# description: ..." used by the GUI.
+// "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
 //
 #define MO_PRESETDIR	"presets/camera/"
 
@@ -1030,12 +1046,14 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
 	cJSON_AddItemToObject(root, "presets", presets=cJSON_CreateArray());
 
 	for ( size_t i = 0; i < names.size(); i++ ) {
-		std::string title = names[i], description;
+		std::string title = names[i], description, category = "Other";
 		std::ifstream f((std::string(MO_PRESETDIR) + names[i] + ".txt").c_str());
 		std::string line;
 		while ( std::getline(f, line) && !line.empty() && line[0] == '#' ) {
 			if ( line.compare(0, 9, "# title: ") == 0 )
 				title = line.substr(9);
+			else if ( line.compare(0, 12, "# category: ") == 0 )
+				category = line.substr(12);
 			else if ( line.compare(0, 15, "# description: ") == 0 )
 				description = line.substr(15);
 		}
@@ -1043,6 +1061,7 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
 		cJSON_AddStringToObject(preset, "name", names[i].c_str());
 		cJSON_AddStringToObject(preset, "title", title.c_str());
 		cJSON_AddStringToObject(preset, "description", description.c_str());
+		cJSON_AddStringToObject(preset, "category", category.c_str());
 	}
 
 	web_json(req, root);
@@ -1106,9 +1125,277 @@ void web_pipeline_dump(struct evhttp_request *req, void *arg) {
 	evhttp_clear_headers(&headers);
 }
 
+//
+// File picking for the GUI. A browser never sees real paths of dropped or
+// picked files, so the GUI either browses the server's filesystem (/fs/list,
+// returns real paths, nothing copied). A dropped file is located on disk by
+// name + size (/fs/locate) and used in place; only if it cannot be found is it
+// uploaded (/fs/upload) to a cache outside the project.
+//
+
+static void makedirs_p(const std::string &path) {
+	for ( size_t i = 1; i <= path.size(); i++ )
+		if ( i == path.size() || path[i] == '/' )
+			mkdir(path.substr(0, i).c_str(), 0755);
+}
+
+static std::string lower_ext(const std::string &name) {
+	size_t dot = name.find_last_of('.');
+	if ( dot == std::string::npos || name.find('/', dot) != std::string::npos )
+		return "";
+	std::string e = name.substr(dot + 1);
+	for ( size_t i = 0; i < e.size(); i++ )
+		e[i] = (char) tolower((unsigned char) e[i]);
+	return e;
+}
+
+static const char *fs_kind_of(const std::string &ext) {
+	static const char *video[] = { "mp4", "mov", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", NULL };
+	static const char *image[] = { "jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff", NULL };
+	static const char *model[] = { "onnx", "xml", "caffemodel", "prototxt", "pb", "tflite", "dat", "yml", "yaml", NULL };
+	for ( int i = 0; video[i]; i++ ) if ( ext == video[i] ) return "video";
+	for ( int i = 0; image[i]; i++ ) if ( ext == image[i] ) return "image";
+	for ( int i = 0; model[i]; i++ ) if ( ext == model[i] ) return "model";
+	return "";
+}
+
+static std::string fs_cwd() {
+	char buf[PATH_MAX];
+	return getcwd(buf, sizeof(buf)) ? std::string(buf) : std::string(".");
+}
+
+// path relative to the working directory when inside it (presets use those)
+static std::string fs_display_path(const std::string &abs) {
+	std::string cwd = fs_cwd() + "/";
+	if ( abs.compare(0, cwd.size(), cwd) == 0 )
+		return abs.substr(cwd.size());
+	return abs;
+}
+
+static std::string fs_query(struct evhttp_request *req, const char *key) {
+	struct evkeyvalq headers;
+	std::string v;
+	evhttp_parse_query(evhttp_request_uri(req), &headers);
+	const char *s = evhttp_find_header(&headers, key);
+	if ( s != NULL )
+		v = s;
+	evhttp_clear_headers(&headers);
+	return v;
+}
+
+void web_fs_list(struct evhttp_request *req, void *arg) {
+	std::string path = fs_query(req, "path");
+	std::string kind = fs_query(req, "kind");   // video / image / model / media / "" = all
+	if ( path.empty() )
+		path = ".";
+	if ( path[0] == '~' && getenv("HOME") != NULL )
+		path = std::string(getenv("HOME")) + path.substr(1);
+
+	char resolved[PATH_MAX];
+	struct stat st;
+	if ( realpath(path.c_str(), resolved) == NULL )
+		return web_error(req, "path not found");
+	std::string dirpath = resolved;
+	if ( stat(resolved, &st) == 0 && !S_ISDIR(st.st_mode) ) {
+		size_t slash = dirpath.find_last_of('/');
+		dirpath = slash == 0 ? "/" : dirpath.substr(0, slash);
+	}
+
+	DIR *dir = opendir(dirpath.c_str());
+	if ( dir == NULL )
+		return web_error(req, "unable to open directory");
+
+	struct entry { std::string name; bool isdir; long long size; };
+	std::vector<entry> entries;
+	struct dirent *ent;
+	while ( (ent = readdir(dir)) != NULL ) {
+		std::string name = ent->d_name;
+		if ( name.empty() || name[0] == '.' )
+			continue;
+		std::string full = dirpath + (dirpath == "/" ? "" : "/") + name;
+		if ( stat(full.c_str(), &st) != 0 )
+			continue;
+		bool isdir = S_ISDIR(st.st_mode);
+		if ( !isdir ) {
+			std::string k = fs_kind_of(lower_ext(name));
+			if ( k.empty() )
+				continue;
+			if ( !kind.empty() && kind != k && !(kind == "media" && (k == "video" || k == "image")) )
+				continue;
+		}
+		entries.push_back(entry{ name, isdir, (long long) st.st_size });
+	}
+	closedir(dir);
+	std::sort(entries.begin(), entries.end(), [](const entry &a, const entry &b) {
+		if ( a.isdir != b.isdir ) return a.isdir;
+		return strcasecmp(a.name.c_str(), b.name.c_str()) < 0;
+	});
+
+	cJSON *root = cJSON_CreateObject(), *arr, *item;
+	cJSON_AddNumberToObject(root, "success", 1);
+	cJSON_AddStringToObject(root, "message", "ok");
+	cJSON_AddStringToObject(root, "path", dirpath.c_str());
+	cJSON_AddStringToObject(root, "display", fs_display_path(dirpath).c_str());
+	cJSON_AddStringToObject(root, "cwd", fs_cwd().c_str());
+	if ( dirpath != "/" ) {
+		size_t slash = dirpath.find_last_of('/');
+		cJSON_AddStringToObject(root, "parent", slash == 0 ? "/" : dirpath.substr(0, slash).c_str());
+	}
+	cJSON_AddItemToObject(root, "entries", arr = cJSON_CreateArray());
+	for ( size_t i = 0; i < entries.size(); i++ ) {
+		std::string full = dirpath + (dirpath == "/" ? "" : "/") + entries[i].name;
+		cJSON_AddItemToArray(arr, item = cJSON_CreateObject());
+		cJSON_AddStringToObject(item, "name", entries[i].name.c_str());
+		cJSON_AddStringToObject(item, "path", fs_display_path(full).c_str());
+		cJSON_AddNumberToObject(item, "dir", entries[i].isdir ? 1 : 0);
+		cJSON_AddNumberToObject(item, "size", (double) entries[i].size);
+	}
+	web_json(req, root);
+}
+
+static std::string fs_shell_quote(const std::string &s) {
+	std::string out = "'";
+	for ( size_t i = 0; i < s.size(); i++ ) {
+		if ( s[i] == '\'' ) out += "'\\''";
+		else out += s[i];
+	}
+	return out + "'";
+}
+
+// Find a dropped file on disk by name + size, so it can be used in place.
+// Looks in the usual folders first, then asks Spotlight (macOS).
+void web_fs_locate(struct evhttp_request *req, void *arg) {
+	std::string name = fs_query(req, "name");
+	long long size = atoll(fs_query(req, "size").c_str());
+	if ( name.empty() || name.find('/') != std::string::npos || size <= 0 )
+		return web_error(req, "invalid name or size");
+
+	std::vector<std::string> hits;
+	const char *home = getenv("HOME");
+	std::vector<std::string> dirs = { "media", "data/models", "data/haarcascades" };
+	if ( home != NULL )
+		for ( const char *d : { "Downloads", "Desktop", "Movies", "Pictures", "Documents" } )
+			dirs.push_back(std::string(home) + "/" + d);
+	struct stat st;
+	for ( size_t i = 0; i < dirs.size(); i++ ) {
+		std::string p = dirs[i] + "/" + name;
+		if ( stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size )
+			hits.push_back(p);
+	}
+#ifdef __APPLE__
+	if ( hits.empty() ) {
+		std::string cmd = "/usr/bin/mdfind -name " + fs_shell_quote(name) + " 2>/dev/null";
+		FILE *fp = popen(cmd.c_str(), "r");
+		if ( fp != NULL ) {
+			char line[PATH_MAX + 2];
+			while ( fgets(line, sizeof(line), fp) != NULL ) {
+				std::string p = line;
+				while ( !p.empty() && (p.back() == '\n' || p.back() == '\r') ) p.pop_back();
+				size_t slash = p.find_last_of('/');
+				if ( slash == std::string::npos || p.substr(slash + 1) != name )
+					continue;
+				if ( stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size )
+					hits.push_back(p);
+			}
+			pclose(fp);
+		}
+	}
+#endif
+
+	cJSON *root = cJSON_CreateObject(), *arr;
+	cJSON_AddNumberToObject(root, "success", 1);
+	cJSON_AddStringToObject(root, "message", hits.empty() ? "not found" : "ok");
+	if ( hits.size() == 1 )
+		cJSON_AddStringToObject(root, "path", fs_display_path(hits[0]).c_str());
+	cJSON_AddItemToObject(root, "matches", arr = cJSON_CreateArray());
+	for ( size_t i = 0; i < hits.size() && i < 20; i++ )
+		cJSON_AddItemToArray(arr, cJSON_CreateString(fs_display_path(hits[i]).c_str()));
+	web_json(req, root);
+}
+
+void web_fs_upload(struct evhttp_request *req, void *arg) {
+	if ( evhttp_request_get_command(req) != EVHTTP_REQ_POST )
+		return web_error(req, "POST required");
+	// custom header: a cross-site page cannot send it without a CORS preflight,
+	// which this server never grants
+	const char *h = evhttp_find_header(evhttp_request_get_input_headers(req), "X-Movid-Upload");
+	if ( h == NULL )
+		return web_error(req, "missing upload header");
+
+	// keep only a safe base name
+	std::string name = fs_query(req, "name");
+	size_t slash = name.find_last_of("/\\");
+	if ( slash != std::string::npos )
+		name = name.substr(slash + 1);
+	for ( size_t i = 0; i < name.size(); i++ ) {
+		char c = name[i];
+		if ( !(isalnum((unsigned char) c) || c == '.' || c == '-' || c == '_') )
+			name[i] = '_';
+	}
+	while ( !name.empty() && name[0] == '.' )
+		name.erase(0, 1);
+	std::string ext = lower_ext(name);
+	std::string kind = fs_kind_of(ext);
+	if ( name.empty() || kind.empty() )
+		return web_error(req, "unsupported file type");
+
+	// last resort for drops that could not be located: a cache outside the
+	// project, so media/ and data/ only hold files the user put there
+	std::string dir = getenv("HOME") ? std::string(getenv("HOME")) + "/Library/Caches/movid/uploads" : "/tmp/movid-uploads";
+	makedirs_p(dir);
+
+	struct evbuffer *body = evhttp_request_get_input_buffer(req);
+	size_t len = evbuffer_get_length(body);
+	if ( len == 0 )
+		return web_error(req, "empty upload");
+
+	// never overwrite: same name and size = same file, reuse it; else add a suffix
+	std::string stem = name.substr(0, name.size() - ext.size() - 1);
+	std::string path = dir + "/" + name;
+	struct stat st;
+	for ( int n = 1; stat(path.c_str(), &st) == 0; n++ ) {
+		if ( (size_t) st.st_size == len ) {
+			cJSON *root = cJSON_CreateObject();
+			cJSON_AddNumberToObject(root, "success", 1);
+			cJSON_AddStringToObject(root, "message", "already present");
+			cJSON_AddStringToObject(root, "path", path.c_str());
+			return web_json(req, root);
+		}
+		std::ostringstream oss;
+		oss << dir << "/" << stem << "-" << n << "." << ext;
+		path = oss.str();
+	}
+
+	FILE *fd = fopen(path.c_str(), "wb");
+	if ( fd == NULL )
+		return web_error(req, "unable to write file");
+	bool ok = true;
+	while ( evbuffer_get_length(body) > 0 ) {
+		struct evbuffer_iovec v;
+		if ( evbuffer_peek(body, -1, NULL, &v, 1) < 1 )
+			break;
+		if ( fwrite(v.iov_base, 1, v.iov_len, fd) != v.iov_len ) {
+			ok = false;
+			break;
+		}
+		evbuffer_drain(body, v.iov_len);
+	}
+	if ( fclose(fd) != 0 || !ok ) {
+		unlink(path.c_str());
+		return web_error(req, "write failed");
+	}
+	LOG(MO_INFO, "web: uploaded " << path << " (" << len << " bytes)");
+
+	cJSON *root = cJSON_CreateObject();
+	cJSON_AddNumberToObject(root, "success", 1);
+	cJSON_AddStringToObject(root, "message", "ok");
+	cJSON_AddStringToObject(root, "path", path.c_str());
+	web_json(req, root);
+}
+
 void web_pipeline_quit(struct evhttp_request *req, void *arg) {
 	web_message(req, "bye");
-	want_quit = false;
+	want_quit = true;
 }
 
 void web_index(struct evhttp_request *req, void *arg) {
@@ -1299,6 +1586,11 @@ int parse_options(int *argc, char ***argv) {
 int main(int argc, char **argv) {
 	int ret, exit_ret = 0;
 
+#ifdef __APPLE__
+	// no Dock icon until an ImageDisplay window is open
+	moSetDockIcon(false);
+#endif
+
 	// initialize all signals
 #ifndef _WIN32
 	signal(SIGPIPE, SIG_IGN);
@@ -1369,6 +1661,9 @@ int main(int argc, char **argv) {
 				sleep(3);
 				#endif
 
+				// Ctrl+C / SIGTERM while waiting for the port: give up
+				if ( want_quit )
+					goto exit_standard;
 			}
 		} while ( ret == -1 );
 
@@ -1395,6 +1690,9 @@ int main(int argc, char **argv) {
 		evhttp_set_cb(server, "/pipeline/slot/save", web_pipeline_slot_save, NULL);
 		evhttp_set_cb(server, "/pipeline/preset/list", web_pipeline_preset_list, NULL);
 		evhttp_set_cb(server, "/pipeline/preset/load", web_pipeline_preset_load, NULL);
+		evhttp_set_cb(server, "/fs/list", web_fs_list, NULL);
+		evhttp_set_cb(server, "/fs/upload", web_fs_upload, NULL);
+		evhttp_set_cb(server, "/fs/locate", web_fs_locate, NULL);
 
 		evhttp_set_gencb(server, web_file, NULL);
 	}
@@ -1402,7 +1700,11 @@ int main(int argc, char **argv) {
 // main loop
 while ( want_quit == false ) {
 	// FIXME remove this hack !!!
-	cv::waitKey(g_config_delay);		// update pipeline
+	// waitKey initializes Cocoa (and a dock icon): only pump it while a window is open
+	if ( moImageDisplayWindowCount() > 0 )
+		cv::waitKey(g_config_delay);
+	else
+		usleep(g_config_delay * 1000);
 		if ( pipeline->isStarted() ) {
 			pipeline->poll();
 
@@ -1420,8 +1722,10 @@ while ( want_quit == false ) {
 	}
 
 exit_standard:
-	if ( server != NULL )
+	if ( server != NULL ) {
+		event_base_loop(base, EVLOOP_NONBLOCK);   // send pending replies (e.g. quit's "bye")
 		evhttp_free(server);
+	}
 	if ( base != NULL )
 		event_base_free(base);
 

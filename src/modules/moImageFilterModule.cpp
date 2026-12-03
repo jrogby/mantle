@@ -37,6 +37,10 @@ moImageFilterModule::~moImageFilterModule() {
 void moImageFilterModule::stop() {
 	moModule::stop();
 	if ( this->output_buffer != NULL ) {
+		// downstream modules running in their own thread may still read our
+		// output: detach it under the stream lock before freeing it
+		if ( this->output_dispatcher != NULL )
+			this->output_dispatcher->clear(this->output_buffer);
 		delete this->output_buffer;
 		this->output_buffer = NULL;
 	}
@@ -69,8 +73,11 @@ void moImageFilterModule::allocateBuffers() {
 	if ( src == NULL || src->empty() )
 		return;
 	LOGM(MO_DEBUG, "Allocating output buffer for image filter");
-	if ( this->output_buffer != NULL )
+	if ( this->output_buffer != NULL ) {
+		if ( this->output_dispatcher != NULL )
+			this->output_dispatcher->clear(this->output_buffer);
 		delete this->output_buffer;
+	}
 	this->output_buffer = new cv::Mat(src->size(), src->type());
 }
 

@@ -6,12 +6,19 @@
 #include "../moDataStream.h"
 #include "moImageModule.h"
 #include "moOpenCVCompat.h" // OpenCV 5.x headers
+#include "moInputScale.h"
 
 MODULE_DECLARE(Image, "native", "Loads a static image file and outputs it repeatedly as a source, useful for testing a pipeline without a camera. Output is a 3-channel BGR image.");
 
 void fileChangedCallback(moProperty *prop, void *_inst) {
 	moImageModule *inst = static_cast<moImageModule*> (_inst);
 	inst->reloadImage();
+}
+
+static void scaleChangedCallback(moProperty *prop, void *_inst) {
+	moImageModule *inst = static_cast<moImageModule*> (_inst);
+	if ( inst->isStarted() )
+		inst->reloadImage();
 }
 
 moImageModule::moImageModule() : moModule(MO_MODULE_OUTPUT) {
@@ -28,6 +35,8 @@ moImageModule::moImageModule() : moModule(MO_MODULE_OUTPUT) {
 	// declare properties
 	this->properties["filename"] = new moProperty("", "Path of the image file to load");
 	this->properties["filename"]->addCallback(fileChangedCallback, this);
+	this->properties["scale"] = moInputScaleProperty();
+	this->properties["scale"]->addCallback(scaleChangedCallback, this);
 }
 
 moImageModule::~moImageModule() {
@@ -35,10 +44,13 @@ moImageModule::~moImageModule() {
 
 void moImageModule::reloadImage() {
 	if (this->image != NULL) {
+		this->stream->clear(this->image);   // threaded readers must not see it once freed
 		delete this->image;
 		this->image = NULL;
 	}
-	this->image = new cv::Mat(cv::imread(this->property("filename").asString().c_str()));
+	cv::Mat loaded = cv::imread(this->property("filename").asString().c_str());
+	moInputScale(loaded, loaded, moInputScaleFactor(this->property("scale").asString()));
+	this->image = new cv::Mat(loaded);
 	if ( this->image->empty() ) {
 		LOGM(MO_ERROR, "could not load image: " << this->property("filename").asString());
 		this->setError("unable to load image");
@@ -60,6 +72,7 @@ void moImageModule::stop() {
 	moModule::stop();
 	if ( this->image != NULL ) {
 		LOGM(MO_TRACE, "release Image");
+		this->stream->clear(this->image);
 		delete this->image;
 		this->image = NULL;
 	}

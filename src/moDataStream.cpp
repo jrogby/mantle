@@ -47,6 +47,13 @@ void moDataStream::push(void *data) {
 	this->notifyObservers();
 }
 
+void moDataStream::clear(void *data) {
+	this->lock();
+	if ( this->data == data )
+		this->data = NULL;
+	this->unlock();
+}
+
 void moDataStream::addObserver(moModule *module) {
 	this->observers.push_back(module);
 }

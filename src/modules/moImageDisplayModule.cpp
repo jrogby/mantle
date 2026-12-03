@@ -12,6 +12,20 @@
 MODULE_DECLARE(ImageDisplay, "native", "Shows the incoming image in a native desktop window named by 'name'. Accepts any image; intended for local debugging on the machine running Movid.");
 
 static unsigned int _count = 0;
+static int _open_windows = 0;
+
+int moImageDisplayWindowCount() {
+	return _open_windows;
+}
+
+static void closeDisplayWindow(const std::string &name) {
+	cv::destroyWindow(name);
+	if ( --_open_windows <= 0 ) {
+		_open_windows = 0;
+		cv::waitKey(1);          // let Cocoa actually close the window
+		moSetDockIcon(false);    // no windows left: leave the Dock
+	}
+}
 
 moImageDisplayModule::moImageDisplayModule() : moModule(MO_MODULE_INPUT) {
 
@@ -38,8 +52,9 @@ moImageDisplayModule::~moImageDisplayModule(){
 void moImageDisplayModule::stop() {
 	moModule::stop();
 	if ( !this->window_name.empty() )
-		cv::destroyWindow(this->window_name);
+		closeDisplayWindow(this->window_name);
 	this->window_name.clear();
+	this->closed_name.clear();
 }
 
 void moImageDisplayModule::notifyData(moDataStream *input) {
@@ -72,14 +87,40 @@ void moImageDisplayModule::update() {
 		return;
 
 	std::string name = this->property("name").asString();
+
+	// the user closed the window: keep it closed until the pipeline restarts
+	// (imshow would recreate it on the next frame)
+	if ( name == this->closed_name )
+		return;
+	if ( !this->window_name.empty() && name == this->window_name ) {
+		double visible = -1;
+		try {
+			visible = cv::getWindowProperty(name, cv::WND_PROP_VISIBLE);
+		} catch ( cv::Exception & ) {
+		}
+		if ( visible < 1 ) {
+			closeDisplayWindow(name);
+			this->window_name.clear();
+			this->closed_name = name;
+			LOGM(MO_INFO, "window '" << name << "' closed; restart the pipeline to show it again");
+			return;
+		}
+	}
 	// resizable window; we letterbox ourselves so the frame stays centered
 	// and keeps its aspect when the window is resized or maximized
 	if ( name != this->window_name ) {
 		if ( !this->window_name.empty() )
-			cv::destroyWindow(this->window_name);
+			closeDisplayWindow(this->window_name);
 		cv::namedWindow(name, cv::WINDOW_NORMAL | cv::WINDOW_FREERATIO);
-		cv::resizeWindow(name, frame.cols, frame.rows);
+		_open_windows++;
+		moSetDockIcon(true);
 		this->window_name = name;
+		this->window_frame = cv::Size();
+	}
+	// new window, or the source changed resolution (e.g. input 'scale'): fit the window to it
+	if ( frame.size() != this->window_frame ) {
+		cv::resizeWindow(name, frame.cols, frame.rows);
+		this->window_frame = frame.size();
 	}
 
 	// OpenCV (Cocoa) scales the image to fit the window but anchors it at the

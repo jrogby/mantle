@@ -61,6 +61,9 @@ public:
 	moModule *getObserver(unsigned int index);
 
 	void push(void *data);
+	// Forget 'data' (if it is the current data) under the lock, so readers in
+	// other threads never see it again. Call before freeing a pushed buffer.
+	void clear(void *data);
 	void *getData();
 
 	void lock();

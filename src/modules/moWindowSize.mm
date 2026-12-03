@@ -8,6 +8,18 @@
 #import <Cocoa/Cocoa.h>
 #include "moWindowSize.h"
 
+void moSetDockIcon(bool visible) {
+	@autoreleasepool {
+		if ( NSApp == nil ) {
+			if ( visible )
+				return;   // highgui creates the app with its first window
+			[NSApplication sharedApplication];
+		}
+		[NSApp setActivationPolicy:(visible ? NSApplicationActivationPolicyRegular
+		                                    : NSApplicationActivationPolicyAccessory)];
+	}
+}
+
 bool moGetWindowContentSize(const std::string &title, int &width, int &height) {
 	@autoreleasepool {
 		if ( NSApp == nil )
