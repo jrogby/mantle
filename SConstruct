@@ -56,6 +56,10 @@ libmovid_src = [
   'src/modules/moDisguiseModule.cpp',
   'src/modules/moGazeShooterModule.cpp',
   'src/modules/moParticleMirrorModule.cpp',
+  'src/modules/moFaceRestoreModule.cpp',
+  'src/modules/moFaceMaskModule.cpp',
+  'src/modules/moOnnxModel.cpp',
+  'src/modules/moFaceSwapModule.cpp',
   'src/modules/moEqualizeHistModule.cpp',
   'src/modules/moFiducialFinderModule.cpp',
   'src/modules/moFingerTipFinderModule.cpp',
@@ -67,6 +71,7 @@ libmovid_src = [
   'src/modules/moHsvModule.cpp',
   'src/modules/moHuObjectFinderModule.cpp',
   'src/modules/moImageDisplayModule.cpp',
+  'src/modules/moVideoWriterModule.cpp',
   'src/modules/moWindowSize.mm',
   'src/modules/moImageFilterModule.cpp',
   'src/modules/moImageModule.cpp',
@@ -161,6 +166,18 @@ if not opencv_found:
   print('  brew install opencv')
   Exit(1)
 
+# Optional: ONNX Runtime (CoreML execution provider for the ONNX face modules)
+if subprocess.call(['pkg-config', '--exists', 'libonnxruntime'],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
+  print('Found onnxruntime via pkg-config (CoreML backend enabled)')
+  env.ParseConfig('pkg-config --cflags --libs libonnxruntime')
+  env.Append(CPPDEFINES = ['HAVE_ONNXRUNTIME'])
+  # rpath so the daemon finds the dylib without DYLD_LIBRARY_PATH
+  ort_libdir = subprocess.check_output(['pkg-config', '--variable=libdir', 'libonnxruntime']).decode().strip()
+  env.Append(LINKFLAGS = ['-Wl,-rpath,' + ort_libdir])
+else:
+  print('onnxruntime not found: ONNX face modules use OpenCV dnn only (brew install onnxruntime)')
+
 # Set the compiler if set in ENV
 if os.environ.get('CC'): env.Replace(CC=os.environ['CC'])
 if os.environ.get('CXX'): env.Replace(CXX=os.environ['CXX'])
@@ -172,6 +189,9 @@ env.Append(
   CCFLAGS = ['-target', 'arm64-apple-macos13'],
   CPPPATH = ['src']  # Add src directory for moOpenCVCompat.h and other headers
 )
+env.Append(CXXFLAGS = ['-std=c++17'])   # onnxruntime / <filesystem>
+# drop unused dylibs (pkg-config opencv5 lists all modules, e.g. viz which breaks on VTK upgrades)
+env.Append(LINKFLAGS = ['-Wl,-dead_strip_dylibs'])
 
 if mode == 'debug':
   env.Append(CCFLAGS = ['-ggdb', '-O0'])

@@ -1,4 +1,5 @@
 # title: Canny edges
+# category: Basic filters
 # description: Grayscale, light blur, then Canny edge detection.
 pipeline create Camera cam
 pipeline create GrayScale gray

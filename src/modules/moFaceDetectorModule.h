@@ -5,9 +5,10 @@
 #include "../moDataGenericContainer.h"
 #include "moImageFilterModule.h"
 #include <opencv2/objdetect/face.hpp>
+#include "moOnnxModel.h"
 
 /*
- * Fast multi-face detector (YuNet CNN via cv::FaceDetectorYN) with 5 facial
+ * Fast multi-face detector (YuNet or SCRFD CNN via ONNX Runtime/CoreML or OpenCV) with 5 facial
  * landmarks per face. Feeds EyeTracker / MultiPersonTracker through their
  * "faces" input. See moFaceDetectorModule.cpp for outputs and fields.
  */
@@ -18,6 +19,7 @@ public:
 	virtual void stop();
 
 	void requestModelReload() { this->model_loaded = false; }
+	void applyPreset();
 
 protected:
 	struct Face {
@@ -34,8 +36,16 @@ protected:
 	void loadModel();
 	void clearFaces();
 	void track(const std::vector<Face> &detections);
+	// YuNet / SCRFD through moOnnxModel: same Nx15 rows as cv::FaceDetectorYN::detect
+	// (x, y, w, h, 5 landmarks x/y, score), in the coordinates of 'img'
+	void detectOnnx(const cv::Mat &img, cv::Mat &out);
+	void decodeYuNet(std::map<std::string, cv::Mat> &o, int S, double s, float score_th,
+	                 std::vector<cv::Rect2d> &boxes, std::vector<float> &scores, std::vector<std::vector<float> > &rows);
+	void decodeScrfd(std::map<std::string, cv::Mat> &o, int S, double s, float score_th,
+	                 std::vector<cv::Rect2d> &boxes, std::vector<float> &scores, std::vector<std::vector<float> > &rows);
 
-	cv::Ptr<cv::FaceDetectorYN> detector;
+	cv::Ptr<cv::FaceDetectorYN> detector;   // backend "opencv"
+	moOnnxModel net;                         // YuNet on other backends, SCRFD always
 	bool model_loaded;
 	cv::Size detector_size;
 	std::vector<Face> tracked;

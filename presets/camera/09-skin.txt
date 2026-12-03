@@ -1,4 +1,5 @@
 # title: Skin color
+# category: Basic filters
 # description: Segment skin-colored regions with a YCrCb threshold.
 pipeline create Camera cam
 pipeline create YCrCbThreshold skin

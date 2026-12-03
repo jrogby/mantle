@@ -1,4 +1,5 @@
 # title: Grayscale + equalize
+# category: Basic filters
 # description: Grayscale conversion with histogram equalization for contrast.
 pipeline create Camera cam
 pipeline create GrayScale gray

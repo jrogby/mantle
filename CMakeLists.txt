@@ -42,6 +42,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(CJSON REQUIRED libcjson)
 pkg_check_modules(LIBEVENT REQUIRED libevent)
 pkg_check_modules(LIBLO REQUIRED liblo)
+# Optional: ONNX Runtime (CoreML execution provider for the ONNX face modules)
+pkg_check_modules(ONNXRUNTIME IMPORTED_TARGET libonnxruntime)
 
 # Include directories
 include_directories(
@@ -96,6 +98,10 @@ set(LIBMOVID_SOURCES
     src/modules/moDisguiseModule.cpp
     src/modules/moGazeShooterModule.cpp
     src/modules/moParticleMirrorModule.cpp
+    src/modules/moFaceRestoreModule.cpp
+    src/modules/moFaceMaskModule.cpp
+    src/modules/moOnnxModel.cpp
+    src/modules/moFaceSwapModule.cpp
     src/modules/moEqualizeHistModule.cpp
     src/modules/moFiducialFinderModule.cpp
     src/modules/moFingerTipFinderModule.cpp
@@ -107,6 +113,7 @@ set(LIBMOVID_SOURCES
     src/modules/moHsvModule.cpp
     src/modules/moHuObjectFinderModule.cpp
     src/modules/moImageDisplayModule.cpp
+    src/modules/moVideoWriterModule.cpp
     src/modules/moWindowSize.mm
     src/modules/moImageFilterModule.cpp
     src/modules/moImageModule.cpp
@@ -159,3 +166,10 @@ install(TARGETS movid DESTINATION bin)
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "OpenCV version: ${OpenCV_VERSION}")
 message(STATUS "OpenCV libs: ${OpenCV_LIBS}")
+
+if(ONNXRUNTIME_FOUND)
+    message(STATUS "onnxruntime found: CoreML backend enabled")
+    target_compile_definitions(libmovid PUBLIC HAVE_ONNXRUNTIME)
+    target_link_libraries(libmovid PkgConfig::ONNXRUNTIME)
+    set_target_properties(movid PROPERTIES BUILD_RPATH "${ONNXRUNTIME_LIBDIR}")
+endif()

@@ -1,0 +1,20 @@
+# title: Face swap (between people)
+# category: Face swap
+# description: Two or more people in view swap faces with each other (left to right). Set swap source to 'capture' and toggle 'capture' to freeze one person's face onto everyone instead. Only with everyone's consent.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create FaceMask mask
+pipeline create FaceSwap swap
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 mask 0
+pipeline connect faces 1 mask 1
+pipeline connect faces 2 swap 0
+pipeline connect faces 1 swap 1
+pipeline connect mask 1 swap 2
+pipeline connect swap 0 out 0
+pipeline set faces markers 0
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline set swap source swap_people
+pipeline set out name "Face swap (people)"

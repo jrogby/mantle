@@ -1,4 +1,5 @@
 # title: Face mask (segmentation)
+# category: Face detection
 # description: White ellipses where faces are, from FaceDetector's mask output. Shows the second window with the detections.
 pipeline create Camera cam
 pipeline create FaceDetector faces

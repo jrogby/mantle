@@ -1,4 +1,5 @@
 # title: Blob finder
+# category: Tracking
 # description: Highpass + threshold, then outline bright blobs.
 pipeline create Camera cam
 pipeline create GrayScale gray

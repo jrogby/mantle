@@ -1,4 +1,5 @@
 # title: Compare: Haar vs face detector
+# category: Face detection
 # description: Same camera into the EyeTracker twice - left window uses built-in Haar detection, right window uses FaceDetector (YuNet). Useful to compare stability.
 pipeline create Camera cam
 pipeline create EyeTracker haar

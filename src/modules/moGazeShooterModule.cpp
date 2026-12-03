@@ -276,7 +276,8 @@ void moGazeShooterModule::render(cv::Mat &frame, const std::vector<Person> &peop
 	this->shake = std::max(0.f, this->shake - (float) dt * 3);
 	if ( this->shake > 0 ) {
 		float s = this->shake * 10 * unit;
-		cv::Mat M = (cv::Mat_<double>(2, 3) << 1, 0, this->rng.uniform(-s, s), 0, 1, this->rng.uniform(-s, s));
+		double m[6] = { 1.0, 0.0, (double) this->rng.uniform(-s, s), 0.0, 1.0, (double) this->rng.uniform(-s, s) };
+		cv::Mat M = cv::Mat(2, 3, CV_64F, m).clone();
 		cv::warpAffine(frame, frame, M, frame.size(), cv::INTER_LINEAR, cv::BORDER_REFLECT);
 	}
 	this->hit_flash = std::max(0.f, this->hit_flash - (float) dt * 3);

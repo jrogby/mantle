@@ -1,4 +1,5 @@
 # title: Highpass + amplify
+# category: Basic filters
 # description: Keep fine detail (highpass) and boost it; classic multitouch preprocessing.
 pipeline create Camera cam
 pipeline create GrayScale gray

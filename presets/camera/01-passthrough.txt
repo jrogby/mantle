@@ -1,4 +1,5 @@
 # title: Camera passthrough
+# category: Basic filters
 # description: Raw camera image, no filtering.
 pipeline create Camera cam
 pipeline create ImageDisplay out

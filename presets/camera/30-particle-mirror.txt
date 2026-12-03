@@ -1,4 +1,5 @@
 # title: Fun: Particle mirror
+# category: Fun effects
 # description: Your picture as 20,000 living particles that scatter from where you look, flow with your head and explode on a blink.
 pipeline create Camera cam
 pipeline create FaceDetector faces

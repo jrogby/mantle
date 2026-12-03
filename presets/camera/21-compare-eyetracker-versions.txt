@@ -1,4 +1,5 @@
 # title: Compare: EyeTracker v1 vs v2
+# category: Tracking
 # description: Same camera into the original EyeTracker (left window) and the landmark-based EyeTracker2 (right window).
 pipeline create Camera cam
 pipeline create EyeTracker v1

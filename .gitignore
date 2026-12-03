@@ -47,3 +47,7 @@ contrib/WOscLib-*
 contrib/jpeg-8*
 contrib/libevent*
 .venv/
+
+# CoreML compiled model cache (ONNX Runtime)
+data/models/.coreml-cache/
+recordings/

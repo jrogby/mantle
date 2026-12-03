@@ -1,4 +1,5 @@
 # title: Fun: Laser eyes
+# category: Fun effects
 # description: Laser beams shoot from your eyes where you look. Look around, blink to reset the charge with a flash.
 pipeline create Camera cam
 pipeline create FaceDetector faces

@@ -1,4 +1,5 @@
 # title: Fun: all three effects
+# category: Fun effects
 # description: One face detector + EyeTracker2 feeding Laser eyes, Thermal scan and Neon gaze side by side (three windows).
 pipeline create Camera cam
 pipeline create FaceDetector faces

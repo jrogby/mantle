@@ -1,4 +1,5 @@
 # title: Threshold + erode/dilate
+# category: Basic filters
 # description: Binary threshold cleaned up with erosion then dilation (morphological opening).
 pipeline create Camera cam
 pipeline create GrayScale gray

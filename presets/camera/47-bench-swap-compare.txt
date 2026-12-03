@@ -1,0 +1,45 @@
+# title: Bench swap: compare restorers
+# category: Benchmark
+# description: One swap, three windows: raw swap, + GPEN-256, + GFPGAN. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-1080p.mp4
+pipeline set vid loop 1
+pipeline create Camera cam
+pipeline create FaceDetector vfaces
+pipeline create FaceDetector cfaces
+pipeline create FaceMask mask
+pipeline create FaceSwap swap
+pipeline create FaceRestore gpen
+pipeline create FaceRestore gfpgan
+pipeline create ImageDisplay raw
+pipeline create ImageDisplay outgpen
+pipeline create ImageDisplay outgfpgan
+pipeline connect vid 0 vfaces 0
+pipeline connect cam 0 cfaces 0
+pipeline set vfaces markers 0
+pipeline connect vfaces 2 mask 0
+pipeline connect vfaces 1 mask 1
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline connect vfaces 2 swap 0
+pipeline connect vfaces 1 swap 1
+pipeline connect mask 1 swap 2
+pipeline connect cfaces 2 swap 3
+pipeline connect cfaces 1 swap 4
+pipeline set swap source input
+pipeline connect swap 0 raw 0
+pipeline connect swap 0 gpen 0
+pipeline connect vfaces 1 gpen 1
+pipeline connect mask 1 gpen 2
+pipeline set gpen preset gpen_256
+pipeline set gpen interval 1
+pipeline connect gpen 0 outgpen 0
+pipeline connect swap 0 gfpgan 0
+pipeline connect vfaces 1 gfpgan 1
+pipeline connect mask 1 gfpgan 2
+pipeline set gfpgan preset gfpgan_1.4
+pipeline set gfpgan interval 2
+pipeline connect gfpgan 0 outgfpgan 0
+pipeline set raw name "Swap (raw)"
+pipeline set outgpen name "Swap + GPEN-256"
+pipeline set outgfpgan name "Swap + GFPGAN"

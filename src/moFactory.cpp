@@ -43,6 +43,7 @@ void moFactory::init() {
 	REGISTER_MODULE(HuObjectFinder);
 	REGISTER_MODULE(Image);
 	REGISTER_MODULE(ImageDisplay);
+	REGISTER_MODULE(VideoWriter);
 	REGISTER_MODULE(Invert);
 	REGISTER_MODULE(Justify);
 	REGISTER_MODULE(Mask);
@@ -56,6 +57,9 @@ void moFactory::init() {
 	REGISTER_MODULE(Disguise);
 	REGISTER_MODULE(GazeShooter);
 	REGISTER_MODULE(ParticleMirror);
+	REGISTER_MODULE(FaceRestore);
+	REGISTER_MODULE(FaceMask);
+	REGISTER_MODULE(FaceSwap);
 	REGISTER_MODULE(MunkresBlobTracker);
 	REGISTER_MODULE(PeakFinder);
 	REGISTER_MODULE(Roi);

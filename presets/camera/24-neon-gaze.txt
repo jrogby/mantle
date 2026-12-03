@@ -1,4 +1,5 @@
 # title: Fun: Neon gaze
+# category: Fun effects
 # description: Paint glowing neon trails with your eyes; blink for a firework. Press calibrate on 'eyes' while looking at the screen centre for best aim.
 pipeline create Camera cam
 pipeline create FaceDetector faces

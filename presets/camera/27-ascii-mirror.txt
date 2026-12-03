@@ -1,4 +1,5 @@
 # title: Fun: Matrix mirror
+# category: Fun effects
 # description: Your face appears in falling Matrix glyph rain; the spot you look at lights up, a blink glitches the screen.
 pipeline create Camera cam
 pipeline create FaceDetector faces

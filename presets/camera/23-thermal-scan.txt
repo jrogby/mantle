@@ -1,4 +1,5 @@
 # title: Fun: Thermal scan
+# category: Fun effects
 # description: Sci-fi thermal camera: faces glow hot and get a target lock-on with ID, range and gaze readouts, scan sweep and radar.
 pipeline create Camera cam
 pipeline create FaceDetector faces

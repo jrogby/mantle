@@ -1,4 +1,5 @@
 # title: Motion (background subtraction)
+# category: Basic filters
 # description: Shows what changed since the first frame. Set recapture on the BackgroundSubtract module to grab a new background.
 pipeline create Camera cam
 pipeline create GrayScale gray

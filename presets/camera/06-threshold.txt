@@ -1,4 +1,5 @@
 # title: Adaptive threshold
+# category: Basic filters
 # description: Black/white image using an adaptive (local mean) threshold.
 pipeline create Camera cam
 pipeline create GrayScale gray

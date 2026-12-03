@@ -1,4 +1,5 @@
 # title: Multi-person + face detector
+# category: Tracking
 # description: MultiPersonTracker driven by FaceDetector: per-person IDs, irises and gaze using YuNet faces and eye landmarks.
 pipeline create Camera cam
 pipeline create FaceDetector faces

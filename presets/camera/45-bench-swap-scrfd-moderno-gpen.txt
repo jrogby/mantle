@@ -1,0 +1,36 @@
+# title: Bench swap: SCRFD + Moderno + GPEN
+# category: Benchmark
+# description: SCRFD-640 detectors + moderno-faceswap-core v1.1 + FaceMask + GPEN-256: alternative detector and swap model. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-1080p.mp4
+pipeline set vid loop 1
+pipeline create Camera cam
+pipeline create FaceDetector vfaces
+pipeline create FaceDetector cfaces
+pipeline create FaceSwap swap
+pipeline create ImageDisplay out
+pipeline connect vid 0 vfaces 0
+pipeline connect cam 0 cfaces 0
+pipeline set vfaces markers 0
+pipeline set vfaces detector scrfd_640
+pipeline set cfaces detector scrfd_640
+pipeline connect vfaces 2 swap 0
+pipeline connect vfaces 1 swap 1
+pipeline connect cfaces 2 swap 3
+pipeline connect cfaces 1 swap 4
+pipeline set swap preset moderno_core_v1.1
+pipeline set swap source input
+pipeline create FaceMask mask
+pipeline connect vfaces 2 mask 0
+pipeline connect vfaces 1 mask 1
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline connect mask 1 swap 2
+pipeline create FaceRestore restore
+pipeline connect swap 0 restore 0
+pipeline connect vfaces 1 restore 1
+pipeline set restore preset gpen_256
+pipeline set restore interval 1
+pipeline connect mask 1 restore 2
+pipeline connect restore 0 out 0
+pipeline set out name "Bench swap: SCRFD + Moderno + GPEN"

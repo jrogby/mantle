@@ -7,6 +7,8 @@
 #include "moFaceFxBase.h"
 #include "../moLog.h"
 
+LOG_DECLARE("FaceFx");
+
 moFaceFxBase::moFaceFxBase() : moImageFilterModule(), rng(0x5eed) {
 	this->input_data = NULL;
 	this->in_age = 1000;
@@ -43,36 +45,7 @@ void moFaceFxBase::notifyData(moDataStream *input) {
 	}
 	// copy now: the producer reuses its list next frame (called under our module lock)
 	std::vector<Person> people;
-	input->lock();
-	moDataGenericList *list = static_cast<moDataGenericList *>(input->getData());
-	if ( list ) {
-		for ( size_t i = 0; i < list->size(); i++ ) {
-			moDataGenericContainer *c = (*list)[i];
-			if ( !c->hasProperty("face_x") || !c->hasProperty("width") )
-				continue;
-			Person p;
-			// stored normalized; scaled to pixels in applyFilter
-			p.id = (int) num(c, "id");
-			p.box = cv::Rect2f((float) num(c, "face_x"), (float) num(c, "face_y"), (float) num(c, "width"), (float) num(c, "height"));
-			p.has_eyes = c->hasProperty("left_eye_x") && c->hasProperty("right_eye_x");
-			p.eye[0] = cv::Point2f((float) num(c, "left_eye_x"), (float) num(c, "left_eye_y"));
-			p.eye[1] = cv::Point2f((float) num(c, "right_eye_x"), (float) num(c, "right_eye_y"));
-			p.has_nose = c->hasProperty("nose_x");
-			p.nose = cv::Point2f((float) num(c, "nose_x"), (float) num(c, "nose_y"));
-			p.has_mouth = c->hasProperty("mouth_left_x");
-			p.mouth[0] = cv::Point2f((float) num(c, "mouth_left_x"), (float) num(c, "mouth_left_y"));
-			p.mouth[1] = cv::Point2f((float) num(c, "mouth_right_x"), (float) num(c, "mouth_right_y"));
-			p.has_gaze = c->hasProperty("gaze_x") && c->hasProperty("yaw");
-			p.gaze = cv::Point2f((float) num(c, "gaze_x", 0.5), (float) num(c, "gaze_y", 0.5));
-			p.yaw = num(c, "yaw");
-			p.pitch = num(c, "pitch");
-			p.blink = c->hasProperty("blink") && c->properties["blink"]->asBool();
-			if ( c->hasProperty("left_open") )
-				p.openness = 0.5 * (num(c, "left_open") + num(c, "right_open"));
-			people.push_back(p);
-		}
-	}
-	input->unlock();
+	readPeople(input, people);
 	this->in_people.swap(people);
 	this->in_age = 0;
 }
@@ -92,15 +65,8 @@ void moFaceFxBase::applyFilter(cv::Mat &image) {
 	if ( !fresh )
 		people.clear();
 	float W = (float) frame.cols, H = (float) frame.rows;
-	for ( size_t i = 0; i < people.size(); i++ ) {
-		Person &p = people[i];
-		p.box = cv::Rect2f(p.box.x * W, p.box.y * H, p.box.width * W, p.box.height * H);
-		for ( int k = 0; k < 2; k++ )
-			p.eye[k] = cv::Point2f(p.eye[k].x * W, p.eye[k].y * H);
-		p.nose = cv::Point2f(p.nose.x * W, p.nose.y * H);
-		for ( int k = 0; k < 2; k++ )
-			p.mouth[k] = cv::Point2f(p.mouth[k].x * W, p.mouth[k].y * H);
-	}
+	for ( size_t i = 0; i < people.size(); i++ )
+		toPixels(people[i], W, H);
 
 	int64 now = cv::getTickCount();
 	double dt = this->last_tick ? (now - this->last_tick) / cv::getTickFrequency() : 1.0 / 30;
@@ -199,4 +165,117 @@ void moFaceFxBase::addGlow(cv::Mat &frame, const cv::Mat &light, double glow, do
 	// screen-like add: bright stays bright without hard clipping to flat white
 	cv::Mat out = f + sum - f.mul(sum) * 0.5;
 	out.convertTo(frame, CV_8UC3, 255);
+}
+
+// 5-point face templates, normalized to the crop size (image-left eye first:
+// left eye, right eye, nose, mouth left, mouth right)
+static const float TPL_FFHQ[5][2] = {
+	{ 0.37691676f, 0.46864664f }, { 0.62285697f, 0.46912813f }, { 0.50123859f, 0.61331904f },
+	{ 0.39308822f, 0.72541100f }, { 0.61150205f, 0.72490465f },
+};
+static const float TPL_ARCFACE_128[5][2] = {
+	{ 0.36167656f, 0.40387734f }, { 0.63696719f, 0.40235469f }, { 0.50019687f, 0.56044219f },
+	{ 0.38710391f, 0.72160547f }, { 0.61507734f, 0.72034453f },
+};
+
+static const float TPL_ARCFACE_112[5][2] = {
+	{ 0.34191607f, 0.46157411f }, { 0.65653393f, 0.45983393f }, { 0.50022500f, 0.64050536f },
+	{ 0.37097589f, 0.82469196f }, { 0.63151696f, 0.82325089f },
+};
+
+bool moFaceFxBase::alignFace(const Person &p, const std::string &tmpl, int size, cv::Mat &M) {
+	if ( !p.has_eyes || !p.has_nose || !p.has_mouth )
+		return false;
+	const float (*T)[2] = tmpl == "arcface_128" ? TPL_ARCFACE_128 : tmpl == "arcface_112" ? TPL_ARCFACE_112 : TPL_FFHQ;
+	std::vector<cv::Point2f> src = { p.eye[0], p.eye[1], p.nose, p.mouth[0], p.mouth[1] }, dst;
+	for ( int i = 0; i < 5; i++ )
+		dst.push_back(cv::Point2f(T[i][0] * size, T[i][1] * size));
+	M = cv::estimateAffinePartial2D(src, dst, cv::noArray(), cv::LMEDS);
+	return !M.empty();
+}
+
+cv::Mat moFaceFxBase::featherMask(int N, double feather) {
+	feather = std::min(0.4, std::max(0.0, feather));
+	int fpx = std::max(1, (int) std::lround(feather * N));
+	cv::Mat m = cv::Mat::zeros(N, N, CV_32F);
+	if ( N - 2 * fpx > 0 )
+		cv::rectangle(m, cv::Rect(fpx, fpx, N - 2 * fpx, N - 2 * fpx), cv::Scalar(1), cv::FILLED);
+	cv::GaussianBlur(m, m, cv::Size(0, 0), fpx * 0.5);
+	return m;
+}
+
+void moFaceFxBase::pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, const cv::Mat &soft,
+                                double blend, const cv::Mat &frame_mask) {
+	int N = face.cols;
+	// work only on the face's bounding box in the frame
+	cv::Mat IM;
+	cv::invertAffineTransform(M, IM);
+	std::vector<cv::Point2f> corners = { {0, 0}, {(float) N, 0}, {0, (float) N}, {(float) N, (float) N} }, fc;
+	cv::transform(corners, fc, IM);
+	cv::Rect roi = cv::boundingRect(fc) & cv::Rect(0, 0, frame.cols, frame.rows);
+	if ( roi.width <= 1 || roi.height <= 1 )
+		return;
+	IM.at<double>(0, 2) -= roi.x;
+	IM.at<double>(1, 2) -= roi.y;
+
+	cv::Mat warped, mask;
+	cv::warpAffine(face, warped, IM, roi.size(), cv::INTER_LINEAR, cv::BORDER_REPLICATE);
+	cv::warpAffine(soft, mask, IM, roi.size(), cv::INTER_LINEAR, cv::BORDER_CONSTANT, cv::Scalar(0));
+	if ( !frame_mask.empty() && frame_mask.size() == frame.size() ) {
+		cv::Mat fm;
+		frame_mask(roi).convertTo(fm, CV_32F, 1.0 / 255);
+		mask = mask.mul(fm);
+	}
+	mask *= blend;
+
+	cv::Mat dst = frame(roi), d32, w32, m3;
+	dst.convertTo(d32, CV_32FC3);
+	warped.convertTo(w32, CV_32FC3);
+	cv::Mat mm[] = { mask, mask, mask };
+	cv::merge(mm, 3, m3);
+	cv::Mat res = d32 + (w32 - d32).mul(m3);
+	res.convertTo(dst, CV_8UC3);
+}
+
+void moFaceFxBase::readPeople(moDataStream *input, std::vector<Person> &people) {
+	people.clear();
+	input->lock();
+	moDataGenericList *list = static_cast<moDataGenericList *>(input->getData());
+	if ( list ) {
+		for ( size_t i = 0; i < list->size(); i++ ) {
+			moDataGenericContainer *c = (*list)[i];
+			if ( !c->hasProperty("face_x") || !c->hasProperty("width") )
+				continue;
+			Person p;
+			// stored normalized; scaled to pixels in applyFilter
+			p.id = (int) num(c, "id");
+			p.box = cv::Rect2f((float) num(c, "face_x"), (float) num(c, "face_y"), (float) num(c, "width"), (float) num(c, "height"));
+			p.has_eyes = c->hasProperty("left_eye_x") && c->hasProperty("right_eye_x");
+			p.eye[0] = cv::Point2f((float) num(c, "left_eye_x"), (float) num(c, "left_eye_y"));
+			p.eye[1] = cv::Point2f((float) num(c, "right_eye_x"), (float) num(c, "right_eye_y"));
+			p.has_nose = c->hasProperty("nose_x");
+			p.nose = cv::Point2f((float) num(c, "nose_x"), (float) num(c, "nose_y"));
+			p.has_mouth = c->hasProperty("mouth_left_x");
+			p.mouth[0] = cv::Point2f((float) num(c, "mouth_left_x"), (float) num(c, "mouth_left_y"));
+			p.mouth[1] = cv::Point2f((float) num(c, "mouth_right_x"), (float) num(c, "mouth_right_y"));
+			p.has_gaze = c->hasProperty("gaze_x") && c->hasProperty("yaw");
+			p.gaze = cv::Point2f((float) num(c, "gaze_x", 0.5), (float) num(c, "gaze_y", 0.5));
+			p.yaw = num(c, "yaw");
+			p.pitch = num(c, "pitch");
+			p.blink = c->hasProperty("blink") && c->properties["blink"]->asBool();
+			if ( c->hasProperty("left_open") )
+				p.openness = 0.5 * (num(c, "left_open") + num(c, "right_open"));
+			people.push_back(p);
+		}
+	}
+	input->unlock();
+}
+
+void moFaceFxBase::toPixels(Person &p, float W, float H) {
+	p.box = cv::Rect2f(p.box.x * W, p.box.y * H, p.box.width * W, p.box.height * H);
+	for ( int k = 0; k < 2; k++ )
+		p.eye[k] = cv::Point2f(p.eye[k].x * W, p.eye[k].y * H);
+	p.nose = cv::Point2f(p.nose.x * W, p.nose.y * H);
+	for ( int k = 0; k < 2; k++ )
+		p.mouth[k] = cv::Point2f(p.mouth[k].x * W, p.mouth[k].y * H);
 }

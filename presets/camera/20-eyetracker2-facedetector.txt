@@ -1,4 +1,5 @@
 # title: Eye tracker 2 + face detector
+# category: Tracking
 # description: EyeTracker2 fed by a separate FaceDetector (shares one detector with other modules; detector markers off).
 pipeline create Camera cam
 pipeline create FaceDetector faces

@@ -1,0 +1,21 @@
+# title: Face restore (CodeFormer)
+# category: Face restore & mask
+# description: CodeFormer face restoration with FaceMask occlusion. Lower 'fidelity' for stronger restoration, higher to stay closer to the real face.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create FaceMask mask
+pipeline create FaceRestore restore
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 mask 0
+pipeline connect faces 1 mask 1
+pipeline connect faces 2 restore 0
+pipeline connect faces 1 restore 1
+pipeline connect mask 1 restore 2
+pipeline connect restore 0 out 0
+pipeline set faces markers 0
+pipeline set mask display original
+pipeline set restore preset codeformer
+pipeline set restore fidelity 0.7
+pipeline set out name "CodeFormer"
+pipeline set restore interval 3

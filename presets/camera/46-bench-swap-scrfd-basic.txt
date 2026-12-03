@@ -1,0 +1,24 @@
+# title: Bench swap: SCRFD basic
+# category: Benchmark
+# description: SCRFD-640 detectors + inswapper fp16, no mask, no restore: compare detector stability with 40. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-1080p.mp4
+pipeline set vid loop 1
+pipeline create Camera cam
+pipeline create FaceDetector vfaces
+pipeline create FaceDetector cfaces
+pipeline create FaceSwap swap
+pipeline create ImageDisplay out
+pipeline connect vid 0 vfaces 0
+pipeline connect cam 0 cfaces 0
+pipeline set vfaces markers 0
+pipeline set vfaces detector scrfd_640
+pipeline set cfaces detector scrfd_640
+pipeline connect vfaces 2 swap 0
+pipeline connect vfaces 1 swap 1
+pipeline connect cfaces 2 swap 3
+pipeline connect cfaces 1 swap 4
+pipeline set swap preset inswapper_128_fp16
+pipeline set swap source input
+pipeline connect swap 0 out 0
+pipeline set out name "Bench swap: SCRFD basic"

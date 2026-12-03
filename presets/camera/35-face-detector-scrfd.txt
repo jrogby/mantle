@@ -1,0 +1,10 @@
+# title: Face detector (SCRFD)
+# category: Face detection
+# description: SCRFD-10G face detector on CoreML (about 7 ms): more robust than YuNet on small, turned and partly hidden faces. Switch 'detector' between yunet, scrfd_640, scrfd_320 and scrfd_160 to compare.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 0 out 0
+pipeline set faces detector scrfd_640
+pipeline set out name "SCRFD faces"

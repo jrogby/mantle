@@ -1,0 +1,29 @@
+# title: Face swap (video, image source)
+# category: Face swap
+# description: Puts the face from media/kd.jpeg on the people in media/target-1080p.mp4 (inswapper 128 + ArcFace, CoreML), occluders kept by FaceMask, sharpened with GPEN-256. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-1080p.mp4
+pipeline set vid loop 1
+pipeline create FaceDetector faces
+pipeline create FaceMask mask
+pipeline create FaceSwap swap
+pipeline create FaceRestore restore
+pipeline create ImageDisplay out
+pipeline connect vid 0 faces 0
+pipeline connect faces 2 mask 0
+pipeline connect faces 1 mask 1
+pipeline connect faces 2 swap 0
+pipeline connect faces 1 swap 1
+pipeline connect mask 1 swap 2
+pipeline connect swap 0 restore 0
+pipeline connect faces 1 restore 1
+pipeline connect restore 0 out 0
+pipeline set faces markers 0
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline set swap preset inswapper_128_fp16
+pipeline set swap source image
+pipeline set swap source_image media/kd.jpeg
+pipeline set restore preset gpen_256
+pipeline set restore interval 1
+pipeline set out name "Face swap: kd.jpeg -> video"

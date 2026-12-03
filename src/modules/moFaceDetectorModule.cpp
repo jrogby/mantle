@@ -29,9 +29,28 @@
 #include <cmath>
 #include "moFaceDetectorModule.h"
 #include "moFaceUtils.h"
+#include <opencv2/dnn.hpp>
 #include "../moLog.h"
 
 MODULE_DECLARE(FaceDetector, "native", "Fast CNN face detector (YuNet): finds multiple faces, including turned or tilted heads, with 5 landmarks each (eyes, nose, mouth corners) and persistent IDs. Outputs face data for EyeTracker/MultiPersonTracker ('faces' input), the clean source frame and a face segmentation mask.");
+
+struct DetectorPreset {
+	const char *name, *model, *type;
+	int size;
+	double score;
+};
+
+static const DetectorPreset PRESETS[] = {
+	{ "yunet", "data/models/face_detection_yunet_2023mar.onnx", "yunet", 640, 0.6 },
+	{ "scrfd_640", "data/models/face_detection_scrfd_640.onnx", "scrfd", 640, 0.5 },
+	{ "scrfd_320", "data/models/face_detection_scrfd_320.onnx", "scrfd", 320, 0.5 },
+	{ "scrfd_160", "data/models/face_detection_scrfd_160.onnx", "scrfd", 160, 0.5 },
+};
+
+static void fd_preset_changed(moProperty *property, void *userdata) {
+	assert(userdata != NULL);
+	static_cast<moFaceDetectorModule *>(userdata)->applyPreset();
+}
 
 static void fd_model_changed(moProperty *property, void *userdata) {
 	assert(userdata != NULL);
@@ -60,8 +79,20 @@ moFaceDetectorModule::moFaceDetectorModule() : moImageFilterModule() {
 	this->declareOutput(3, &this->output_mask, new moDataStreamInfo(
 			"mask", "cv::Mat", "Face segmentation mask (1-channel, 255 inside faces)"));
 
-	this->properties["model"] = new moProperty("data/models/face_detection_yunet_2023mar.onnx", "YuNet ONNX model file");
+	this->properties["detector"] = new moProperty("yunet", "Detector preset (sets model, model_type, input_size, score_threshold). scrfd_*: SCRFD-10G, more accurate on small/turned faces, slower; 160/320 run on OpenCV only");
+	this->properties["detector"]->setChoices("yunet;scrfd_640;scrfd_320;scrfd_160;custom");
+	this->properties["model"] = new moProperty("data/models/face_detection_yunet_2023mar.onnx", "Face detector ONNX model file");
 	this->properties["model"]->addCallback(fd_model_changed, this);
+	this->properties["model_type"] = new moProperty("yunet", "Output format of the model");
+	this->properties["model_type"]->setChoices("yunet;scrfd");
+	this->properties["model_type"]->addCallback(fd_model_changed, this);
+	this->properties["input_size"] = new moProperty(640, "Fixed square input size of the model (px)");
+	this->properties["input_size"]->setMin(32);
+	this->properties["input_size"]->setMax(2048);
+	this->properties["backend"] = new moProperty("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU, opencv = cv::FaceDetectorYN");
+	this->properties["backend"]->setChoices(moOnnxModel::backendChoices());
+	this->properties["backend"]->addCallback(fd_model_changed, this);
+	this->properties["detector"]->addCallback(fd_preset_changed, this);
 	this->properties["score_threshold"] = new moProperty(0.6, "Minimum confidence 0..1 for a face (lower finds more, with more false faces)");
 	this->properties["score_threshold"]->addCallback(fd_model_changed, this);
 	this->properties["nms_threshold"] = new moProperty(0.3, "Overlap above which duplicate detections are merged");
@@ -69,7 +100,7 @@ moFaceDetectorModule::moFaceDetectorModule() : moImageFilterModule() {
 	this->properties["max_faces"] = new moProperty(16, "Maximum number of faces reported");
 	this->properties["max_faces"]->setMin(1);
 	this->properties["max_faces"]->setMax(100);
-	this->properties["detect_width"] = new moProperty(320, "Run detection on a copy this wide (px) for speed; 0 = full resolution");
+	this->properties["detect_width"] = new moProperty(320, "Backend opencv: run detection on a copy this wide (px) for speed, 0 = full resolution. ONNX Runtime backends always use the model's fixed 640x640 input");
 	this->properties["detect_width"]->setMin(0);
 	this->properties["detect_width"]->setMax(1920);
 
@@ -105,21 +136,166 @@ void moFaceDetectorModule::clearFaces() {
 	this->faces.clear();
 }
 
+void moFaceDetectorModule::applyPreset() {
+	std::string name = this->property("detector").asString();
+	for ( size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++ ) {
+		const DetectorPreset &p = PRESETS[i];
+		if ( name != p.name )
+			continue;
+		this->property("model").set(std::string(p.model));
+		this->property("model_type").set(std::string(p.type));
+		this->property("input_size").set(p.size);
+		this->property("score_threshold").set(p.score);
+	}
+	this->requestModelReload();
+}
+
 void moFaceDetectorModule::loadModel() {
 	this->model_loaded = true;
 	this->detector.release();
+	this->net.release();
 	this->detector_size = cv::Size();
 	std::string model = this->property("model").asString();
+	std::string backend = this->property("backend").asString();
+	bool yunet = this->property("model_type").asString() == "yunet";
+	if ( !yunet ) {
+		// SCRFD: moOnnxModel on any backend (falls back to OpenCV dnn)
+		if ( !this->net.load(model, backend) )
+			this->setError("Unable to load face detection model " + model + ": " + this->net.error());
+		return;
+	}
+	if ( backend != "opencv" && backend.compare(0, 6, "opencl") != 0 && backend.compare(0, 4, "cuda") != 0 ) {
+		if ( this->net.load(model, backend) )
+			return;
+		LOGM(MO_WARNING, "YuNet with backend " << backend << " failed (" << this->net.error() << "): using OpenCV");
+	}
 	try {
 		this->detector = cv::FaceDetectorYN::create(model, "", cv::Size(320, 320),
 			(float) this->property("score_threshold").asDouble(),
 			(float) this->property("nms_threshold").asDouble(), 5000);
+		if ( backend.compare(0, 6, "opencl") == 0 || backend.compare(0, 4, "cuda") == 0 )
+			LOGM(MO_WARNING, "backend " << backend << " not applied to cv::FaceDetectorYN: running on CPU");
 	} catch ( cv::Exception &e ) {
 		this->detector.release();
 		LOGM(MO_ERROR, "unable to load face model " << model << ": " << e.what());
 	}
 	if ( this->detector.empty() )
 		this->setError("Unable to load face detection model");
+}
+
+void moFaceDetectorModule::detectOnnx(const cv::Mat &img, cv::Mat &out) {
+	// fixed square input: fit (down only) and pad right/bottom
+	const int S = std::max(32, this->property("input_size").asInteger());
+	double s = std::min(1.0, std::min((double) S / img.cols, (double) S / img.rows));
+	cv::Mat canvas = cv::Mat::zeros(S, S, CV_8UC3), fit;
+	if ( s < 1.0 )
+		cv::resize(img, fit, cv::Size(), s, s, cv::INTER_AREA);
+	else
+		fit = img;
+	fit.copyTo(canvas(cv::Rect(0, 0, fit.cols, fit.rows)));
+
+	bool yunet = this->property("model_type").asString() == "yunet";
+	cv::Mat blob = yunet
+		? cv::dnn::blobFromImage(canvas)                                                            // BGR, 0..255
+		: cv::dnn::blobFromImage(canvas, 1.0 / 128, canvas.size(), cv::Scalar(127.5, 127.5, 127.5), true);   // RGB, (x-127.5)/128
+	std::map<std::string, cv::Mat> o = this->net.runAll({ std::make_pair(std::string(), blob) });
+
+	float score_th = (float) this->property("score_threshold").asDouble();
+	float nms_th = (float) this->property("nms_threshold").asDouble();
+	std::vector<cv::Rect2d> boxes;
+	std::vector<float> scores;
+	std::vector<std::vector<float> > rows;
+	if ( yunet )
+		this->decodeYuNet(o, S, s, score_th, boxes, scores, rows);
+	else
+		this->decodeScrfd(o, S, s, score_th, boxes, scores, rows);
+
+	std::vector<int> keep;
+	cv::dnn::NMSBoxes(boxes, scores, score_th, nms_th, keep);
+	out.create((int) keep.size(), 15, CV_32F);
+	for ( size_t i = 0; i < keep.size(); i++ )
+		std::copy(rows[keep[i]].begin(), rows[keep[i]].end(), out.ptr<float>((int) i));
+}
+
+void moFaceDetectorModule::decodeYuNet(std::map<std::string, cv::Mat> &o, int S, double s, float score_th,
+		std::vector<cv::Rect2d> &boxes, std::vector<float> &scores, std::vector<std::vector<float> > &rows) {
+	const int strides[3] = { 8, 16, 32 };
+	for ( int k = 0; k < 3; k++ ) {
+		int st = strides[k];
+		std::string sfx = "_" + std::to_string(st);
+		if ( !o.count("cls" + sfx) || !o.count("obj" + sfx) || !o.count("bbox" + sfx) || !o.count("kps" + sfx) )
+			throw std::runtime_error("unexpected YuNet outputs (need cls/obj/bbox/kps_8/16/32)");
+		const float *cls = o["cls" + sfx].ptr<float>(), *obj = o["obj" + sfx].ptr<float>();
+		const float *bb = o["bbox" + sfx].ptr<float>(), *kp = o["kps" + sfx].ptr<float>();
+		int cols = S / st, rows_n = S / st;
+		for ( int r = 0; r < rows_n; r++ )
+			for ( int c = 0; c < cols; c++ ) {
+				int i = r * cols + c;
+				float cs = std::min(1.f, std::max(0.f, cls[i])), os = std::min(1.f, std::max(0.f, obj[i]));
+				float score = std::sqrt(cs * os);
+				if ( score < score_th )
+					continue;
+				float cx = (c + bb[i * 4 + 0]) * st, cy = (r + bb[i * 4 + 1]) * st;
+				float w = std::exp(bb[i * 4 + 2]) * st, h = std::exp(bb[i * 4 + 3]) * st;
+				std::vector<float> row(15);
+				row[0] = (float) ((cx - w / 2) / s); row[1] = (float) ((cy - h / 2) / s);
+				row[2] = (float) (w / s);            row[3] = (float) (h / s);
+				for ( int n = 0; n < 5; n++ ) {
+					row[4 + 2 * n] = (float) ((kp[i * 10 + 2 * n] + c) * st / s);
+					row[5 + 2 * n] = (float) ((kp[i * 10 + 2 * n + 1] + r) * st / s);
+				}
+				row[14] = score;
+				boxes.push_back(cv::Rect2d(row[0], row[1], row[2], row[3]));
+				scores.push_back(score);
+				rows.push_back(row);
+			}
+	}
+}
+
+// SCRFD (InsightFace): 3 strides x 2 anchors per cell; per stride a score
+// (N x 1, sigmoid), bbox distances l,t,r,b (N x 4) and 5 keypoint offsets
+// (N x 10), all in stride units from the cell's top-left corner. Output names
+// vary between exports, so the heads are matched by shape.
+void moFaceDetectorModule::decodeScrfd(std::map<std::string, cv::Mat> &o, int S, double s, float score_th,
+		std::vector<cv::Rect2d> &boxes, std::vector<float> &scores, std::vector<std::vector<float> > &rows) {
+	const int A = 2;
+	const int strides[3] = { 8, 16, 32 };
+	for ( int k = 0; k < 3; k++ ) {
+		int st = strides[k];
+		int g = S / st, N = g * g * A;
+		const float *sc = NULL, *bb = NULL, *kp = NULL;
+		for ( std::map<std::string, cv::Mat>::iterator it = o.begin(); it != o.end(); ++it ) {
+			const cv::Mat &m = it->second;
+			int last = m.dims >= 2 ? m.size[m.dims - 1] : 1;
+			if ( (int) m.total() / std::max(1, last) != N )
+				continue;
+			if ( last == 1 ) sc = m.ptr<float>();
+			else if ( last == 4 ) bb = m.ptr<float>();
+			else if ( last == 10 ) kp = m.ptr<float>();
+		}
+		if ( !sc || !bb || !kp )
+			throw std::runtime_error("unexpected SCRFD outputs for input_size " + std::to_string(S) + " (need score/bbox/kps per stride 8/16/32, 2 anchors)");
+		for ( int i = 0; i < N; i++ ) {
+			float score = sc[i];
+			if ( score < score_th )
+				continue;
+			int cell = i / A;
+			float cx = (float) ((cell % g) * st), cy = (float) ((cell / g) * st);
+			float x1 = cx - bb[i * 4 + 0] * st, y1 = cy - bb[i * 4 + 1] * st;
+			float x2 = cx + bb[i * 4 + 2] * st, y2 = cy + bb[i * 4 + 3] * st;
+			std::vector<float> row(15);
+			row[0] = (float) (x1 / s);        row[1] = (float) (y1 / s);
+			row[2] = (float) ((x2 - x1) / s); row[3] = (float) ((y2 - y1) / s);
+			for ( int n = 0; n < 5; n++ ) {
+				row[4 + 2 * n] = (float) ((cx + kp[i * 10 + 2 * n] * st) / s);
+				row[5 + 2 * n] = (float) ((cy + kp[i * 10 + 2 * n + 1] * st) / s);
+			}
+			row[14] = score;
+			boxes.push_back(cv::Rect2d(row[0], row[1], row[2], row[3]));
+			scores.push_back(score);
+			rows.push_back(row);
+		}
+	}
 }
 
 // greedy IoU matching to keep IDs, with light smoothing
@@ -187,22 +363,28 @@ void moFaceDetectorModule::applyFilter(cv::Mat &image) {
 
 	// detect on a downscaled copy
 	std::vector<Face> det;
-	if ( !this->detector.empty() ) {
+	if ( !this->detector.empty() || !this->net.empty() ) {
 		int dw = this->property("detect_width").asInteger();
 		double scale = (dw > 0 && dw < color.cols) ? (double) dw / color.cols : 1.0;
+		if ( !this->net.empty() )   // fixed-size network: a smaller copy saves nothing, only loses detail
+			scale = 1.0;
 		cv::Mat small;
 		if ( scale < 1.0 )
 			cv::resize(color, small, cv::Size(), scale, scale, cv::INTER_AREA);
 		else
 			small = color;
-		if ( small.size() != this->detector_size ) {
-			this->detector->setInputSize(small.size());
-			this->detector_size = small.size();
-		}
 		cv::Mat out;
 		try {
-			this->detector->detect(small, out);
-		} catch ( cv::Exception &e ) {
+			if ( !this->net.empty() ) {
+				this->detectOnnx(small, out);
+			} else {
+				if ( small.size() != this->detector_size ) {
+					this->detector->setInputSize(small.size());
+					this->detector_size = small.size();
+				}
+				this->detector->detect(small, out);
+			}
+		} catch ( std::exception &e ) {
 			LOGM(MO_ERROR, "face detection failed: " << e.what());
 		}
 		float inv = (float) (1.0 / scale);

@@ -1,4 +1,5 @@
 # title: Fun: Funhouse mirror
+# category: Fun effects
 # description: Big head, alien eyes, swirl, squeeze, ripple and jelly wobble that stick to your face. Blink to switch.
 pipeline create Camera cam
 pipeline create FaceDetector faces

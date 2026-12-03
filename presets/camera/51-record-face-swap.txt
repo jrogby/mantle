@@ -1,0 +1,20 @@
+# title: Record face swap (HEVC, hardware)
+# category: Recording
+# description: Face swap on the camera at 50% scale, recorded with the VideoToolbox HEVC encoder to recordings/. Set swap 'source_image' to a photo of a person who agreed to this. Only swap and record faces of people who consented.
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline create FaceSwap swap
+pipeline create VideoWriter rec
+pipeline create ImageDisplay out
+pipeline connect cam 0 faces 0
+pipeline connect faces 2 swap 0
+pipeline connect faces 1 swap 1
+pipeline connect swap 0 rec 0
+pipeline connect swap 0 out 0
+pipeline set cam scale 50%
+pipeline set rec encoder videotoolbox
+pipeline set rec codec hevc
+pipeline set rec bitrate 8000
+pipeline set out name "Face swap (recording)"
+pipeline set swap source image
+pipeline set swap source_image ""

@@ -5,6 +5,8 @@
 #include <map>
 #include "../moDataGenericContainer.h"
 #include "moImageFilterModule.h"
+#include <opencv2/dnn.hpp>
+#include "moOnnxModel.h"
 
 /*
  * Base for the visual effect modules (LaserEyes, ThermalScan, NeonGaze).
@@ -58,6 +60,22 @@ protected:
 	static void glowDot(cv::Mat &light, cv::Point2f p, cv::Vec3f c, float radius);
 	// eye axis of a person: center between the eyes, unit = eye distance, angle of the axis (rad)
 	static void eyeFrame(const Person &p, cv::Point2f &center, float &unit, float &angle);
+	// similarity transform frame -> aligned size x size face crop, 5-point template
+	// "ffhq" (GFPGAN, CodeFormer, GPEN-512) or "arcface_128" (GPEN-256, tighter crop);
+	// false without eye/nose/mouth landmarks
+	static bool alignFace(const Person &p, const std::string &tmpl, int size, cv::Mat &M);
+	static const char *templateChoices() { return "ffhq;arcface_128;arcface_112"; }
+	// Blend an aligned NxN face (8UC3) back into the frame through the inverse of M.
+	// soft: NxN 32FC1 mask in aligned space (0..1); frame_mask: optional 8UC1
+	// frame-size mask (e.g. FaceMask) multiplied in; blend: overall 0..1.
+	static void pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, const cv::Mat &soft,
+	                         double blend, const cv::Mat &frame_mask = cv::Mat());
+	// NxN 32FC1 box mask with a blurred border of 'feather' * N
+	static cv::Mat featherMask(int N, double feather);
+	// Parse a face/gaze list stream (FaceDetector 'faces' ...) into people with
+	// NORMALIZED coordinates (0..1); scale with toPixels(). Locks the stream.
+	static void readPeople(moDataStream *input, std::vector<Person> &people);
+	static void toPixels(Person &p, float W, float H);
 	static cv::Scalar sc(const cv::Vec3f &c, float k = 1.f) { return cv::Scalar(c[0] * k, c[1] * k, c[2] * k); }
 
 	std::vector<Particle> particles;
