@@ -119,7 +119,7 @@ moFaceSwapModule::moFaceSwapModule() : moFaceFxBase() {
 	this->properties["interval"] = new moProperty(1, "Run the swapper on each face every N frames (reuses the last result in between)");
 	this->properties["interval"]->setMin(1);
 	this->properties["interval"]->setMax(300);
-	this->properties["max_faces"] = new moProperty(4, "Swap at most this many faces per frame (largest first)");
+	this->properties["max_faces"] = new moProperty(2, "Swap at most this many faces per frame (largest first)");
 	this->properties["max_faces"]->setMin(1);
 	this->properties["max_faces"]->setMax(32);
 	this->properties["min_face"] = new moProperty(32, "Skip faces narrower than this (px)");

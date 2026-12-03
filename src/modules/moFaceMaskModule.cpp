@@ -83,7 +83,7 @@ moFaceMaskModule::moFaceMaskModule() : moFaceFxBase() {
 	this->properties["threshold"] = new moProperty(0.5, "Occlusion: model output below this counts as occluded");
 	this->properties["display"] = new moProperty("overlay", "Image output: mask tinted over the frame, frame cut out by the mask, the mask itself, or the untouched frame");
 	this->properties["display"]->setChoices("overlay;cutout;mask;original");
-	this->properties["max_faces"] = new moProperty(8, "Mask at most this many faces (largest first)");
+	this->properties["max_faces"] = new moProperty(2, "Mask at most this many faces (largest first)");
 	this->properties["max_faces"]->setMin(1);
 	this->properties["max_faces"]->setMax(32);
 	this->properties["min_face"] = new moProperty(24, "Skip faces narrower than this (px)");

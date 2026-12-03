@@ -99,7 +99,7 @@ moFaceRestoreModule::moFaceRestoreModule() : moFaceFxBase() {
 	this->properties["interval"] = new moProperty(10, "Run the model on each face every N frames (reuses the last result in between)");
 	this->properties["interval"]->setMin(1);
 	this->properties["interval"]->setMax(300);
-	this->properties["max_faces"] = new moProperty(4, "Restore at most this many faces per frame (largest first)");
+	this->properties["max_faces"] = new moProperty(2, "Restore at most this many faces per frame (largest first)");
 	this->properties["max_faces"]->setMin(1);
 	this->properties["max_faces"]->setMax(32);
 	this->properties["min_face"] = new moProperty(32, "Skip faces narrower than this (px)");

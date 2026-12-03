@@ -97,9 +97,9 @@ moFaceDetectorModule::moFaceDetectorModule() : moImageFilterModule() {
 	this->properties["score_threshold"]->addCallback(fd_model_changed, this);
 	this->properties["nms_threshold"] = new moProperty(0.3, "Overlap above which duplicate detections are merged");
 	this->properties["nms_threshold"]->addCallback(fd_model_changed, this);
-	this->properties["max_faces"] = new moProperty(16, "Maximum number of faces reported");
+	this->properties["max_faces"] = new moProperty(2, "Maximum number of faces reported");
 	this->properties["max_faces"]->setMin(1);
-	this->properties["max_faces"]->setMax(100);
+	this->properties["max_faces"]->setMax(32);
 	this->properties["detect_width"] = new moProperty(320, "Backend opencv: run detection on a copy this wide (px) for speed, 0 = full resolution. ONNX Runtime backends always use the model's fixed 640x640 input");
 	this->properties["detect_width"]->setMin(0);
 	this->properties["detect_width"]->setMax(1920);
