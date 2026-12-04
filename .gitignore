@@ -56,3 +56,6 @@ recordings/
 data/models/*.onnx
 !data/models/face_detection_yunet_2023mar.onnx
 data/models/*.part
+
+# User save slots (GUI)
+presets/slots/
