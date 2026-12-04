@@ -60,7 +60,7 @@ make
 ./movid
 
 # Test (automated)
-cd tests && make integration
+./run.sh test
 ```
 
 ## When You're Done

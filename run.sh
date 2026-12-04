@@ -47,7 +47,8 @@ case "$cmd" in
     test)
         ensure_built
         sync_py
-        uv run python tests/integration/test_api.py "$@"
+        uv run python tests/integration/test_api.py "$@" \
+            && uv run python tests/integration/test_tracking_pipeline.py "$@"
         ;;
     sync)    sync_py ;;
     help|-h|--help) usage ;;

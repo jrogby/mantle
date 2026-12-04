@@ -1,80 +1,30 @@
 #!/usr/bin/env python3
 """
-Integration test for tracking pipeline (Slot 3)
+Integration test for the blob tracking pipeline (tests/fixtures/tracking.txt)
 Tests the complete tracking workflow: Video → GrayScale → Threshold → BlobFinder → GreedyBlobTracker → Tuio
 """
 
 import requests
-import json
 import time
 import sys
-import socket
-import subprocess
 import os
+from movid_proc import BASE_URL, ROOT, MovidProcess
 from typing import Dict, List, Optional
 
-BASE_URL = "http://127.0.0.1:7500"
 TUIO_PORT = 3333
-MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../movid')
 
 class TrackingPipelineTest:
     def __init__(self):
         self.base_url = BASE_URL
         self.test_results = []
-        self.movid_process = None
+        self.movid = None
 
     def start_movid(self):
-        """Start Movid daemon process"""
-        if not os.path.exists(MOVID_PATH):
-            print(f"✗ Movid binary not found at {MOVID_PATH}")
-            print("  Please build Movid first: make")
-            return False
-
-        print(f"Starting Movid daemon...")
-        try:
-            # Start Movid in background
-            self.movid_process = subprocess.Popen(
-                [MOVID_PATH],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=os.path.dirname(MOVID_PATH)
-            )
-
-            # Wait for server to start (max 10 seconds)
-            for i in range(20):
-                try:
-                    response = requests.get(f"{self.base_url}/factory/list", timeout=1)
-                    if response.status_code == 200:
-                        print(f"✓ Movid started successfully (PID: {self.movid_process.pid})")
-                        return True
-                except:
-                    pass
-                time.sleep(0.5)
-
-            print("✗ Movid failed to start within 10 seconds")
-            self.stop_movid()
-            return False
-
-        except Exception as e:
-            print(f"✗ Failed to start Movid: {e}")
-            return False
+        self.movid = MovidProcess("test_tracking", ["-l", os.path.join(ROOT, "tests", "fixtures", "tracking.txt")])
+        return self.movid.start()
 
     def stop_movid(self):
-        """Stop Movid daemon process"""
-        if self.movid_process:
-            print(f"\nStopping Movid daemon (PID: {self.movid_process.pid})...")
-            try:
-                self.movid_process.terminate()
-                self.movid_process.wait(timeout=5)
-                print("✓ Movid stopped successfully")
-            except subprocess.TimeoutExpired:
-                print("⚠ Movid didn't stop gracefully, forcing...")
-                self.movid_process.kill()
-                self.movid_process.wait()
-            except Exception as e:
-                print(f"⚠ Error stopping Movid: {e}")
-            finally:
-                self.movid_process = None
+        self.movid.stop()
 
     def log_test(self, name: str, passed: bool, message: str = ""):
         status = "✓ PASS" if passed else "✗ FAIL"
@@ -90,113 +40,60 @@ class TrackingPipelineTest:
         return response.json()
 
     def test_load_tracking_slot(self) -> bool:
-        """Test loading tracking pipeline from slot 3"""
+        """The fixture passed with -l is loaded at startup"""
         try:
-            # Stop any running pipeline first
-            requests.get(f"{self.base_url}/pipeline/stop")
-            requests.get(f"{self.base_url}/pipeline/remove?objectname=all")
-            time.sleep(0.5)
-
-            # Load slot 3
-            response = requests.get(f"{self.base_url}/pipeline/slot/load?idx=3")
-            data = response.json()
-            passed = data.get('success') == 1
-            self.log_test("Load tracking slot 3", passed, data.get('message', ''))
+            for _ in range(20):   # the HTTP server may answer before -l is applied
+                modules = self.get_pipeline_status().get('status', {}).get('modules', [])
+                if modules:
+                    break
+                time.sleep(0.25)
+            passed = len(modules) > 0
+            self.log_test("Load tracking fixture", passed, f"{len(modules)} modules")
             return passed
         except Exception as e:
-            self.log_test("Load tracking slot 3", False, str(e))
+            self.log_test("Load tracking fixture", False, str(e))
             return False
 
+    def modules(self) -> Dict:
+        """Modules by id: {id: {"name": type, "properties": {...}, "outputs": [...]}}"""
+        return self.get_pipeline_status().get('status', {}).get('modules', {})
+
     def test_pipeline_modules(self) -> bool:
-        """Verify all expected modules are present"""
-        expected_modules = ['v', 'g', 't', 'b', 'tr', 'tu']
-        expected_types = {
-            'v': 'Video',
-            'g': 'GrayScale',
-            't': 'Threshold',
-            'b': 'BlobFinder',
-            'tr': 'GreedyBlobTracker',
-            'tu': 'Tuio'
-        }
-
+        """Verify all expected modules are present with the right type"""
+        expected = {'v': 'Video', 'g': 'GrayScale', 't': 'Threshold',
+                    'b': 'BlobFinder', 'tr': 'GreedyBlobTracker', 'tu': 'Tuio'}
         try:
-            status = self.get_pipeline_status()
-            modules = status.get('status', {}).get('modules', [])
-            module_ids = [m['name'] for m in modules]
-
-            # Check all expected modules present
-            all_present = all(mod in module_ids for mod in expected_modules)
-            self.log_test("All modules present", all_present,
-                         f"Found: {', '.join(module_ids)}")
-
-            if not all_present:
-                return False
-
-            # Verify module types
-            types_correct = True
-            for module in modules:
-                name = module['name']
-                actual_type = module['type']
-                expected_type = expected_types.get(name)
-                if expected_type and actual_type != expected_type:
-                    types_correct = False
-                    self.log_test(f"Module {name} type", False,
-                                f"Expected {expected_type}, got {actual_type}")
-
-            self.log_test("Module types correct", types_correct)
-            return all_present and types_correct
-
+            modules = self.modules()
+            ok = True
+            for mid, mtype in expected.items():
+                actual = modules.get(mid, {}).get('name')
+                passed = actual == mtype
+                self.log_test(f"Module {mid} is {mtype}", passed, f"found {actual}")
+                ok = ok and passed
+            return ok
         except Exception as e:
             self.log_test("Pipeline modules", False, str(e))
             return False
 
     def test_module_connections(self) -> bool:
         """Verify correct module connections"""
-        expected_connections = [
+        expected = [
             ('v', 0, 'g', 0),     # Video → GrayScale
             ('g', 0, 't', 0),     # GrayScale → Threshold
             ('t', 0, 'b', 0),     # Threshold → BlobFinder
-            ('b', 0, 'tr', 0),    # BlobFinder → GreedyBlobTracker
+            ('b', 1, 'tr', 0),    # BlobFinder blobs → GreedyBlobTracker
             ('tr', 0, 'tu', 0),   # GreedyBlobTracker → Tuio
         ]
-
         try:
-            status = self.get_pipeline_status()
-            modules = status.get('status', {}).get('modules', [])
-
-            all_correct = True
-            for src_name, src_out, dst_name, dst_in in expected_connections:
-                # Find source module
-                src_module = next((m for m in modules if m['name'] == src_name), None)
-                if not src_module:
-                    self.log_test(f"Connection {src_name}→{dst_name}", False,
-                                f"Source module {src_name} not found")
-                    all_correct = False
-                    continue
-
-                # Check output connection
-                outputs = src_module.get('outputs', [])
-                if src_out >= len(outputs):
-                    self.log_test(f"Connection {src_name}→{dst_name}", False,
-                                f"Output {src_out} not found on {src_name}")
-                    all_correct = False
-                    continue
-
-                output = outputs[src_out]
-                connected_to = output.get('to_module')
-                connected_idx = output.get('to_idx')
-
-                if connected_to != dst_name or connected_idx != dst_in:
-                    self.log_test(f"Connection {src_name}[{src_out}]→{dst_name}[{dst_in}]",
-                                False,
-                                f"Connected to {connected_to}[{connected_idx}]")
-                    all_correct = False
-                else:
-                    self.log_test(f"Connection {src_name}[{src_out}]→{dst_name}[{dst_in}]",
-                                True)
-
-            return all_correct
-
+            modules = self.modules()
+            ok = True
+            for src, out, dst, inp in expected:
+                outputs = modules.get(src, {}).get('outputs', [])
+                links = outputs[out].get('links', []) if out < len(outputs) else []
+                passed = {'module': dst, 'input': inp} in links
+                self.log_test(f"Connection {src}[{out}]→{dst}[{inp}]", passed, "" if passed else f"links {links}")
+                ok = ok and passed
+            return ok
         except Exception as e:
             self.log_test("Module connections", False, str(e))
             return False
@@ -204,21 +101,10 @@ class TrackingPipelineTest:
     def test_video_source(self) -> bool:
         """Verify video source file is configured"""
         try:
-            status = self.get_pipeline_status()
-            modules = status.get('status', {}).get('modules', [])
-            video_module = next((m for m in modules if m['name'] == 'v'), None)
-
-            if not video_module:
-                self.log_test("Video source", False, "Video module not found")
-                return False
-
-            properties = video_module.get('properties', {})
-            filename = properties.get('filename', {}).get('value', '')
-
-            passed = 'blob.avi' in filename
+            filename = self.modules().get('v', {}).get('properties', {}).get('filename', '')
+            passed = filename.endswith('blob.avi')
             self.log_test("Video source configured", passed, f"File: {filename}")
             return passed
-
         except Exception as e:
             self.log_test("Video source", False, str(e))
             return False
@@ -226,23 +112,11 @@ class TrackingPipelineTest:
     def test_tuio_output(self) -> bool:
         """Verify TUIO output configuration"""
         try:
-            status = self.get_pipeline_status()
-            modules = status.get('status', {}).get('modules', [])
-            tuio_module = next((m for m in modules if m['name'] == 'tu'), None)
-
-            if not tuio_module:
-                self.log_test("TUIO output", False, "TUIO module not found")
-                return False
-
-            properties = tuio_module.get('properties', {})
-            ip = properties.get('ip', {}).get('value', '')
-            port = properties.get('port', {}).get('value', 0)
-
-            passed = ip == '127.0.0.1' and port == TUIO_PORT
-            self.log_test("TUIO output configured", passed,
-                         f"Destination: {ip}:{port}")
+            props = self.modules().get('tu', {}).get('properties', {})
+            ip, port = props.get('ip', ''), str(props.get('port', ''))
+            passed = ip == '127.0.0.1' and port == str(TUIO_PORT)
+            self.log_test("TUIO output configured", passed, f"Destination: {ip}:{port}")
             return passed
-
         except Exception as e:
             self.log_test("TUIO output", False, str(e))
             return False

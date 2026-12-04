@@ -7,75 +7,23 @@ import requests
 import json
 import time
 import sys
-import subprocess
 import os
-import signal
+from movid_proc import BASE_URL, ROOT, MovidProcess
 from typing import Dict, List, Optional
 
-BASE_URL = "http://127.0.0.1:7500"
-# Check for movid in build directory first, fallback to root
-MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../build/movid')
-if not os.path.exists(MOVID_PATH):
-    MOVID_PATH = os.path.join(os.path.dirname(__file__), '../../movid')
 
 class MovidAPITest:
     def __init__(self, base_url: str = BASE_URL):
         self.base_url = base_url
         self.test_results = []
-        self.movid_process = None
+        self.movid = None
 
     def start_movid(self):
-        """Start Movid daemon process"""
-        if not os.path.exists(MOVID_PATH):
-            print(f"✗ Movid binary not found at {MOVID_PATH}")
-            print("  Please build Movid first: ./build.sh")
-            return False
-
-        print(f"Starting Movid daemon...")
-        try:
-            # Start Movid in background
-            self.movid_process = subprocess.Popen(
-                [MOVID_PATH],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=os.path.dirname(MOVID_PATH)
-            )
-
-            # Wait for server to start (max 10 seconds)
-            for i in range(20):
-                try:
-                    response = requests.get(f"{self.base_url}/factory/list", timeout=1)
-                    if response.status_code == 200:
-                        print(f"✓ Movid started successfully (PID: {self.movid_process.pid})")
-                        return True
-                except:
-                    pass
-                time.sleep(0.5)
-
-            print("✗ Movid failed to start within 10 seconds")
-            self.stop_movid()
-            return False
-
-        except Exception as e:
-            print(f"✗ Failed to start Movid: {e}")
-            return False
+        self.movid = MovidProcess("test_api", [])
+        return self.movid.start()
 
     def stop_movid(self):
-        """Stop Movid daemon process"""
-        if self.movid_process:
-            print(f"\nStopping Movid daemon (PID: {self.movid_process.pid})...")
-            try:
-                self.movid_process.terminate()
-                self.movid_process.wait(timeout=5)
-                print("✓ Movid stopped successfully")
-            except subprocess.TimeoutExpired:
-                print("⚠ Movid didn't stop gracefully, forcing...")
-                self.movid_process.kill()
-                self.movid_process.wait()
-            except Exception as e:
-                print(f"⚠ Error stopping Movid: {e}")
-            finally:
-                self.movid_process = None
+        self.movid.stop()
 
     def log_test(self, name: str, passed: bool, message: str = ""):
         status = "✓ PASS" if passed else "✗ FAIL"
@@ -207,17 +155,6 @@ class MovidAPITest:
             self.log_test(f"Remove module", False, str(e))
             return False
 
-    def test_load_slot(self, slot: int) -> bool:
-        """Test loading a pipeline slot"""
-        try:
-            response = requests.get(f"{self.base_url}/pipeline/slot/load?idx={slot}")
-            data = response.json()
-            passed = data.get('success') == 1
-            self.log_test(f"Load slot {slot}", passed)
-            return passed
-        except Exception as e:
-            self.log_test(f"Load slot {slot}", False, str(e))
-            return False
 
     def test_simple_pipeline(self) -> bool:
         """Test creating and running a simple pipeline"""

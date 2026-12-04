@@ -52,20 +52,6 @@
 - `tests/integration/test_api.py`
 - `tests/integration/test_tracking_pipeline.py`
 
-#### Agent 4: Unit Tester
-**Focus**: Module testing, performance benchmarks
-**Responsibilities**:
-- tests/unit/* - C++ unit tests
-- Module-specific tests
-- Performance benchmarks
-- Memory leak detection
-- Test fixture creation
-
-**Key Files**:
-- `tests/unit/test_video_module.cpp`
-- `tests/unit/test_pipeline.cpp`
-
----
 
 ## Agent Communication Protocol
 
@@ -100,7 +86,7 @@ make                    # Build Movid
 ### Test
 ```bash
 cd tests
-make integration        # Automated tests (starts Movid)
+./run.sh test           # Automated tests (starts Movid)
 ```
 
 ### GUI
@@ -116,4 +102,3 @@ Each agent has specific instructions in:
 - `.github/agents/backend.md`
 - `.github/agents/frontend.md`
 - `.github/agents/integration-test.md`
-- `.github/agents/unit-test.md`

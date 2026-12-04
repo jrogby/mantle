@@ -58,7 +58,8 @@ fi
 if [ "$RUN_TESTS" = true ]; then
     echo -e "${YELLOW}Running tests...${NC}"
     command -v uv >/dev/null || { echo -e "${RED}✗ uv not found (brew install uv)${NC}"; exit 1; }
-    uv run python tests/integration/test_api.py
+    uv run python tests/integration/test_api.py \
+        && uv run python tests/integration/test_tracking_pipeline.py
 fi
 
 echo ""

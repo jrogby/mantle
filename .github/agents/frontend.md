@@ -78,7 +78,6 @@ const data = await response.json();
 open http://127.0.0.1:7500/gui/index.html
 
 # Or run UI tests
-cd tests && open ui/test_gui.html
 ```
 
 ## When You're Done
@@ -90,7 +89,6 @@ cd tests && open ui/test_gui.html
 - `gui/html/index.html`
 - `gui/html/css/*`
 - `gui/html/js/*`
-- `tests/ui/test_gui.html`
 
 ## Design Guidelines
 - Dark theme: #1e1e1e background

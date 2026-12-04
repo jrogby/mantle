@@ -35,7 +35,7 @@ Validate Movid through automated integration tests - API, pipelines, workflows.
 cd tests
 
 # All tests (fully automated!)
-make integration
+./run.sh test
 
 # Individual tests
 python3 integration/test_api.py
@@ -69,7 +69,7 @@ class MyTest:
 ## Test Checklist
 
 ### After Backend Changes
-- [ ] Run `make integration`
+- [ ] Run `./run.sh test`
 - [ ] All tests pass
 - [ ] No crashes/segfaults
 - [ ] Memory stable (3 cycles test)
@@ -83,7 +83,6 @@ class MyTest:
 ## Files You Own
 - `tests/integration/test_api.py`
 - `tests/integration/test_tracking_pipeline.py`
-- `tests/Makefile`
 - `tests/README.md`
 
 ## When Tests Fail
