@@ -35,38 +35,42 @@
 
 namespace movid {
 
-MODULE_DECLARE(MultiPersonTracker, "native", "Tracks several people at once: each face gets a persistent ID, plus per-person iris positions and gaze. Outputs an annotated image, a 'face' data list (boxes, eyes, gaze; normalized 0..1) and the clean source frame, e.g. for a face-swap module.");
+MODULE_DECLARE(
+    MultiPersonTracker, "native",
+    "Tracks several people at once: each face gets a persistent ID, plus per-person iris positions and gaze. Outputs an annotated image, a "
+    "'face' data list (boxes, eyes, gaze; normalized 0..1) and the clean source frame, e.g. for a face-swap module.");
 
 MultiPersonTrackerModule::MultiPersonTrackerModule() : FaceTrackerBase(true) {
-	MODULE_INIT();
+  MODULE_INIT();
 
-	this->output_data = new DataStream("face");
-	this->declareOutput(1, &this->output_data, new DataStreamInfo(
-			"faces", "face", "One entry per tracked person: id, face box, iris positions, gaze (normalized 0..1)"));
-	this->output_source = new DataStream("cv::Mat");
-	this->declareOutput(2, &this->output_source, new DataStreamInfo(
-			"source", "cv::Mat", "Clean input frame (3-channel BGR) matching the face data, e.g. for face swapping"));
+  this->output_data = new DataStream("face");
+  this->declareOutput(
+      1, &this->output_data,
+      new DataStreamInfo("faces", "face", "One entry per tracked person: id, face box, iris positions, gaze (normalized 0..1)"));
+  this->output_source = new DataStream("cv::Mat");
+  this->declareOutput(
+      2, &this->output_source,
+      new DataStreamInfo("source", "cv::Mat", "Clean input frame (3-channel BGR) matching the face data, e.g. for face swapping"));
 
-	this->properties["max_people"] = new Property(8, "Maximum number of people tracked at once");
-	this->properties["max_people"]->setMin(1);
-	this->properties["max_people"]->setMax(32);
+  this->properties["max_people"] = new Property(8, "Maximum number of people tracked at once");
+  this->properties["max_people"]->setMin(1);
+  this->properties["max_people"]->setMax(32);
 }
 
-MultiPersonTrackerModule::~MultiPersonTrackerModule() {
-}
+MultiPersonTrackerModule::~MultiPersonTrackerModule() {}
 
 Face::TrackerConfig MultiPersonTrackerModule::readConfig() {
-	Face::TrackerConfig c = FaceTrackerBase::readConfig();
-	c.max_people = this->property("max_people").asInteger();
-	return c;
+  Face::TrackerConfig c = FaceTrackerBase::readConfig();
+  c.max_people = this->property("max_people").asInteger();
+  return c;
 }
 
 void MultiPersonTrackerModule::publish(const std::vector<const Face::TrackedFace *> &people, const cv::Size &frame) {
-	for ( size_t i = 0; i < people.size(); i++ ) {
-		DataGenericContainer *c = this->newContainer(*people[i], frame);
-		c->properties["implements"] = new Property("pos,size,face,gaze");
-		this->data.push_back(c);
-	}
+  for(size_t i = 0; i < people.size(); i++) {
+    DataGenericContainer *c = this->newContainer(*people[i], frame);
+    c->properties["implements"] = new Property("pos,size,face,gaze");
+    this->data.push_back(c);
+  }
 }
 
 }  // namespace movid

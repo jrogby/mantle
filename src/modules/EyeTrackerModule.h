@@ -10,15 +10,15 @@ namespace movid {
  * (MIT License, Copyright (c) 2024 JEOresearch). See FaceUtils.h for the tracking details.
  */
 class EyeTrackerModule : public FaceTrackerBase {
-public:
-	EyeTrackerModule();
-	virtual ~EyeTrackerModule();
+ public:
+  EyeTrackerModule();
+  virtual ~EyeTrackerModule();
 
-protected:
-	virtual void publish(const std::vector<const Face::TrackedFace *> &people, const cv::Size &frame);
-	virtual std::string markerTitle() { return "Eye tracker"; }
+ protected:
+  virtual void publish(const std::vector<const Face::TrackedFace *> &people, const cv::Size &frame);
+  virtual std::string markerTitle() { return "Eye tracker"; }
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

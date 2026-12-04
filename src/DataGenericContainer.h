@@ -10,18 +10,17 @@ namespace movid {
 class Property;
 
 class DataGenericContainer {
-public:
-	DataGenericContainer();
-	virtual ~DataGenericContainer();
+ public:
+  DataGenericContainer();
+  virtual ~DataGenericContainer();
 
-	bool hasProperty(const std::string &name);
+  bool hasProperty(const std::string& name);
 
-	std::map<std::string, Property*> properties;
+  std::map<std::string, Property*> properties;
 
-    DataGenericContainer* clone();
-
+  DataGenericContainer* clone();
 };
 
-typedef std::vector<DataGenericContainer *> DataGenericList;
+typedef std::vector<DataGenericContainer*> DataGenericList;
 
 }  // namespace movid

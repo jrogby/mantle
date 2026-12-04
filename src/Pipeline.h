@@ -10,61 +10,60 @@ namespace movid {
 #define PIPELINE_BOUNDARY "=============================="
 
 class Pipeline : public Module {
-public:
+ public:
+  Pipeline();
+  virtual ~Pipeline();
 
-	Pipeline();
-	virtual ~Pipeline();
+  virtual void setInput(DataStream *stream, int n = 0);
+  virtual DataStream *getInput(int n = 0);
+  virtual DataStream *getOutput(int n = 0);
 
-	virtual void setInput(DataStream* stream, int n=0);
-	virtual DataStream *getInput(int n=0);
-	virtual DataStream *getOutput(int n=0);
+  virtual void addElement(Module *module);
+  virtual void removeElement(Module *module);
 
-	virtual void addElement(Module *module);
-	virtual void removeElement(Module *module);
+  virtual int getInputCount();
+  virtual int getOutputCount();
+  virtual DataStreamInfo *getInputInfos(int n = 0);
+  virtual DataStreamInfo *getOutputInfos(int n = 0);
 
-	virtual int getInputCount();
-	virtual int getOutputCount();
-	virtual DataStreamInfo *getInputInfos(int n=0);
-	virtual DataStreamInfo *getOutputInfos(int n=0);
+  virtual void start();
+  virtual void stop();
+  virtual void update();
+  virtual void poll();
+  virtual void clear();
 
-	virtual void start();
-	virtual void stop();
-	virtual void update();
-	virtual void poll();
-	virtual void clear();
+  Module *firstModule();
+  Module *lastModule();
+  Module *getModule(unsigned int index);
+  Module *getModuleById(const std::string &id);
+  unsigned int size();
 
-	Module *firstModule();
-	Module *lastModule();
-	Module *getModule(unsigned int index);
-	Module *getModuleById(const std::string &id);
-	unsigned int size();
+  virtual void setGroup(bool group = true);
+  virtual bool isGroup();
+  virtual bool isPipeline();
 
-	virtual void setGroup(bool group=true);
-	virtual bool isGroup();
-	virtual bool isPipeline();
-
-	/*! \brief Get last error message, once called, it will reset the error state
+  /*! \brief Get last error message, once called, it will reset the error state
 	 */
-	virtual std::string getLastError();
+  virtual std::string getLastError();
 
-	/*! \brief Indicate if the module have an error
+  /*! \brief Indicate if the module have an error
 	 */
-	virtual bool haveError();
+  virtual bool haveError();
 
-	/*! \brief Dump the pipeline into a file
+  /*! \brief Dump the pipeline into a file
 	 */
-	virtual std::string serializeCreation();
+  virtual std::string serializeCreation();
 
-	/*! \brief Parse a file, and inject to the current pipeline
+  /*! \brief Parse a file, and inject to the current pipeline
 	 */
-	bool parse(const std::string& filename);
+  bool parse(const std::string &filename);
 
-private:
-	std::vector<Module *> modules;
-	bool is_group;
-	std::string last_internal_error;
+ private:
+  std::vector<Module *> modules;
+  bool is_group{};
+  std::string last_internal_error;
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

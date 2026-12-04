@@ -7,14 +7,14 @@
 namespace movid {
 
 class DilateModule : public ImageFilterModule {
-public:
-	DilateModule();
-	~DilateModule();
-	
-protected:
-	void applyFilter(cv::Mat &image);
-	
-	MODULE_INTERNALS();
+ public:
+  DilateModule();
+  ~DilateModule();
+
+ protected:
+  void applyFilter(cv::Mat &image);
+
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

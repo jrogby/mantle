@@ -8,77 +8,72 @@
 
 namespace movid {
 
-MODULE_DECLARE(BinaryMask, "native", "Masks the first image with the second: pixels are bitwise ANDed, so everything black in the mask becomes black in the output. Both images must have the same size and channel count; typically the mask is a binary (0/255) image.");
+MODULE_DECLARE(BinaryMask, "native",
+               "Masks the first image with the second: pixels are bitwise ANDed, so everything black in the mask becomes black in the "
+               "output. Both images must have the same size and channel count; typically the mask is a binary (0/255) image.");
 
-BinaryMaskModule::BinaryMaskModule() : Module(MO_MODULE_INPUT|MO_MODULE_OUTPUT) {
-	MODULE_INIT();
+BinaryMaskModule::BinaryMaskModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT) {
+  MODULE_INIT();
 
-	this->input = NULL;
-	this->mask = NULL;
-	this->output = new DataStream("cv::Mat");
-	this->output_buffer = NULL;
+  this->input = nullptr;
+  this->mask = nullptr;
+  this->output = new DataStream("cv::Mat");
+  this->output_buffer = nullptr;
 
-	// declare inputs/output
-	this->declareInput(0, &this->input, new DataStreamInfo(
-			"image", "cv::Mat", "Image to mask (same size and channels as the mask)"));
-	this->declareInput(1, &this->mask, new DataStreamInfo(
-			"mask", "cv::Mat", "Mask image (0 = black out, 255 = keep)"));
-	this->declareOutput(0, &this->output, new DataStreamInfo(
-			"masked", "cv::Mat", "Masked image (same format as the input image)"));
+  // declare inputs/output
+  this->declareInput(0, &this->input, new DataStreamInfo("image", "cv::Mat", "Image to mask (same size and channels as the mask)"));
+  this->declareInput(1, &this->mask, new DataStreamInfo("mask", "cv::Mat", "Mask image (0 = black out, 255 = keep)"));
+  this->declareOutput(0, &this->output, new DataStreamInfo("masked", "cv::Mat", "Masked image (same format as the input image)"));
 }
 
-BinaryMaskModule::~BinaryMaskModule() {
-}
+BinaryMaskModule::~BinaryMaskModule() {}
 
-void BinaryMaskModule::notifyData(DataStream *input) {
-	cv::Mat* src = static_cast<cv::Mat*>(input->getData());
-	assert( input->getFormat() == "cv::Mat" );
-	if ( src == NULL )
-		return;
+void BinaryMaskModule::notifyData(DataStream* input) {
+  cv::Mat* src = static_cast<cv::Mat*>(input->getData());
+  assert(input->getFormat() == "cv::Mat");
+  if(src == nullptr) return;
 
-	if ( this->output_buffer == NULL ) {
-		this->output_buffer = new cv::Mat(src->size(), src->type());
-		this->split = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));
-	} else {
-		if ( this->output_buffer->cols != src->cols ||
-			 this->output_buffer->rows != src->rows ) {
-			LOG(MO_CRITICAL, "cannot mask images with different sizes");
-		}
-	}
+  if(this->output_buffer == nullptr) {
+    this->output_buffer = new cv::Mat(src->size(), src->type());
+    this->split = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));
+  } else {
+    if(this->output_buffer->cols != src->cols || this->output_buffer->rows != src->rows) {
+      LOG(MO_CRITICAL, "cannot mask images with different sizes");
+    }
+  }
 
-	this->notifyUpdate();
+  this->notifyUpdate();
 }
 
 void BinaryMaskModule::update() {
-	cv::Mat d1, d2;
-	if ( this->input == NULL || this->output_buffer == NULL )
-		return;
+  cv::Mat d1, d2;
+  if(this->input == nullptr || this->output_buffer == nullptr) return;
 
-	this->input->lock();
-	cv::Mat* src1 = static_cast<cv::Mat*>(this->input->getData());
-	if ( src1 == NULL ) {
-		this->input->unlock();
-		return;
-	}
-	d1 = src1->clone();
-	this->input->unlock();
+  this->input->lock();
+  cv::Mat* src1 = static_cast<cv::Mat*>(this->input->getData());
+  if(src1 == nullptr) {
+    this->input->unlock();
+    return;
+  }
+  d1 = src1->clone();
+  this->input->unlock();
 
-	if ( this->mask == NULL )
-		return;
-	else {
-		this->mask->lock();
-		cv::Mat* src2 = static_cast<cv::Mat*>(this->mask->getData());
-		if ( src2 == NULL ) {
-			this->mask->unlock();
-			return;
-		}
-		d2 = src2->clone();
-		this->mask->unlock();
+  if(this->mask == nullptr)
+    return;
+  else {
+    this->mask->lock();
+    cv::Mat* src2 = static_cast<cv::Mat*>(this->mask->getData());
+    if(src2 == nullptr) {
+      this->mask->unlock();
+      return;
+    }
+    d2 = src2->clone();
+    this->mask->unlock();
 
-		cv::bitwise_and(d1, d2, *this->output_buffer);
-	}
+    cv::bitwise_and(d1, d2, *this->output_buffer);
+  }
 
-	this->output->push(this->output_buffer);
+  this->output->push(this->output_buffer);
 }
 
 }  // namespace movid

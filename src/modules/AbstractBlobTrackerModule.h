@@ -4,33 +4,33 @@
 #include "../Module.h"
 #include "../DataStream.h"
 #include "../DataGenericContainer.h"
-#include "OpenCVCompat.h" // OpenCV 5.x headers
+#include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 namespace movid {
 // Needed for thread-safe increment of the static ID if we have more than
 // one tracker.
 
 class AbstractBlobTrackerModule : public Module {
-public:
-	AbstractBlobTrackerModule();
-	virtual ~AbstractBlobTrackerModule();
+ public:
+  AbstractBlobTrackerModule();
+  virtual ~AbstractBlobTrackerModule();
 
-	void notifyData(DataStream *stream);
-	void update();
+  void notifyData(DataStream* stream);
+  void update();
 
-protected:
-	static int id_counter;
-	DataGenericList* new_blobs;
-	DataGenericList* old_blobs;
-	DataGenericList* adolescent;
+ protected:
+  static int id_counter;
+  DataGenericList* new_blobs;
+  DataGenericList* old_blobs;
+  DataGenericList* adolescent;
 
-	DataStream *input;
-	DataStream *output;
+  DataStream* input;
+  DataStream* output;
 
-	virtual void trackBlobs();
-	void trackAngles();
+  virtual void trackBlobs();
+  void trackAngles();
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

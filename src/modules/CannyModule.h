@@ -5,15 +5,15 @@
 
 namespace movid {
 
-class CannyModule : public ImageFilterModule{
-public:
-	CannyModule();
-	virtual ~CannyModule();
+class CannyModule : public ImageFilterModule {
+ public:
+  CannyModule();
+  virtual ~CannyModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
+ protected:
+  void applyFilter(cv::Mat &image);
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

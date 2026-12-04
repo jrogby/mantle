@@ -7,14 +7,14 @@
 namespace movid {
 
 class InvertModule : public ImageFilterModule8 {
-public:
-	InvertModule();
-	virtual ~InvertModule();
+ public:
+  InvertModule();
+  virtual ~InvertModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
+ protected:
+  void applyFilter(cv::Mat &image);
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

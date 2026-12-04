@@ -15,88 +15,75 @@ class Module;
 class DataStream;
 
 class DataStreamInfo {
-public:
-	DataStreamInfo(const std::string &name,
-					 const std::string &type,
-					 const std::string &description = "") {
-		this->name = name;
-		this->type = type;
-		this->description = description;
-	};
+ public:
+  DataStreamInfo(const std::string &name, const std::string &type, const std::string &description = "") {
+    this->name = name;
+    this->type = type;
+    this->description = description;
+  };
 
-	std::string getName() {
-		return this->name;
-	}
+  std::string getName() { return this->name; }
 
-	std::string getType() {
-		return this->type;
-	}
+  std::string getType() { return this->type; }
 
-	std::string getDescription() {
-		return this->description;
-	}
+  std::string getDescription() { return this->description; }
 
-	void setType(const std::string &type) {
-		this->type = type;
-	}
+  void setType(const std::string &type) { this->type = type; }
 
-	void setDescription(const std::string &description) {
-		this->description = description;
-	}
+  void setDescription(const std::string &description) { this->description = description; }
 
-	bool isStreamValid(DataStream *stream);
+  bool isStreamValid(DataStream *stream);
 
-protected:
-	std::string name;
-	std::string type;
-	std::string description;
+ protected:
+  std::string name;
+  std::string type;
+  std::string description;
 };
 
 class DataStream {
-	
-public:
-	DataStream(std::string format); 
-	virtual ~DataStream();
-	
-	void addObserver(Module *module);
-	void removeObserver(Module *module);
-	void removeObservers();
-	unsigned int getObserverCount();
-	Module *getObserver(unsigned int index);
+ public:
+  DataStream(std::string format);
+  virtual ~DataStream();
 
-	void push(void *data);
-	// Forget 'data' (if it is the current data) under the lock, so readers in
-	// other threads never see it again. Call before freeing a pushed buffer.
-	void clear(void *data);
-	void *getData();
+  void addObserver(Module *module);
+  void removeObserver(Module *module);
+  void removeObservers();
+  unsigned int getObserverCount();
+  Module *getObserver(unsigned int index);
 
-	void lock();
-	void unlock();
+  void push(void *data);
+  // Forget 'data' (if it is the current data) under the lock, so readers in
+  // other threads never see it again. Call before freeing a pushed buffer.
+  void clear(void *data);
+  void *getData();
 
-	std::string getFormat();
-	void setFormat(const std::string& format);
+  void lock();
+  void unlock();
 
-	// Frame numbers (export): every push carries the frame number of the
-	// update that produced it (Module::currentSeq()); consumers report the
-	// frame they copied so the producer knows when it may push the next one.
-	long getSeq() { return this->seq; }
-	void markConsumed(Module *module, long seq);
-	// every observer that takes part in the export copied frame 'seq'
-	bool consumedByAll(long seq);
-	
-protected:
-	std::string format;
-	void *data;
-	std::vector<Module*> observers;
-	pt::mutex *mtx;
-	std::atomic<long> seq{0};
-	std::atomic<long> push_epoch{-1};   // export epoch of the last push
-	std::mutex consumed_mtx;
-	std::map<Module*, long> consumed;
-	long consumed_epoch = -1;
-	void checkEpoch();   // consumed_mtx held
+  std::string getFormat();
+  void setFormat(const std::string &format);
 
-	void notifyObservers();
+  // Frame numbers (export): every push carries the frame number of the
+  // update that produced it (Module::currentSeq()); consumers report the
+  // frame they copied so the producer knows when it may push the next one.
+  long getSeq() { return this->seq; }
+  void markConsumed(Module *module, long seq);
+  // every observer that takes part in the export copied frame 'seq'
+  bool consumedByAll(long seq);
+
+ protected:
+  std::string format;
+  void *data;
+  std::vector<Module *> observers;
+  pt::mutex *mtx;
+  std::atomic<long> seq{0};
+  std::atomic<long> push_epoch{-1};  // export epoch of the last push
+  std::mutex consumed_mtx;
+  std::map<Module *, long> consumed;
+  long consumed_epoch = -1;
+  void checkEpoch();  // consumed_mtx held
+
+  void notifyObservers();
 };
 
 }  // namespace movid

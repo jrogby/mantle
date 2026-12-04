@@ -216,8 +216,12 @@ libmovid_build_src = [src.replace('contrib/', build_dir + '/contrib/') for src i
 daemon_build_src = [src.replace('src/', build_dir + '/') for src in daemon_src]
 
 # Build library and program in build directory ONLY
+# compile_commands.json for clang-tidy / editors
+env.Tool('compilation_db')
+cdb = env.CompilationDatabase(build_dir + '/compile_commands.json')
+
 libmovid = env.Library(build_dir + '/libmovid', libmovid_build_src)
 movid = env.Program(build_dir + '/movid', daemon_build_src + [libmovid])
 
 # Default target is the movid binary (no installation to root)
-Default(movid)
+Default(movid, cdb)

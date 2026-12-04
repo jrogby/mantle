@@ -6,15 +6,15 @@
 namespace movid {
 
 class SmoothModule : public ImageFilterModule8 {
-public:
-	SmoothModule();
-	virtual ~SmoothModule();
-	
-protected:
-	void applyFilter(cv::Mat &image);
-	int width, height;
+ public:
+  SmoothModule();
+  virtual ~SmoothModule();
 
-	MODULE_INTERNALS();
+ protected:
+  void applyFilter(cv::Mat &image);
+  int width{}, height{};
+
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

@@ -33,246 +33,238 @@
 
 namespace movid {
 
-MODULE_DECLARE(FaceRestore, "native", "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each face from its 5 landmarks, runs the model and blends the result back. Connect FaceDetector 'faces' and 'source', optionally FaceMask 'mask' to keep occluders. Slow on CPU: use 'interval' to restore each face only every N frames.");
+MODULE_DECLARE(FaceRestore, "native",
+               "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each "
+               "face from its 5 landmarks, runs the model and blends the result back. Connect FaceDetector 'faces' and 'source', "
+               "optionally FaceMask 'mask' to keep occluders. Slow on CPU: use 'interval' to restore each face only every N frames.");
 
 static void fr_model_changed(Property *property, void *userdata) {
-	assert(userdata != NULL);
-	static_cast<FaceRestoreModule *>(userdata)->requestModelReload();
+  assert(userdata != nullptr);
+  static_cast<FaceRestoreModule *>(userdata)->requestModelReload();
 }
 
 static void fr_preset_changed(Property *property, void *userdata) {
-	assert(userdata != NULL);
-	static_cast<FaceRestoreModule *>(userdata)->applyPreset();
+  assert(userdata != nullptr);
+  static_cast<FaceRestoreModule *>(userdata)->applyPreset();
 }
 
 struct RestorePreset {
-	const char *name, *model;
-	int size;
-	const char *normalize, *color_order, *input_name, *fidelity_input, *tmpl;
+  const char *name, *model;
+  int size;
+  const char *normalize, *color_order, *input_name, *fidelity_input, *tmpl;
 };
 
 static const RestorePreset PRESETS[] = {
-	{ "gfpgan_1.4", "data/models/face_restore_gfpgan_v1.4.onnx", 512, "-1..1", "rgb", "", "", "ffhq" },
-	{ "codeformer", "data/models/face_restore_codeformer.onnx", 512, "-1..1", "rgb", "input", "weight", "ffhq" },
-	{ "gpen_256", "data/models/face_restore_gpen256.onnx", 256, "-1..1", "rgb", "", "", "arcface_128" },
+    {"gfpgan_1.4", "data/models/face_restore_gfpgan_v1.4.onnx", 512, "-1..1", "rgb", "", "", "ffhq"},
+    {"codeformer", "data/models/face_restore_codeformer.onnx", 512, "-1..1", "rgb", "input", "weight", "ffhq"},
+    {"gpen_256", "data/models/face_restore_gpen256.onnx", 256, "-1..1", "rgb", "", "", "arcface_128"},
 };
 
 FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
-	MODULE_INIT();
-	this->model_loaded = false;
-	this->frame_no = 0;
-	this->paste_mask_size = 0;
-	this->input_mask = NULL;
-	this->in_mask_age = 1000;
+  MODULE_INIT();
+  this->model_loaded = false;
+  this->frame_no = 0;
+  this->paste_mask_size = 0;
+  this->input_mask = nullptr;
+  this->in_mask_age = 1000;
 
-	if ( this->output_infos.count(0) )
-		this->output_infos[0]->setDescription("Image with restored faces (3-channel BGR)");
-	this->declareInput(2, &this->input_mask, new DataStreamInfo(
-			"mask", "cv::Mat", "Optional FaceMask 'mask' (1-channel, frame size): restore only where set"));
+  if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with restored faces (3-channel BGR)");
+  this->declareInput(2, &this->input_mask,
+                     new DataStreamInfo("mask", "cv::Mat", "Optional FaceMask 'mask' (1-channel, frame size): restore only where set"));
 
-	this->properties["preset"] = new Property("gfpgan_1.4", "Model preset (sets model, input_size, normalize, color_order, input names)");
-	this->properties["preset"]->setChoices("gfpgan_1.4;codeformer;gpen_256;custom");
-	this->properties["model"] = new Property(PRESETS[0].model, "ONNX face restoration model (1x3xNxN in, 1x3xNxN out)");
-	this->properties["input_size"] = new Property(512, "Model input/output size N in px");
-	this->properties["input_size"]->setMin(64);
-	this->properties["input_size"]->setMax(2048);
-	this->properties["normalize"] = new Property("-1..1", "Pixel value range the model expects and returns");
-	this->properties["normalize"]->setChoices("-1..1;0..1");
-	this->properties["color_order"] = new Property("rgb", "Channel order the model expects");
-	this->properties["color_order"]->setChoices("rgb;bgr");
-	this->properties["template"] = new Property("ffhq", "Face crop layout the model was trained on (ffhq: GFPGAN/CodeFormer/GPEN-512, arcface_128: GPEN-256)");
-	this->properties["template"]->setChoices(templateChoices());
-	this->properties["input_name"] = new Property("", "Name of the image input (empty = first input)");
-	this->properties["fidelity_input"] = new Property("", "Name of a scalar fidelity input, e.g. CodeFormer 'weight' (empty = none)");
-	this->properties["fidelity"] = new Property(0.7, "CodeFormer fidelity: 0 = strongest restoration, 1 = closest to the input face");
-	this->properties["fidelity"]->setMin(0);
-	this->properties["fidelity"]->setMax(1);
-	this->properties["backend"] = new Property("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
-	this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-	const char *reload[] = { "model", "input_size", "backend" };
-	for ( int i = 0; i < 3; i++ )
-		this->properties[reload[i]]->addCallback(fr_model_changed, this);
-	this->properties["preset"]->addCallback(fr_preset_changed, this);
+  this->properties["preset"] = new Property("gfpgan_1.4", "Model preset (sets model, input_size, normalize, color_order, input names)");
+  this->properties["preset"]->setChoices("gfpgan_1.4;codeformer;gpen_256;custom");
+  this->properties["model"] = new Property(PRESETS[0].model, "ONNX face restoration model (1x3xNxN in, 1x3xNxN out)");
+  this->properties["input_size"] = new Property(512, "Model input/output size N in px");
+  this->properties["input_size"]->setMin(64);
+  this->properties["input_size"]->setMax(2048);
+  this->properties["normalize"] = new Property("-1..1", "Pixel value range the model expects and returns");
+  this->properties["normalize"]->setChoices("-1..1;0..1");
+  this->properties["color_order"] = new Property("rgb", "Channel order the model expects");
+  this->properties["color_order"]->setChoices("rgb;bgr");
+  this->properties["template"] =
+      new Property("ffhq", "Face crop layout the model was trained on (ffhq: GFPGAN/CodeFormer/GPEN-512, arcface_128: GPEN-256)");
+  this->properties["template"]->setChoices(templateChoices());
+  this->properties["input_name"] = new Property("", "Name of the image input (empty = first input)");
+  this->properties["fidelity_input"] = new Property("", "Name of a scalar fidelity input, e.g. CodeFormer 'weight' (empty = none)");
+  this->properties["fidelity"] = new Property(0.7, "CodeFormer fidelity: 0 = strongest restoration, 1 = closest to the input face");
+  this->properties["fidelity"]->setMin(0);
+  this->properties["fidelity"]->setMax(1);
+  this->properties["backend"] = new Property(
+      "coreml",
+      "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
+  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
+  const char *reload[] = {"model", "input_size", "backend"};
+  for(int i = 0; i < 3; i++) this->properties[reload[i]]->addCallback(fr_model_changed, this);
+  this->properties["preset"]->addCallback(fr_preset_changed, this);
 
-	this->properties["blend"] = new Property(1.0, "Mix of restored face over the original (0 = original, 1 = fully restored)");
-	this->properties["blend"]->setMin(0);
-	this->properties["blend"]->setMax(1);
-	this->properties["feather"] = new Property(0.08, "Soft edge of the pasted face, fraction of the crop size");
-	this->properties["interval"] = new Property(10, "Run the model on each face every N frames (reuses the last result in between)");
-	this->properties["interval"]->setMin(1);
-	this->properties["interval"]->setMax(300);
-	this->properties["max_faces"] = new Property(2, "Restore at most this many faces per frame (largest first)");
-	this->properties["max_faces"]->setMin(1);
-	this->properties["max_faces"]->setMax(32);
-	this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
-	this->properties["min_face"]->setMin(0);
+  this->properties["blend"] = new Property(1.0, "Mix of restored face over the original (0 = original, 1 = fully restored)");
+  this->properties["blend"]->setMin(0);
+  this->properties["blend"]->setMax(1);
+  this->properties["feather"] = new Property(0.08, "Soft edge of the pasted face, fraction of the crop size");
+  this->properties["interval"] = new Property(10, "Run the model on each face every N frames (reuses the last result in between)");
+  this->properties["interval"]->setMin(1);
+  this->properties["interval"]->setMax(300);
+  this->properties["max_faces"] = new Property(2, "Restore at most this many faces per frame (largest first)");
+  this->properties["max_faces"]->setMin(1);
+  this->properties["max_faces"]->setMax(32);
+  this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
+  this->properties["min_face"]->setMin(0);
 }
 
-FaceRestoreModule::~FaceRestoreModule() {
-}
+FaceRestoreModule::~FaceRestoreModule() {}
 
 void FaceRestoreModule::stop() {
-	FaceFxBase::stop();
-	this->cache.clear();
-	this->in_mask.release();
+  FaceFxBase::stop();
+  this->cache.clear();
+  this->in_mask.release();
 }
 
 void FaceRestoreModule::applyPreset() {
-	std::string name = this->property("preset").asString();
-	for ( size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++ ) {
-		const RestorePreset &p = PRESETS[i];
-		if ( name != p.name )
-			continue;
-		this->property("model").set(std::string(p.model));
-		this->property("input_size").set(p.size);
-		this->property("normalize").set(std::string(p.normalize));
-		this->property("color_order").set(std::string(p.color_order));
-		this->property("input_name").set(std::string(p.input_name));
-		this->property("fidelity_input").set(std::string(p.fidelity_input));
-		this->property("template").set(std::string(p.tmpl));
-	}
-	this->requestModelReload();
+  std::string name = this->property("preset").asString();
+  for(size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++) {
+    const RestorePreset &p = PRESETS[i];
+    if(name != p.name) continue;
+    this->property("model").set(std::string(p.model));
+    this->property("input_size").set(p.size);
+    this->property("normalize").set(std::string(p.normalize));
+    this->property("color_order").set(std::string(p.color_order));
+    this->property("input_name").set(std::string(p.input_name));
+    this->property("fidelity_input").set(std::string(p.fidelity_input));
+    this->property("template").set(std::string(p.tmpl));
+  }
+  this->requestModelReload();
 }
 
 void FaceRestoreModule::notifyData(DataStream *input) {
-	if ( input == NULL || input != this->input_mask ) {
-		FaceFxBase::notifyData(input);
-		return;
-	}
-	// copy now: the producer reuses its buffer (called under our module lock)
-	input->lock();
-	cv::Mat *m = static_cast<cv::Mat *>(input->getData());
-	if ( m != NULL && !m->empty() ) {
-		if ( m->channels() == 1 )
-			m->copyTo(this->in_mask);
-		else
-			cv::cvtColor(*m, this->in_mask, cv::COLOR_BGR2GRAY);
-		this->in_mask_age = 0;
-	}
-	input->unlock();
+  if(input == nullptr || input != this->input_mask) {
+    FaceFxBase::notifyData(input);
+    return;
+  }
+  // copy now: the producer reuses its buffer (called under our module lock)
+  input->lock();
+  cv::Mat *m = static_cast<cv::Mat *>(input->getData());
+  if(m != nullptr && !m->empty()) {
+    if(m->channels() == 1)
+      m->copyTo(this->in_mask);
+    else
+      cv::cvtColor(*m, this->in_mask, cv::COLOR_BGR2GRAY);
+    this->in_mask_age = 0;
+  }
+  input->unlock();
 }
 
 void FaceRestoreModule::loadModel() {
-	this->model_loaded = true;
-	this->cache.clear();
-	std::string model = this->property("model").asString();
-	if ( !this->net.load(model, this->property("backend").asString()) )
-		this->setError("Unable to load face restore model " + model + ": " + this->net.error());
+  this->model_loaded = true;
+  this->cache.clear();
+  std::string model = this->property("model").asString();
+  if(!this->net.load(model, this->property("backend").asString()))
+    this->setError("Unable to load face restore model " + model + ": " + this->net.error());
 }
 
 cv::Mat FaceRestoreModule::restore(const cv::Mat &crop) {
-	bool sym = this->property("normalize").asString() == "-1..1";
-	bool rgb = this->property("color_order").asString() == "rgb";
-	cv::Mat blob;
-	if ( sym )
-		blob = cv::dnn::blobFromImage(crop, 1.0 / 127.5, crop.size(), cv::Scalar(127.5, 127.5, 127.5), rgb, false, CV_32F);
-	else
-		blob = cv::dnn::blobFromImage(crop, 1.0 / 255.0, crop.size(), cv::Scalar(), rgb, false, CV_32F);
-	std::vector<std::pair<std::string, cv::Mat> > in;
-	in.push_back(std::make_pair(this->property("input_name").asString(), blob));
-	std::string fid = this->property("fidelity_input").asString();
-	if ( !fid.empty() ) {
-		int one[1] = { 1 };
-		in.push_back(std::make_pair(fid, cv::Mat(1, one, CV_64F, cv::Scalar(this->property("fidelity").asDouble()))));
-	}
-	cv::Mat out = this->net.run(in);
-	if ( out.dims != 4 || out.size[0] < 1 || out.size[1] != 3 )
-		return cv::Mat();
+  bool sym = this->property("normalize").asString() == "-1..1";
+  bool rgb = this->property("color_order").asString() == "rgb";
+  cv::Mat blob;
+  if(sym)
+    blob = cv::dnn::blobFromImage(crop, 1.0 / 127.5, crop.size(), cv::Scalar(127.5, 127.5, 127.5), rgb, false, CV_32F);
+  else
+    blob = cv::dnn::blobFromImage(crop, 1.0 / 255.0, crop.size(), cv::Scalar(), rgb, false, CV_32F);
+  std::vector<std::pair<std::string, cv::Mat> > in;
+  in.push_back(std::make_pair(this->property("input_name").asString(), blob));
+  std::string fid = this->property("fidelity_input").asString();
+  if(!fid.empty()) {
+    int one[1] = {1};
+    in.push_back(std::make_pair(fid, cv::Mat(1, one, CV_64F, cv::Scalar(this->property("fidelity").asDouble()))));
+  }
+  cv::Mat out = this->net.run(in);
+  if(out.dims != 4 || out.size[0] < 1 || out.size[1] != 3) return cv::Mat();
 
-	// 1x3xHxW float -> HxW 8UC3 BGR
-	int H = out.size[2], W = out.size[3];
-	std::vector<cv::Mat> ch(3);
-	for ( int c = 0; c < 3; c++ ) {
-		cv::Mat plane(H, W, CV_32F, out.ptr<float>(0, c));
-		if ( sym )
-			plane.convertTo(ch[c], CV_8U, 127.5, 127.5);   // saturates outside -1..1
-		else
-			plane.convertTo(ch[c], CV_8U, 255.0);
-	}
-	if ( rgb )
-		std::swap(ch[0], ch[2]);
-	cv::Mat face;
-	cv::merge(ch, face);
-	if ( face.size() != crop.size() )
-		cv::resize(face, face, crop.size(), 0, 0, cv::INTER_AREA);
-	return face;
+  // 1x3xHxW float -> HxW 8UC3 BGR
+  int H = out.size[2], W = out.size[3];
+  std::vector<cv::Mat> ch(3);
+  for(int c = 0; c < 3; c++) {
+    cv::Mat plane(H, W, CV_32F, out.ptr<float>(0, c));
+    if(sym)
+      plane.convertTo(ch[c], CV_8U, 127.5, 127.5);  // saturates outside -1..1
+    else
+      plane.convertTo(ch[c], CV_8U, 255.0);
+  }
+  if(rgb) std::swap(ch[0], ch[2]);
+  cv::Mat face;
+  cv::merge(ch, face);
+  if(face.size() != crop.size()) cv::resize(face, face, crop.size(), 0, 0, cv::INTER_AREA);
+  return face;
 }
 
 void FaceRestoreModule::paste(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, double blend, const cv::Mat &frame_mask) {
-	// feathered mask in aligned space (rebuilt when size/feather change)
-	int N = face.cols;
-	double feather = this->property("feather").asDouble();
-	int key = N * 10000 + (int) std::lround(feather * 1000);
-	if ( this->paste_mask_size != key ) {
-		this->paste_mask_size = key;
-		this->paste_mask = featherMask(N, feather);
-	}
-	pasteAligned(frame, face, M, this->paste_mask, blend, frame_mask);
+  // feathered mask in aligned space (rebuilt when size/feather change)
+  int N = face.cols;
+  double feather = this->property("feather").asDouble();
+  int key = N * 10000 + (int)std::lround(feather * 1000);
+  if(this->paste_mask_size != key) {
+    this->paste_mask_size = key;
+    this->paste_mask = featherMask(N, feather);
+  }
+  pasteAligned(frame, face, M, this->paste_mask, blend, frame_mask);
 }
 
 void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) {
-	if ( !this->model_loaded )
-		this->loadModel();
-	if ( this->net.empty() )
-		return;
-	this->frame_no++;
+  if(!this->model_loaded) this->loadModel();
+  if(this->net.empty()) return;
+  this->frame_no++;
 
-	int N = this->property("input_size").asInteger();
-	int interval = std::max(1, this->property("interval").asInteger());
-	size_t max_faces = (size_t) std::max(1, this->property("max_faces").asInteger());
-	float min_face = (float) this->property("min_face").asDouble();
-	double blend = this->property("blend").asDouble();
+  int N = this->property("input_size").asInteger();
+  int interval = std::max(1, this->property("interval").asInteger());
+  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
+  float min_face = (float)this->property("min_face").asDouble();
+  double blend = this->property("blend").asDouble();
 
-	// optional occlusion mask from input 2 (dropped when stale or another size)
-	cv::Mat frame_mask;
-	this->lock();
-	if ( this->in_mask_age++ < 15 && this->in_mask.size() == frame.size() )
-		frame_mask = this->in_mask.clone();
-	this->unlock();
+  // optional occlusion mask from input 2 (dropped when stale or another size)
+  cv::Mat frame_mask;
+  this->lock();
+  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size()) frame_mask = this->in_mask.clone();
+  this->unlock();
 
-	// largest faces first
-	std::vector<const Person *> order;
-	for ( size_t i = 0; i < people.size(); i++ )
-		if ( people[i].box.width >= min_face )
-			order.push_back(&people[i]);
-	std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-	if ( order.size() > max_faces )
-		order.resize(max_faces);
+  // largest faces first
+  std::vector<const Person *> order;
+  for(size_t i = 0; i < people.size(); i++)
+    if(people[i].box.width >= min_face) order.push_back(&people[i]);
+  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
+  if(order.size() > max_faces) order.resize(max_faces);
 
-	for ( size_t i = 0; i < order.size(); i++ ) {
-		const Person &p = *order[i];
-		cv::Mat M;
-		if ( !alignFace(p, this->property("template").asString(), N, M) )
-			continue;
-		Cached &c = this->cache[p.id];
-		c.seen = this->frame_no;
-		if ( c.face.empty() || c.face.cols != N || ++c.frames >= interval ) {
-			cv::Mat crop;
-			cv::warpAffine(frame, crop, M, cv::Size(N, N), cv::INTER_LINEAR, cv::BORDER_REFLECT);
-			cv::Mat face;
-			try {
-				face = this->restore(crop);
-			} catch ( std::exception &e ) {
-				LOGM(MO_ERROR, "face restore inference failed: " << e.what());
-				this->setError("Face restore inference failed (check preset / input names / input_size)");
-				this->net.release();
-				return;
-			}
-			if ( face.empty() )
-				continue;
-			c.face = face;
-			c.frames = 0;
-		}
-		this->paste(frame, c.face, M, blend, frame_mask);
-	}
+  for(size_t i = 0; i < order.size(); i++) {
+    const Person &p = *order[i];
+    cv::Mat M;
+    if(!alignFace(p, this->property("template").asString(), N, M)) continue;
+    Cached &c = this->cache[p.id];
+    c.seen = this->frame_no;
+    if(c.face.empty() || c.face.cols != N || ++c.frames >= interval) {
+      cv::Mat crop;
+      cv::warpAffine(frame, crop, M, cv::Size(N, N), cv::INTER_LINEAR, cv::BORDER_REFLECT);
+      cv::Mat face;
+      try {
+        face = this->restore(crop);
+      } catch(std::exception &e) {
+        LOGM(MO_ERROR, "face restore inference failed: " << e.what());
+        this->setError("Face restore inference failed (check preset / input names / input_size)");
+        this->net.release();
+        return;
+      }
+      if(face.empty()) continue;
+      c.face = face;
+      c.frames = 0;
+    }
+    this->paste(frame, c.face, M, blend, frame_mask);
+  }
 
-	// forget faces not seen for a while
-	for ( std::map<int, Cached>::iterator it = this->cache.begin(); it != this->cache.end(); ) {
-		if ( this->frame_no - it->second.seen > 30 )
-			this->cache.erase(it++);
-		else
-			++it;
-	}
+  // forget faces not seen for a while
+  for(std::map<int, Cached>::iterator it = this->cache.begin(); it != this->cache.end();) {
+    if(this->frame_no - it->second.seen > 30)
+      this->cache.erase(it++);
+    else
+      ++it;
+  }
 }
 
 }  // namespace movid

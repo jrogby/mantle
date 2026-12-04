@@ -7,22 +7,21 @@
 namespace movid {
 
 class FingerTipFinderModule : public ImageFilterModule {
-public:
-	FingerTipFinderModule();
-	virtual ~FingerTipFinderModule();
+ public:
+  FingerTipFinderModule();
+  virtual ~FingerTipFinderModule();
 
+ protected:
+  DataGenericList fingertips;
 
-protected:
-	DataGenericList fingertips;
+  DataStream *output_data;
+  void applyFilter(cv::Mat &image);
+  void clearFingertips();
 
-	DataStream *output_data;
-	void applyFilter(cv::Mat &image);
-	void clearFingertips();
+  bool searchFingerTips(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
+  bool searchPalmCenter(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
 
-	bool searchFingerTips(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
-	bool searchPalmCenter(cv::Mat &src, const std::vector<std::vector<cv::Point>> &contours);
-
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

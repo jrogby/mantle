@@ -21,406 +21,341 @@ namespace movid {
 
 LOG_DECLARE("Pipeline");
 
-MODULE_DECLARE_EX(Pipeline,, "native", "Handle object list");
+MODULE_DECLARE_EX(Pipeline, , "native", "Handle object list");
 
 // TODO: move to another file
 extern int g_config_delay;
 
-Pipeline::Pipeline() : Module(MO_MODULE_NONE) {
-	MODULE_INIT();
-}
+Pipeline::Pipeline() : Module(MO_MODULE_NONE) { MODULE_INIT(); }
 
-Pipeline::~Pipeline() {
-	this->clear();
-}
+Pipeline::~Pipeline() { this->clear(); }
 
 void Pipeline::clear() {
-	std::vector<Module *>::iterator it = this->modules.begin();
-	this->stop();
-	while ( it != this->modules.end() ) {
-		delete *it;
-		this->modules.erase(it);
-	}
+  std::vector<Module *>::iterator it = this->modules.begin();
+  this->stop();
+  while(it != this->modules.end()) {
+    delete *it;
+    this->modules.erase(it);
+  }
 }
 
 Module *Pipeline::firstModule() {
-	assert( this->modules.size() > 0 );
-	return this->modules[0];
+  assert(!this->modules.empty());
+  return this->modules[0];
 }
 
 Module *Pipeline::lastModule() {
-	assert( this->modules.size() > 0 );
-	return this->modules[this->modules.size() - 1];
+  assert(!this->modules.empty());
+  return this->modules[this->modules.size() - 1];
 }
 
 void Pipeline::addElement(Module *module) {
-	assert( module != NULL );
-	LOG(MO_TRACE, "add <" << module->property("id").asString() << "> to <" \
-		<< this->property("id").asString() << ">");
-	module->owner = this;
-	this->modules.push_back(module);
+  assert(module != nullptr);
+  LOG(MO_TRACE, "add <" << module->property("id").asString() << "> to <" << this->property("id").asString() << ">");
+  module->owner = this;
+  this->modules.push_back(module);
 }
 
 void Pipeline::removeElement(Module *module) {
-	std::vector<Module *>::iterator it;
-	LOG(MO_TRACE, "remove <" << module->property("id").asString() << "> from <" \
-		<< this->property("id").asString() << ">");
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		if ( *it == module ) {
-			this->modules.erase(it);
-			break;
-		}
-	}
+  std::vector<Module *>::iterator it;
+  LOG(MO_TRACE, "remove <" << module->property("id").asString() << "> from <" << this->property("id").asString() << ">");
+  for(it = this->modules.begin(); it != this->modules.end(); it++) {
+    if(*it == module) {
+      this->modules.erase(it);
+      break;
+    }
+  }
 }
 
-void Pipeline::setInput(DataStream* stream, int n) {
-	this->firstModule()->setInput(stream, n);
-}
+void Pipeline::setInput(DataStream *stream, int n) { this->firstModule()->setInput(stream, n); }
 
-DataStream* Pipeline::getInput(int n) {
-	return this->lastModule()->getInput(n);
-}
+DataStream *Pipeline::getInput(int n) { return this->lastModule()->getInput(n); }
 
-DataStream* Pipeline::getOutput(int n) {
-	return this->lastModule()->getOutput(n);
-}
+DataStream *Pipeline::getOutput(int n) { return this->lastModule()->getOutput(n); }
 
-int Pipeline::getInputCount() {
-	return this->firstModule()->getInputCount();
-}
+int Pipeline::getInputCount() { return this->firstModule()->getInputCount(); }
 
-int Pipeline::getOutputCount() {
-	return this->lastModule()->getOutputCount();
-}
+int Pipeline::getOutputCount() { return this->lastModule()->getOutputCount(); }
 
-DataStreamInfo *Pipeline::getInputInfos(int n) {
-	return this->firstModule()->getInputInfos(n);
-}
+DataStreamInfo *Pipeline::getInputInfos(int n) { return this->firstModule()->getInputInfos(n); }
 
-DataStreamInfo *Pipeline::getOutputInfos(int n) {
-	return this->lastModule()->getOutputInfos(n);
-}
+DataStreamInfo *Pipeline::getOutputInfos(int n) { return this->lastModule()->getOutputInfos(n); }
 
 void Pipeline::start() {
-	std::vector<Module *>::iterator it;
+  std::vector<Module *>::iterator it;
 
-	LOG(MO_INFO, "Starting pipeline with " << this->modules.size() << " modules");
-	Module::start();
+  LOG(MO_INFO, "Starting pipeline with " << this->modules.size() << " modules");
+  Module::start();
 
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		LOG(MO_DEBUG, "Starting module: " << (*it)->property("id").asString());
-		(*it)->start();
-	}
-	LOG(MO_INFO, "Pipeline started");
+  for(it = this->modules.begin(); it != this->modules.end(); it++) {
+    LOG(MO_DEBUG, "Starting module: " << (*it)->property("id").asString());
+    (*it)->start();
+  }
+  LOG(MO_INFO, "Pipeline started");
 }
 
 void Pipeline::stop() {
-	std::vector<Module *>::iterator it;
+  std::vector<Module *>::iterator it;
 
-	LOG(MO_INFO, "Stopping pipeline");
-	Module::stop();
+  LOG(MO_INFO, "Stopping pipeline");
+  Module::stop();
 
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		LOG(MO_DEBUG, "Stopping module: " << (*it)->property("id").asString());
-		(*it)->stop();
-	}
-	LOG(MO_INFO, "Pipeline stopped");
+  for(it = this->modules.begin(); it != this->modules.end(); it++) {
+    LOG(MO_DEBUG, "Stopping module: " << (*it)->property("id").asString());
+    (*it)->stop();
+  }
+  LOG(MO_INFO, "Pipeline stopped");
 }
 
 void Pipeline::update() {
-	// nothing done in pipeline
-	return;
+  // nothing done in pipeline
+  return;
 }
 
 void Pipeline::poll() {
-	std::vector<Module *>::iterator it;
+  std::vector<Module *>::iterator it;
 
-	LOGM(MO_TRACE, "poll");
+  LOGM(MO_TRACE, "poll");
 
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		(*it)->poll();
-	}
+  for(it = this->modules.begin(); it != this->modules.end(); it++) { (*it)->poll(); }
 }
 
-unsigned int Pipeline::size() {
-	return this->modules.size();
-}
+unsigned int Pipeline::size() { return this->modules.size(); }
 
 Module *Pipeline::getModule(unsigned int index) {
-	assert( index >= 0 );
-	assert( index < this->size() );
+  assert(index >= 0);
+  assert(index < this->size());
 
-	return this->modules[index];
+  return this->modules[index];
 }
 
-Module *Pipeline::getModuleById(const std::string& id) {
-	Module *module;
-	for ( unsigned int i = 0; i < this->size(); i++ ) {
-		module = this->getModule(i);
-		if ( module->property("id").asString() == id )
-			return module;
-	}
-	return NULL;
+Module *Pipeline::getModuleById(const std::string &id) {
+  Module *module = nullptr;
+  for(unsigned int i = 0; i < this->size(); i++) {
+    module = this->getModule(i);
+    if(module->property("id").asString() == id) return module;
+  }
+  return nullptr;
 }
 
-void Pipeline::setGroup(bool group) {
-	this->is_group = group;
-}
+void Pipeline::setGroup(bool group) { this->is_group = group; }
 
-bool Pipeline::isGroup() {
-	return this->is_group;
-}
+bool Pipeline::isGroup() { return this->is_group; }
 
-bool Pipeline::isPipeline() {
-	return true;
-}
+bool Pipeline::isPipeline() { return true; }
 
 bool Pipeline::haveError() {
-	std::vector<Module *>::iterator it;
-	if ( last_internal_error != "" )
-		return true;
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		if ( (*it)->haveError() )
-			return true;
-	}
-	return false;
+  std::vector<Module *>::iterator it;
+  if(!last_internal_error.empty()) return true;
+  for(it = this->modules.begin(); it != this->modules.end(); it++) {
+    if((*it)->haveError()) return true;
+  }
+  return false;
 }
 
 std::string Pipeline::getLastError() {
-	std::vector<Module *>::iterator it;
-	if ( last_internal_error != "" )
-		return last_internal_error;
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ ) {
-		if ( (*it)->haveError() )
-			return (*it)->getLastError();
-	}
-	return "";
+  std::vector<Module *>::iterator it;
+  if(!last_internal_error.empty()) return last_internal_error;
+  for(it = this->modules.begin(); it != this->modules.end(); it++) {
+    if((*it)->haveError()) return (*it)->getLastError();
+  }
+  return "";
 }
 
 // pipeline create objectname id
 // pipeline set id key value
 // pipeline connect out_id out_idx in_id in_idx
 
-#define PIPELINE_PARSE_ERROR(x) do { \
-	LOG(MO_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
-	this->clear(); \
-	return false; \
-} while(0);
+#define PIPELINE_PARSE_ERROR(x)                                             \
+  do {                                                                      \
+    LOG(MO_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
+    this->clear();                                                          \
+    return false;                                                           \
+  } while(0);
 
-bool Pipeline::parse(const std::string& filename) {
-	Module *module1, *module2;
-	std::string line;
-	int line_idx = 0;
-	int inidx, outidx;
-	std::ifstream f(filename.c_str());
+bool Pipeline::parse(const std::string &filename) {
+  Module *module1 = nullptr, *module2 = nullptr;
+  std::string line;
+  int line_idx = 0;
+  int inidx = 0, outidx = 0;
+  std::ifstream f(filename.c_str());
 
-	// ensure that the file is open
-	if ( !f.is_open() ) {
-		LOG(MO_ERROR, "unable to open file <" << filename << ">");
-		this->last_internal_error = "unable to open file";
-		return false;
-	}
+  // ensure that the file is open
+  if(!f.is_open()) {
+    LOG(MO_ERROR, "unable to open file <" << filename << ">");
+    this->last_internal_error = "unable to open file";
+    return false;
+  }
 
-	bool datamode = false;
-	std::vector< std::valarray<std::string> > data_lateset;
-	std::vector< std::valarray<std::string> >::iterator data_lateset_iterator;
-	std::string data_id;
-	std::ostringstream oss;
-	while ( !f.eof() ) {
-		line_idx++;
-		getline(f, line);
-		if ( line == "" )
-			continue;
-		if ( line[0] == '#' )
-			continue;
+  bool datamode = false;
+  std::vector<std::valarray<std::string> > data_lateset;
+  std::vector<std::valarray<std::string> >::iterator data_lateset_iterator;
+  std::string data_id;
+  std::ostringstream oss;
+  while(!f.eof()) {
+    line_idx++;
+    getline(f, line);
+    if(line.empty()) continue;
+    if(line[0] == '#') continue;
 
-		std::istringstream iss(line);
-		std::vector<std::string> tokens;
+    std::istringstream iss(line);
+    std::vector<std::string> tokens;
 
-		std::copy(std::istream_iterator<std::string>(iss),
-				std::istream_iterator<std::string>(),
-				std::back_inserter<std::vector<std::string> >(tokens));
+    std::copy(std::istream_iterator<std::string>(iss), std::istream_iterator<std::string>(),
+              std::back_inserter<std::vector<std::string> >(tokens));
 
-		if ( tokens.size() <= 1 && datamode == false )
-			PIPELINE_PARSE_ERROR("invalid line command");
+    if(tokens.size() <= 1 && datamode == false) PIPELINE_PARSE_ERROR("invalid line command");
 
-		if ( tokens[0] == PIPELINE_BOUNDARY ) {
-			// already in data mode, but get another boundary
-			// push the current data in a id
-			if ( datamode == true ) {
-				datamode = false;
+    if(tokens[0] == PIPELINE_BOUNDARY) {
+      // already in data mode, but get another boundary
+      // push the current data in a id
+      if(datamode == true) {
+        datamode = false;
 
-				// search each property to set
-				bool have_set = false;
-				do {
-					have_set = false;
-					for ( data_lateset_iterator = data_lateset.begin();
-						  data_lateset_iterator != data_lateset.end();
-						  data_lateset_iterator++ ) {
+        // search each property to set
+        bool have_set = false;
+        do {
+          have_set = false;
+          for(data_lateset_iterator = data_lateset.begin(); data_lateset_iterator != data_lateset.end(); data_lateset_iterator++) {
+            if((*data_lateset_iterator)[2] == data_id) {
+              module1 = this->getModuleById((*data_lateset_iterator)[0]);
+              if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
+              module1->property((*data_lateset_iterator)[1]).set(oss.str());
+              module1->property((*data_lateset_iterator)[1]).setText(true);
 
-						if ( (*data_lateset_iterator)[2] == data_id ) {
+              if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-							module1 = this->getModuleById((*data_lateset_iterator)[0]);
-							if ( module1 == NULL )
-								PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
-							module1->property((*data_lateset_iterator)[1]).set(oss.str());
-							module1->property((*data_lateset_iterator)[1]).setText(true);
+              // erase current var
+              have_set = true;
+              data_lateset.erase(data_lateset_iterator);
+              break;
+            }
+          }
+        } while(have_set);
 
-							if ( module1->haveError() )
-								PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+        oss.str("");
+      }
 
-							// erase current var
-							have_set = true;
-							data_lateset.erase(data_lateset_iterator);
-							break;
-						}
-					}
-				} while ( have_set );
+      // if we have more than one token, restart data mode
+      if(tokens.size() == 2) {
+        datamode = true;
+        data_id = tokens[1];
+      }
+      continue;
+    }
 
-				oss.str("");
-			}
+    if(datamode == true) {
+      // we are in data mode, and we don't have boundary, push data.
+      oss << line << "\n";
+      continue;
+    }
 
-			// if we have more than one token, restart data mode
-			if ( tokens.size() == 2 ) {
-				datamode = true;
-				data_id = tokens[1];
-			}
-			continue;
-		}
+    if(tokens[0] == "config") {
+      if(tokens.size() < 3) PIPELINE_PARSE_ERROR("not enough parameters");
+      if(tokens[1] == "delay") g_config_delay = atoi(tokens[2].c_str());
+    } else if(tokens[0] == "pipeline") {
+      if(tokens.size() < 2) PIPELINE_PARSE_ERROR("not enough parameters");
 
-		if ( datamode == true ) {
-			// we are in data mode, and we don't have boundary, push data.
-			oss << line << "\n";
-			continue;
-		}
+      if(tokens[1] == "create") {
+        if(tokens.size() != 4) PIPELINE_PARSE_ERROR("not enough parameters");
 
-		if ( tokens[0] == "config" ) {
-			if ( tokens.size() < 3 )
-				PIPELINE_PARSE_ERROR("not enough parameters");
-			if ( tokens[1] == "delay" )
-				g_config_delay = atoi(tokens[2].c_str());
-		} else if ( tokens[0] == "pipeline" ) {
-			if ( tokens.size() < 2 )
-				PIPELINE_PARSE_ERROR("not enough parameters");
+        module1 = this->getModuleById(tokens[3]);
+        if(module1 != nullptr) PIPELINE_PARSE_ERROR("id already used");
 
-			if ( tokens[1] == "create" ) {
-				if ( tokens.size() != 4 )
-					PIPELINE_PARSE_ERROR("not enough parameters");
+        module1 = Factory::getInstance()->create(tokens[2]);
+        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unknown module " << tokens[2]);
 
-				module1 = this->getModuleById(tokens[3]);
-				if ( module1 != NULL )
-					PIPELINE_PARSE_ERROR("id already used");
+        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-				module1 = Factory::getInstance()->create(tokens[2]);
-				if ( module1 == NULL )
-					PIPELINE_PARSE_ERROR("unknown module " << tokens[2]);
+        module1->property("id").set(tokens[3]);
+        module1->property("id").setReadOnly(true);
 
-				if ( module1->haveError() )
-					PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-				module1->property("id").set(tokens[3]);
-				module1->property("id").setReadOnly(true);
+        this->addElement(module1);
 
-				if ( module1->haveError() )
-					PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+      } else if(tokens[1] == "set") {
+        if(tokens.size() < 4) PIPELINE_PARSE_ERROR("not enough parameters");
 
-				this->addElement(module1);
+        module1 = this->getModuleById(tokens[2]);
+        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
 
-			} else if ( tokens[1] == "set" ) {
-				if ( tokens.size() < 4 )
-					PIPELINE_PARSE_ERROR("not enough parameters");
+        // the value is the rest of the line: may contain spaces, optionally "quoted"
+        std::string value;
+        {
+          std::istringstream vs(line);
+          std::string skip;
+          for(int k = 0; k < 4; k++) vs >> skip;
+          std::getline(vs, value);
+          size_t a = value.find_first_not_of(" \t\r");
+          size_t b = value.find_last_not_of(" \t\r");
+          value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
+          if(value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"') value = value.substr(1, value.size() - 2);
+        }
+        module1->property(tokens[3]).set(value);
 
-				module1 = this->getModuleById(tokens[2]);
-				if ( module1 == NULL )
-					PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
+        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-				// the value is the rest of the line: may contain spaces, optionally "quoted"
-				std::string value;
-				{
-					std::istringstream vs(line);
-					std::string skip;
-					for ( int k = 0; k < 4; k++ ) vs >> skip;
-					std::getline(vs, value);
-					size_t a = value.find_first_not_of(" \t\r");
-					size_t b = value.find_last_not_of(" \t\r");
-					value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
-					if ( value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"' )
-						value = value.substr(1, value.size() - 2);
-				}
-				module1->property(tokens[3]).set(value);
+      } else if(tokens[1] == "settext") {
+        if(tokens.size() != 5) PIPELINE_PARSE_ERROR("not enough parameters");
 
-				if ( module1->haveError() )
-					PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+        std::string vals[3];
+        vals[0] = tokens[2];
+        vals[1] = tokens[3];
+        vals[2] = tokens[4];
+        std::valarray<std::string> value(vals, 3);
+        data_lateset.push_back(value);
 
-			} else if ( tokens[1] == "settext" ) {
-				if ( tokens.size() != 5 )
-					PIPELINE_PARSE_ERROR("not enough parameters");
+      } else if(tokens[1] == "connect") {
+        if(tokens.size() != 6) PIPELINE_PARSE_ERROR("not enough parameters");
 
-				std::string vals[3];
-				vals[0] = tokens[2];
-				vals[1] = tokens[3];
-				vals[2] = tokens[4];
-				std::valarray<std::string> value(vals, 3);
-				data_lateset.push_back(value);
+        module1 = this->getModuleById(tokens[2]);
+        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
 
-			} else if ( tokens[1] == "connect" ) {
-				if ( tokens.size() != 6 )
-					PIPELINE_PARSE_ERROR("not enough parameters");
+        module2 = this->getModuleById(tokens[4]);
+        if(module2 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[4]);
 
-				module1 = this->getModuleById(tokens[2]);
-				if ( module1 == NULL )
-					PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
+        outidx = atoi(tokens[3].c_str());
+        inidx = atoi(tokens[5].c_str());
 
-				module2 = this->getModuleById(tokens[4]);
-				if ( module2 == NULL )
-					PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[4]);
+        module2->setInput(module1->getOutput(outidx), inidx);
 
-				outidx = atoi(tokens[3].c_str());
-				inidx = atoi(tokens[5].c_str());
+        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-				module2->setInput(module1->getOutput(outidx), inidx);
+        if(module2->haveError()) PIPELINE_PARSE_ERROR("module error:" << module2->getLastError());
 
-				if ( module1->haveError() )
-					PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
-
-				if ( module2->haveError() )
-					PIPELINE_PARSE_ERROR("module error:" << module2->getLastError());
-
-			} else
-				PIPELINE_PARSE_ERROR("unknown pipeline subcommand: " << tokens[1]);
-		} else
-			PIPELINE_PARSE_ERROR("unknown command: " << tokens[0]);
-	}
-	return true;
+      } else
+        PIPELINE_PARSE_ERROR("unknown pipeline subcommand: " << tokens[1]);
+    } else
+      PIPELINE_PARSE_ERROR("unknown command: " << tokens[0]);
+  }
+  return true;
 }
 
 std::string Pipeline::serializeCreation() {
-	std::ostringstream oss;
-	char buf[128];
-	time_t tt = time(NULL);
-	struct tm* tm = localtime(&tt);
-	strftime(buf, sizeof(buf)-1, "%x %X", tm);
+  std::ostringstream oss;
+  char buf[128];
+  time_t tt = time(nullptr);
+  struct tm *tm = localtime(&tt);
+  strftime(buf, sizeof(buf) - 1, "%x %X", tm);
 
-	oss << "# ================================================================" << std::endl;
-	oss << "# PIPELINE AUTOGENERATED on " << buf << std::endl;
-	oss << "# ================================================================" << std::endl;
-	oss << "" << std::endl;
+  oss << "# ================================================================" << std::endl;
+  oss << "# PIPELINE AUTOGENERATED on " << buf << std::endl;
+  oss << "# ================================================================" << std::endl;
+  oss << "" << std::endl;
 
-	// export modules and their properties
-	std::vector<Module *>::iterator it;
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ )
-		(*it)->serializeCreation(oss, false);
+  // export modules and their properties
+  std::vector<Module *>::iterator it;
+  for(it = this->modules.begin(); it != this->modules.end(); it++) (*it)->serializeCreation(oss, false);
 
-	// now do connections, once all modules have been created
-	std::vector<Module *>::iterator mod;
-	for ( mod = this->modules.begin(); mod != this->modules.end(); mod++ )
-		(*mod)->serializeConnections(oss);
+  // now do connections, once all modules have been created
+  std::vector<Module *>::iterator mod;
+  for(mod = this->modules.begin(); mod != this->modules.end(); mod++) (*mod)->serializeConnections(oss);
 
-	// export data from module (big properties)
-	for ( it = this->modules.begin(); it != this->modules.end(); it++ )
-		(*it)->serializeCreation(oss, true);
+  // export data from module (big properties)
+  for(it = this->modules.begin(); it != this->modules.end(); it++) (*it)->serializeCreation(oss, true);
 
-	return oss.str();
+  return oss.str();
 }
 
 }  // namespace movid

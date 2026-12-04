@@ -6,13 +6,13 @@
 namespace movid {
 
 class GreedyBlobTrackerModule : public AbstractBlobTrackerModule {
-public:
-	GreedyBlobTrackerModule();
+ public:
+  GreedyBlobTrackerModule();
 
-protected:
-	std::vector<int> reused;
-	virtual void trackBlobs();
-	MODULE_INTERNALS();
+ protected:
+  std::vector<int> reused;
+  virtual void trackBlobs();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

@@ -12,22 +12,22 @@ namespace movid {
 typedef Module *(*FactoryCreateCallback)();
 
 class Factory {
-public:
-	~Factory();
+ public:
+  ~Factory();
 
-	static Factory *getInstance();
-	static void init();
-	static void cleanup();
+  static Factory *getInstance();
+  static void init();
+  static void cleanup();
 
-	void registerModule(const std::string &name, FactoryCreateCallback callback);
+  void registerModule(const std::string &name, FactoryCreateCallback callback);
 
-	Module *create(const std::string &name);
-	std::vector<std::string> list();
+  Module *create(const std::string &name);
+  std::vector<std::string> list();
 
-protected:
-	Factory();
+ protected:
+  Factory();
 
-	std::map<std::string, FactoryCreateCallback> database;
+  std::map<std::string, FactoryCreateCallback> database;
 };
 
 }  // namespace movid

@@ -5,15 +5,15 @@
 
 namespace movid {
 
-class YCrCbThresholdModule : public ImageFilterModule{
-public:
-	YCrCbThresholdModule();
-	virtual void allocateBuffers();
-	virtual ~YCrCbThresholdModule();
+class YCrCbThresholdModule : public ImageFilterModule {
+ public:
+  YCrCbThresholdModule();
+  virtual void allocateBuffers();
+  virtual ~YCrCbThresholdModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
-	MODULE_INTERNALS();
+ protected:
+  void applyFilter(cv::Mat &image);
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

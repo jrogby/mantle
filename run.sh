@@ -15,6 +15,8 @@ Usage: ./run.sh [command]
   rebuild   Clean + build
   test      Build if needed, run Python integration tests via uv
   sync      Install Python deps (uv sync)
+  format    clang-format all sources in src/
+  lint      clang-tidy over src/ (uses build/compile_commands.json)
   help      Show this help
 
 Env: MOVID_PORT (default 7500)
@@ -51,6 +53,15 @@ case "$cmd" in
             && uv run python tests/integration/test_tracking_pipeline.py "$@"
         ;;
     sync)    sync_py ;;
+    format)
+        CF=$(command -v clang-format || echo /opt/homebrew/opt/llvm/bin/clang-format)
+        find src \( -name '*.cpp' -o -name '*.h' -o -name '*.mm' \) -print0 | xargs -0 "$CF" -i
+        ;;
+    lint)
+        ensure_built
+        CT=$(command -v clang-tidy || echo /opt/homebrew/opt/llvm/bin/clang-tidy)
+        find src -name '*.cpp' -print0 | xargs -0 -n 8 -P 8 "$CT" -p build --quiet "$@"
+        ;;
     help|-h|--help) usage ;;
     *) echo "Unknown command: $cmd"; usage; exit 1 ;;
 esac

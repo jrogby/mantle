@@ -10,59 +10,59 @@ namespace movid {
  * (inswapper-style ONNX model + ArcFace recognizer). See FaceSwapModule.cpp.
  */
 class FaceSwapModule : public FaceFxBase {
-public:
-	FaceSwapModule();
-	virtual ~FaceSwapModule();
-	virtual void stop();
-	virtual void notifyData(DataStream *input);
+ public:
+  FaceSwapModule();
+  virtual ~FaceSwapModule();
+  virtual void stop();
+  virtual void notifyData(DataStream *input);
 
-	void requestModelReload() { this->model_loaded = false; }
-	void requestSourceReload() { this->source_dirty = true; }
-	void applyPreset();
+  void requestModelReload() { this->model_loaded = false; }
+  void requestSourceReload() { this->source_dirty = true; }
+  void applyPreset();
 
-protected:
-	struct Target {
-		cv::Mat face;        // swapped face, aligned 128 space, 8UC3 BGR
-		cv::Mat latent;      // identity this face was swapped to (1 x 512) - redo on change
-		cv::Mat embedding;   // own ArcFace embedding (swap_people mode)
-		int frames = 0;      // frames since the face was last swapped
-		int emb_frames = 0;  // frames since the embedding was computed
-		int seen = 0;
-	};
+ protected:
+  struct Target {
+    cv::Mat face;        // swapped face, aligned 128 space, 8UC3 BGR
+    cv::Mat latent;      // identity this face was swapped to (1 x 512) - redo on change
+    cv::Mat embedding;   // own ArcFace embedding (swap_people mode)
+    int frames = 0;      // frames since the face was last swapped
+    int emb_frames = 0;  // frames since the embedding was computed
+    int seen = 0;
+  };
 
-	virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t);
-	void loadModels();
-	void loadSourceImage();
-	cv::Mat embed(const cv::Mat &frame, const Person &p);    // normalized ArcFace embedding, 1 x 512
-	cv::Mat toLatent(const cv::Mat &embedding);              // embedding * emap, normalized
-	cv::Mat swap(const cv::Mat &crop, const cv::Mat &latent); // 128x128 8UC3 BGR
+  virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t);
+  void loadModels();
+  void loadSourceImage();
+  cv::Mat embed(const cv::Mat &frame, const Person &p);      // normalized ArcFace embedding, 1 x 512
+  cv::Mat toLatent(const cv::Mat &embedding);                // embedding * emap, normalized
+  cv::Mat swap(const cv::Mat &crop, const cv::Mat &latent);  // 128x128 8UC3 BGR
 
-	OnnxModel swapper;
-	OnnxModel recognizer;
-	cv::Mat emap;            // 512 x 512, from the swapper's last initializer
-	bool model_loaded;
-	bool source_dirty;
+  OnnxModel swapper;
+  OnnxModel recognizer;
+  cv::Mat emap;  // 512 x 512, from the swapper's last initializer
+  bool model_loaded;
+  bool source_dirty;
 
-	cv::Mat source_latent;   // 1 x 512 (empty = no source yet)
-	int frame_no;
-	std::map<int, Target> targets;
-	cv::Mat paste_mask;
-	int paste_mask_key;
+  cv::Mat source_latent;  // 1 x 512 (empty = no source yet)
+  int frame_no;
+  std::map<int, Target> targets;
+  cv::Mat paste_mask;
+  int paste_mask_key;
 
-	void updateLiveSource();                                   // source = input
+  void updateLiveSource();  // source = input
 
-	DataStream *input_mask;
-	DataStream *input_src_image;   // 3: live source frame (e.g. camera FaceDetector 'source')
-	DataStream *input_src_faces;   // 4: live source faces
-	cv::Mat src_frame;
-	std::vector<Person> src_people;  // normalized
-	int src_age;                     // frames since the source frame arrived
-	int src_frames;                  // frames since the identity was last refreshed
-	cv::Mat src_embedding;           // smoothed, normalized
-	cv::Mat in_mask;
-	int in_mask_age;
+  DataStream *input_mask;
+  DataStream *input_src_image;  // 3: live source frame (e.g. camera FaceDetector 'source')
+  DataStream *input_src_faces;  // 4: live source faces
+  cv::Mat src_frame;
+  std::vector<Person> src_people;  // normalized
+  int src_age;                     // frames since the source frame arrived
+  int src_frames;                  // frames since the identity was last refreshed
+  cv::Mat src_embedding;           // smoothed, normalized
+  cv::Mat in_mask;
+  int in_mask_age;
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

@@ -2,29 +2,29 @@
 #pragma once
 
 #include "../Module.h"
-#include "OpenCVCompat.h" // OpenCV 5.x headers
+#include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 namespace movid {
 
 class DataStream;
 
 class CombineModule : public Module {
-public:
-	CombineModule();
-	virtual ~CombineModule();
+ public:
+  CombineModule();
+  virtual ~CombineModule();
 
-	virtual void notifyData(DataStream *input);
+  virtual void notifyData(DataStream *input);
 
-	void update();
+  void update();
 
-private:
-	DataStream *input1;
-	DataStream *input2;
-	DataStream *output;
-	cv::Mat*output_buffer;
-	cv::Mat*split;
+ private:
+  DataStream *input1;
+  DataStream *input2;
+  DataStream *output;
+  cv::Mat *output_buffer;
+  cv::Mat *split{};
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

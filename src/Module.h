@@ -18,20 +18,19 @@ class DataStreamInfo;
 class Pipeline;
 
 typedef struct {
-	double average_fps;
-	double average_process_time;
-	double average_wait_time;
-	double total_process_time;
-	double total_wait_time;
-	unsigned long long total_process_frame;
+  double average_fps;
+  double average_process_time;
+  double average_wait_time;
+  double total_process_time;
+  double total_wait_time;
+  unsigned long long total_process_frame;
 
-	// used for calculation of fps and update time
-	unsigned long long _process_frame;
-	double _process_time;
-	double _wait_time;
-	double _last_time;
+  // used for calculation of fps and update time
+  unsigned long long _process_frame;
+  double _process_time;
+  double _wait_time;
+  double _last_time;
 } mo_module_stats_t;
-
 
 /*! \brief Declare a new module (create all needed informations) + Log declaration
  *
@@ -40,8 +39,8 @@ typedef struct {
  * \param description Description of the module
  */
 #define MODULE_DECLARE(name, author, description) \
-	LOG_DECLARE(#name); \
-	MODULE_DECLARE_EX(name, Module, author, description);
+  LOG_DECLARE(#name);                             \
+  MODULE_DECLARE_EX(name, Module, author, description);
 
 /*! \brief Declare a new module (create all needed informations)
  *
@@ -50,415 +49,411 @@ typedef struct {
  * \param author Author of the module (native mean not external)
  * \param description Description of the module
  */
-#define MODULE_DECLARE_EX(name, module, author, description) \
-	static std::string module_name = #name; \
-	static std::string module_author = author; \
-	static std::string module_description = description; \
-	std::string name##module::getName() { return module_name; } \
-	std::string name##module::getDescription() { return module_description; } \
-	std::string name##module::getAuthor() { return module_author; } \
-	Module *factory_create_##name() { return new name##module(); }
-
+#define MODULE_DECLARE_EX(name, module, author, description)                \
+  static std::string module_name = #name;                                   \
+  static std::string module_author = author;                                \
+  static std::string module_description = description;                      \
+  std::string name##module::getName() { return module_name; }               \
+  std::string name##module::getDescription() { return module_description; } \
+  std::string name##module::getAuthor() { return module_author; }           \
+  Module *factory_create_##name() { return new name##module(); }
 
 /*! \brief Call initialization of the module (must be inserted in constructor)
  */
-#define MODULE_INIT() \
-	this->properties["id"] = new Property(Module::createId(module_name)); \
-	LOG(MO_DEBUG, "create object <" << module_name << "> with id <" \
-			   << this->property("id").asString() << ">");
+#define MODULE_INIT()                                                   \
+  this->properties["id"] = new Property(Module::createId(module_name)); \
+  LOG(MO_DEBUG, "create object <" << module_name << "> with id <" << this->property("id").asString() << ">");
 
 /*! \brief Declare needed functions for a module (must be inserted at end of a module)
  */
-#define MODULE_INTERNALS() 					\
-	public:									\
-	virtual std::string getName(); 			\
-	virtual std::string getDescription(); 	\
-	virtual std::string getAuthor();
+#define MODULE_INTERNALS()              \
+ public:                                \
+  virtual std::string getName();        \
+  virtual std::string getDescription(); \
+  virtual std::string getAuthor();
 
 enum {
-	MO_MODULE_NONE		= 0x00000000,		/*< Module have no input/output */
-	MO_MODULE_INPUT		= 0x00000001,		/*< Module have inputs */
-	MO_MODULE_OUTPUT	= 0x00000002,		/*< Module have outputs */
-	MO_MODULE_GUI       = 0x00000004,		/*< Module have a GUI */
+  MO_MODULE_NONE = 0x00000000,   /*< Module have no input/output */
+  MO_MODULE_INPUT = 0x00000001,  /*< Module have inputs */
+  MO_MODULE_OUTPUT = 0x00000002, /*< Module have outputs */
+  MO_MODULE_GUI = 0x00000004,    /*< Module have a GUI */
 };
 
 /*! \brief Base class for all modules
  */
 class Module {
-public:	
-
-	/*! \brief Instance a module
+ public:
+  /*! \brief Instance a module
 	 *
 	 * \param capabilities combine flags from MO_MODULE_*
 	 *
 	 * \return an instance of Module()
 	 */
-	Module(unsigned int capabilities);
+  Module(unsigned int capabilities);
 
-	/*! \brief Free the module
+  /*! \brief Free the module
 	 */
-	virtual ~Module();
+  virtual ~Module();
 
-	/*! \brief Declare an input (only at init time.)
+  /*! \brief Declare an input (only at init time.)
 	 */
-	void declareInput(int n, DataStream **storage, DataStreamInfo *info);
+  void declareInput(int n, DataStream **storage, DataStreamInfo *info);
 
-	/*! \brief Declare an output (only at init time.)
+  /*! \brief Declare an output (only at init time.)
 	 */
-	void declareOutput(int n, DataStream **storage, DataStreamInfo *info);
-	
-	/*! \brief Connect an input from an existing DataStream
+  void declareOutput(int n, DataStream **storage, DataStreamInfo *info);
+
+  /*! \brief Connect an input from an existing DataStream
 	 *
 	 * \param stream instance of a DataStream()
 	 * \param n index of the input to connect
 	 */
-	virtual void setInput(DataStream* stream, int n=0);
+  virtual void setInput(DataStream *stream, int n = 0);
 
-	/*! \brief Get a input data stream
+  /*! \brief Get a input data stream
 	 *
 	 * \param n index of the input to get
 	 *
 	 * \return the selected input.
 	 */
-	virtual DataStream *getInput(int n=0);
+  virtual DataStream *getInput(int n = 0);
 
-	/*! \brief Get a output data stream
+  /*! \brief Get a output data stream
 	 *
 	 * \param n index of the output to get
 	 *
 	 * \return the selected output.
 	 */
-	virtual DataStream *getOutput(int n=0);
-	
-	/*! \brief Get the input index at which the data stream is attached
+  virtual DataStream *getOutput(int n = 0);
+
+  /*! \brief Get the input index at which the data stream is attached
 	 *
 	 * \param ds datastream which is connected to the module
 	 *
 	 * \return the input index at which ds is connected, -1 if it is not connected
 	 */
-	virtual int getInputIndex(DataStream* stream);
+  virtual int getInputIndex(DataStream *stream);
 
-	/*! \brief Get the output index at which the data stream is attached
+  /*! \brief Get the output index at which the data stream is attached
 	 *
 	 * \param ds datastream which is connected to the module
 	 *
 	 * \return the output index at which ds is connected, -1 if it is not connected
 	 */
-	virtual int getOutputIndex(DataStream* stream);
+  virtual int getOutputIndex(DataStream *stream);
 
-	/*! \brief Get number of input stream
+  /*! \brief Get number of input stream
 	 */
-	virtual int getInputCount();
+  virtual int getInputCount();
 
-	/*! \brief Get number of output stream
+  /*! \brief Get number of output stream
 	 */
-	virtual int getOutputCount();
+  virtual int getOutputCount();
 
-	/*! \brief Update the type of an output
+  /*! \brief Update the type of an output
 	 */
-	virtual void setInputType(int n, const std::string& type);
+  virtual void setInputType(int n, const std::string &type);
 
-	/*! \brief Update the type of an output
+  /*! \brief Update the type of an output
 	 */
-	virtual void setOutputType(int n, const std::string& type);
+  virtual void setOutputType(int n, const std::string &type);
 
-	/*! \brief Get informations about input stream
+  /*! \brief Get informations about input stream
 	 *
 	 * \param n index of the input to get
 	 *
 	 * \return an instance of DataStreamInfo()
 	 */
-	virtual DataStreamInfo *getInputInfos(int n=0);
+  virtual DataStreamInfo *getInputInfos(int n = 0);
 
-	/*! \brief Get informations about output stream
+  /*! \brief Get informations about output stream
 	 *
 	 * \param n index of the output to get
 	 *
 	 * \return an instance of DataStreamInfo()
 	 */
-	virtual DataStreamInfo *getOutputInfos(int n=0);
+  virtual DataStreamInfo *getOutputInfos(int n = 0);
 
-	/*! \brief Start the module
+  /*! \brief Start the module
 	 */
-	virtual void start();
+  virtual void start();
 
-	/*! \brief Stop the module
+  /*! \brief Stop the module
 	 */
-	virtual void stop();
+  virtual void stop();
 
-	/*! \brief Update the module
+  /*! \brief Update the module
 	 */
-	virtual void update() = 0;
+  virtual void update() = 0;
 
-	/*! \brief Poll the module (usually, update() is called if it's not threaded.
+  /*! \brief Poll the module (usually, update() is called if it's not threaded.
 	 */
-	virtual void poll();
+  virtual void poll();
 
-	/*! \brief Lock access to the module data
+  /*! \brief Lock access to the module data
 	 */
-	virtual void lock();
+  virtual void lock();
 
-	/*! \brief Unlock access to the module data
+  /*! \brief Unlock access to the module data
 	 */
-	virtual void unlock();
+  virtual void unlock();
 
-	/*! \brief Check if the module is started
+  /*! \brief Check if the module is started
 	 *
 	 * \return true if the module is started, otherwise false
 	 */
-	virtual bool isStarted();
+  virtual bool isStarted();
 
-	/*! \brief Count the time spent in update() so far as wait time instead of processing time
+  /*! \brief Count the time spent in update() so far as wait time instead of processing time
 	 * (call right after a blocking read, e.g. a camera waiting for its next frame) */
-	void statsMarkWait();
+  void statsMarkWait();
 
-	/*! \brief True if the module processed or waited within the last max_idle seconds */
-	bool statsActive(double max_idle = 2.0);
+  /*! \brief True if the module processed or waited within the last max_idle seconds */
+  bool statsActive(double max_idle = 2.0);
 
-	/*! \brief Call from update() when it produced no frame (e.g. a source waiting
+  /*! \brief Call from update() when it produced no frame (e.g. a source waiting
 	 * for its next frame): the time counts as waiting, not as a processed frame */
-	void statsNoFrame();
+  void statsNoFrame();
 
-	/*! \brief Account the update() that just ran (internal) */
-	void statsEndUpdate();
+  /*! \brief Account the update() that just ran (internal) */
+  void statsEndUpdate();
 
-	/*! \brief Short live status shown in the GUI (e.g. recording progress); empty = none */
-	virtual std::string statusText();
+  /*! \brief Short live status shown in the GUI (e.g. recording progress); empty = none */
+  virtual std::string statusText();
 
-	/*! \brief Average processing time per frame in seconds, as shown in the GUI.
+  /*! \brief Average processing time per frame in seconds, as shown in the GUI.
 	 * Modules doing their work outside update() (e.g. on a worker thread) override it */
-	virtual double processTime();
+  virtual double processTime();
 
-	/*! \brief Bypass: the module does no processing, incoming images are passed
+  /*! \brief Bypass: the module does no processing, incoming images are passed
 	 * through unchanged to its output of the same type (modules with inputs only) */
-	bool isBypassed();
+  bool isBypassed();
 
-	/*! \brief Export (a VideoWriter records a video file): every frame is
+  /*! \brief Export (a VideoWriter records a video file): every frame is
 	 * processed by every module, frames overlap between threaded modules.
 	 * Set by the Video source. Outside export, modules work on the newest frame. */
-	static std::atomic<bool> export_mode;
-	/*! \brief Incremented when an export starts: frame bookkeeping from earlier runs is dropped */
-	static std::atomic<long> export_epoch;
+  static std::atomic<bool> export_mode;
+  /*! \brief Incremented when an export starts: frame bookkeeping from earlier runs is dropped */
+  static std::atomic<long> export_epoch;
 
-	/*! \brief Frame number of the update running on this thread (stamped on pushes) */
-	static long currentSeq();
-	static void setCurrentSeq(long seq);
+  /*! \brief Frame number of the update running on this thread (stamped on pushes) */
+  static long currentSeq();
+  static void setCurrentSeq(long seq);
 
-	/*! \brief Call from update() once the inputs are copied: upstream modules may
+  /*! \brief Call from update() once the inputs are copied: upstream modules may
 	 * then overwrite them with the next frame (otherwise marked when update() returns) */
-	void inputsCopied();
+  void inputsCopied();
 
-	/*! \brief Deliver data from an input stream: notifyData(), or the pass-through when bypassed (internal) */
-	void receiveData(DataStream *source);
+  /*! \brief Deliver data from an input stream: notifyData(), or the pass-through when bypassed (internal) */
+  void receiveData(DataStream *source);
 
-	/*! \brief Progress of a finite job (0..1), negative when there is none */
-	virtual double progress();
+  /*! \brief Progress of a finite job (0..1), negative when there is none */
+  virtual double progress();
 
-	/*! \brief Check if the module is an internal module
+  /*! \brief Check if the module is an internal module
 	 *
 	 * \return true if the module is an internal one.
 	 */
-	virtual bool isInternal();
+  virtual bool isInternal();
 
-	/*! \brief Get a property from the module
+  /*! \brief Get a property from the module
 	 * If the property not exist, it will be automaticly created
 	 *
 	 * \param name name of the property to lookup
 	 *
 	 * \return return the reference of the property
 	 */
-	Property &property(std::string name);
+  Property &property(std::string name);
 
-	/*! \brief Get all properties
+  /*! \brief Get all properties
 	 */
-	std::map<std::string, Property*> &getProperties();
+  std::map<std::string, Property *> &getProperties();
 
-	/*! \brief Get capabilities flags
+  /*! \brief Get capabilities flags
 	 */
-	unsigned int getCapabilities();
+  unsigned int getCapabilities();
 
-	/*! \brief Get the name of the module
+  /*! \brief Get the name of the module
 	 */
-	virtual std::string getName() = 0;
+  virtual std::string getName() = 0;
 
-	/*! \brief Get the description of the module
+  /*! \brief Get the description of the module
 	 */
-	virtual std::string getDescription() = 0;
+  virtual std::string getDescription() = 0;
 
-	/*! \brief Get the author of the module
+  /*! \brief Get the author of the module
 	 */
-	virtual std::string getAuthor() = 0;
+  virtual std::string getAuthor() = 0;
 
-	/*! \brief Show on console all information on the module
+  /*! \brief Show on console all information on the module
 	 */
-	void describe();
+  void describe();
 
-	/*! \brief Get last error message, once called, it will reset the error state
+  /*! \brief Get last error message, once called, it will reset the error state
 	 */
-	virtual std::string getLastError();
+  virtual std::string getLastError();
 
-	/*! \brief Indicate if the module have an error
+  /*! \brief Indicate if the module have an error
 	 */
-	virtual bool haveError();
+  virtual bool haveError();
 
-	/*! \brief Check if the module need to be updated
+  /*! \brief Check if the module need to be updated
 	 */
-	bool needUpdate(bool lock=false);
+  bool needUpdate(bool lock = false);
 
-	/*! \brief Export setup of the module to a file
+  /*! \brief Export setup of the module to a file
 	 */
-	virtual bool serializeCreation(std::ostringstream &oss, bool do_data);
+  virtual bool serializeCreation(std::ostringstream &oss, bool do_data);
 
-	/*! \brief Export connections of the module to a file
+  /*! \brief Export connections of the module to a file
 	 */
-	virtual bool serializeConnections(std::ostringstream &oss);
+  virtual bool serializeConnections(std::ostringstream &oss);
 
-	/*! \brief Receive some feedback on the configuration ui
+  /*! \brief Receive some feedback on the configuration ui
 	 */
-	virtual void guiFeedback(const std::string &type, double x, double y);
+  virtual void guiFeedback(const std::string &type, double x, double y);
 
-	/*! \brief Build the gui
+  /*! \brief Build the gui
 	 */
-	virtual void guiBuild();
+  virtual void guiBuild();
 
-	/*! \brief Get instruction about how to draw the GUI
+  /*! \brief Get instruction about how to draw the GUI
 	 */
-	std::vector<std::string> &getGui();
+  std::vector<std::string> &getGui();
 
-	/*! \brief Notify gui to rebuild itself
+  /*! \brief Notify gui to rebuild itself
 	 */
-	void notifyGui();
+  void notifyGui();
 
-	/*! \brief Module statistics
+  /*! \brief Module statistics
 	 */
-	mo_module_stats_t stats;
+  mo_module_stats_t stats{};
 
-	/*! \brief Cached 'bypass' property (set by its callback) */
-	std::atomic<bool> bypass{false};
-	
-private:
-	/*! \brief Capabilities flags
+  /*! \brief Cached 'bypass' property (set by its callback) */
+  std::atomic<bool> bypass{false};
+
+ private:
+  /*! \brief Capabilities flags
 	 */
-	unsigned int capabilities;
+  unsigned int capabilities;
 
-	/*! \brief Boolean to store if the module is started or not
+  /*! \brief Boolean to store if the module is started or not
 	 */
-	bool is_started;
+  bool is_started;
 
-	/*! \brief Indicate if error exist on module
+  /*! \brief Indicate if error exist on module
 	 */
-	bool is_error;
+  bool is_error;
 
-	/*! \brief Store the last error message
+  /*! \brief Store the last error message
 	 */
-	std::string error_msg;
+  std::string error_msg;
 
-	/*! \brief Store the thread instance if it's used
+  /*! \brief Store the thread instance if it's used
 	 */
-	Thread *thread;
+  Thread *thread;
 
-	/*! \brief Boolean to indicate if we use thread or not
+  /*! \brief Boolean to indicate if we use thread or not
 	 */
-	bool use_thread;
+  bool use_thread;
 
-	/*! \brief Boolean to known if we need to call update or not
+  /*! \brief Boolean to known if we need to call update or not
 	 */
-	bool need_update;
+  bool need_update;
 
-	/*! \brief Export scheduling, see runUpdate() */
-	void runUpdate(bool threaded);
-	bool inputsInSync(long &seq);
-	bool outputsConsumed(bool wait);
-	std::mutex defer_mtx;
-	bool in_update;
-	bool inputs_marked;
-	long run_seq;        // frame of the running / last update
-	long last_run_seq;
-	long seq_epoch;
-	std::vector<DataStream*> deferred;   // data that arrived during update()
+  /*! \brief Export scheduling, see runUpdate() */
+  void runUpdate(bool threaded);
+  bool inputsInSync(long &seq);
+  bool outputsConsumed(bool wait);
+  std::mutex defer_mtx;
+  bool in_update;
+  bool inputs_marked;
+  long run_seq;  // frame of the running / last update
+  long last_run_seq;
+  long seq_epoch;
+  std::vector<DataStream *> deferred;  // data that arrived during update()
 
-	/*! \brief Pass-through buffers per output index (cv::Mat*), see receiveData() */
-	std::map<int, void*> bypass_bufs;
+  /*! \brief Pass-through buffers per output index (cv::Mat*), see receiveData() */
+  std::map<int, void *> bypass_bufs;
 
-	/*! \brief update() reported that it produced no frame */
-	bool stats_noframe;
+  /*! \brief update() reported that it produced no frame */
+  bool stats_noframe;
 
-	/*! \brief Boolean to known if the gui must be rebuild
+  /*! \brief Boolean to known if the gui must be rebuild
 	 */
-	bool need_gui_build;
+  bool need_gui_build;
 
-	/*! \brief Mutex to protect part of the module
+  /*! \brief Mutex to protect part of the module
 	 */
-	pt::mutex *mtx;
+  pt::mutex *mtx;
 
-	/*! \brief Trigger to awake the thread
+  /*! \brief Trigger to awake the thread
 	 */
-	pt::trigger *thread_trigger;
+  pt::trigger *thread_trigger;
 
-protected:
-
-	/*! \brief Pipeline that own the module
+ protected:
+  /*! \brief Pipeline that own the module
 	 */
-	Module *owner;
+  Module *owner;
 
-	/*! \brief Indicate if the module is internal to movid
+  /*! \brief Indicate if the module is internal to movid
 	 *         and must not be exported.
 	 */
-	bool is_internal;
+  bool is_internal;
 
-	/*! \brief Call it if you want to notify to call update()
+  /*! \brief Call it if you want to notify to call update()
 	 */
-	virtual void notifyUpdate();
+  virtual void notifyUpdate();
 
-	/*! \brief Input mapping
+  /*! \brief Input mapping
 	 */
-	std::map<int, DataStream **> input_map;
+  std::map<int, DataStream **> input_map;
 
-	/*! \brief Output mapping
+  /*! \brief Output mapping
 	 */
-	std::map<int, DataStream **> output_map;
+  std::map<int, DataStream **> output_map;
 
-	/*! \brief Input informations
+  /*! \brief Input informations
 	 */
-	std::map<int, DataStreamInfo*> input_infos;
+  std::map<int, DataStreamInfo *> input_infos;
 
-	/*! \brief Output informations
+  /*! \brief Output informations
 	 */
-	std::map<int, DataStreamInfo*> output_infos;
+  std::map<int, DataStreamInfo *> output_infos;
 
-	/*! \brief Properties storage
+  /*! \brief Properties storage
 	 */
-	std::map<std::string, Property*> properties;
+  std::map<std::string, Property *> properties;
 
-	/*! \brief Indicate if the module is a pipeline
+  /*! \brief Indicate if the module is a pipeline
 	 *
 	 * \return true if it's a pipeline, otherwise false
 	 */
-	virtual bool isPipeline();
+  virtual bool isPipeline();
 
-	/*! \brief Notify the module that an input data stream have been updated
+  /*! \brief Notify the module that an input data stream have been updated
 	 *
 	 * \param source instance of the updated data stream
 	 */
-	virtual void notifyData(DataStream *source);
+  virtual void notifyData(DataStream *source);
 
-	/*! \brief Set the error state on the class
+  /*! \brief Set the error state on the class
 	 */
-	void setError(const std::string &msg);
+  void setError(const std::string &msg);
 
-	/*! \brief Create a uniq id for the instance of the class
+  /*! \brief Create a uniq id for the instance of the class
 	 *
 	 * \param base name of the class to use it
 	 */
-	static std::string createId(std::string base);
+  static std::string createId(std::string base);
 
-	/*! \brief Storage for GUI instruction
+  /*! \brief Storage for GUI instruction
 	 */
-	std::vector<std::string> gui;
+  std::vector<std::string> gui;
 
-	friend class DataStream;
-	friend class Pipeline;
-	friend void _thread_process(Thread *thread);
+  friend class DataStream;
+  friend class Pipeline;
+  friend void _thread_process(Thread *thread);
 };
 
 }  // namespace movid

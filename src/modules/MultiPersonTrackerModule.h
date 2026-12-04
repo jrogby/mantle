@@ -10,16 +10,16 @@ namespace movid {
  * See MultiPersonTrackerModule.cpp for outputs and data fields.
  */
 class MultiPersonTrackerModule : public FaceTrackerBase {
-public:
-	MultiPersonTrackerModule();
-	virtual ~MultiPersonTrackerModule();
+ public:
+  MultiPersonTrackerModule();
+  virtual ~MultiPersonTrackerModule();
 
-protected:
-	virtual Face::TrackerConfig readConfig();
-	virtual void publish(const std::vector<const Face::TrackedFace *> &people, const cv::Size &frame);
-	virtual std::string markerTitle() { return "People"; }
+ protected:
+  virtual Face::TrackerConfig readConfig();
+  virtual void publish(const std::vector<const Face::TrackedFace *> &people, const cv::Size &frame);
+  virtual std::string markerTitle() { return "People"; }
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

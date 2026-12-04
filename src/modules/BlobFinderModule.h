@@ -7,19 +7,19 @@
 
 namespace movid {
 
-class BlobFinderModule : public ImageFilterModule{
-public:
-	BlobFinderModule();
-	virtual ~BlobFinderModule();
+class BlobFinderModule : public ImageFilterModule {
+ public:
+  BlobFinderModule();
+  virtual ~BlobFinderModule();
 
-protected:
-	void clearBlobs();
-	void applyFilter(cv::Mat &image);
+ protected:
+  void clearBlobs();
+  void applyFilter(cv::Mat &image);
 
-	DataGenericList *blobs;
-	DataStream *output_data;
+  DataGenericList *blobs;
+  DataStream *output_data;
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

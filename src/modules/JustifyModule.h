@@ -5,21 +5,21 @@
 
 namespace movid {
 
-class JustifyModule : public Module{
-public:
-	JustifyModule();
-	virtual ~JustifyModule();
+class JustifyModule : public Module {
+ public:
+  JustifyModule();
+  virtual ~JustifyModule();
 
-	virtual void notifyData(DataStream *input);
+  virtual void notifyData(DataStream *input);
 
-	void update();
+  void update();
 
-private:
-	DataStream *input;
-	DataStream *output;
-	DataGenericList blobs;
+ private:
+  DataStream *input;
+  DataStream *output;
+  DataGenericList blobs;
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

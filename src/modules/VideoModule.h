@@ -8,51 +8,54 @@
 namespace movid {
 
 class VideoModule : public Module {
-public:
-	VideoModule();
-	virtual ~VideoModule();
+ public:
+  VideoModule();
+  virtual ~VideoModule();
 
-	virtual void start();
-	virtual void stop();
-	virtual void update();
-	virtual void poll();
-	bool openVideo();   // (re)open 'filename'; false if it cannot be played
+  virtual void start();
+  virtual void stop();
+  virtual void update();
+  virtual void poll();
+  bool openVideo();  // (re)open 'filename'; false if it cannot be played
 
-	// for VideoWriter's audio pass-through
-	std::string playingFile() const { return this->playing; }
-	double positionSeconds() const { return this->pos_sec; }   // of the last pushed frame
-	double sourceFps() const { return this->src_fps; }
+  // for VideoWriter's audio pass-through
+  std::string playingFile() const { return this->playing; }
+  double positionSeconds() const { return this->pos_sec; }  // of the last pushed frame
+  double sourceFps() const { return this->src_fps; }
 
-	// export (a VideoWriter records this pipeline): every frame is processed
-	// and recorded, frames overlap in the pipeline (see Module::export_mode)
-	// up to a few frames ahead of the writer, and the video does not loop.
-	void frameRecorded(long seq) { long c = this->recorded_seq; while ( seq > c && !this->recorded_seq.compare_exchange_weak(c, seq) ) {} }
-	bool allRecorded() const { return this->recorded_seq >= this->pos_frame; }
-	bool ended() const { return this->at_end; }
-	long frameCount() const { return this->numframes; }
-	long framePos() const { return this->pos_frame; }   // 1-based index of the last pushed frame
+  // export (a VideoWriter records this pipeline): every frame is processed
+  // and recorded, frames overlap in the pipeline (see Module::export_mode)
+  // up to a few frames ahead of the writer, and the video does not loop.
+  void frameRecorded(long seq) {
+    long c = this->recorded_seq;
+    while(seq > c && !this->recorded_seq.compare_exchange_weak(c, seq)) {}
+  }
+  bool allRecorded() const { return this->recorded_seq >= this->pos_frame; }
+  bool ended() const { return this->at_end; }
+  long frameCount() const { return this->numframes; }
+  long framePos() const { return this->pos_frame; }  // 1-based index of the last pushed frame
 
-	virtual std::string statusText();
-	virtual double progress();
+  virtual std::string statusText();
+  virtual double progress();
 
-private:
-	DataStream *stream;
-	bool exportRunning();   // a VideoWriter in this pipeline is recording
+ private:
+  DataStream *stream;
+  bool exportRunning();  // a VideoWriter in this pipeline is recording
 
-	std::atomic<long> numframes{0};
-	cv::VideoCapture *video;
-	std::atomic<double> pos_sec{0};
-	std::atomic<long> pos_frame{0};
-	std::atomic<long> recorded_seq{0};   // last frame the writer received
-	std::atomic<bool> at_end{false};
-	std::atomic<bool> exporting{false};
-	double pushed_at;    // time of the last push (export timeout)
-	double next_due;     // real-time playback: time the next frame is due
-	std::atomic<double> src_fps{0};
-	std::string playing;
-	cv::Mat frame;   // must outlive update(): the stream holds a pointer to it
+  std::atomic<long> numframes{0};
+  cv::VideoCapture *video;
+  std::atomic<double> pos_sec{0};
+  std::atomic<long> pos_frame{0};
+  std::atomic<long> recorded_seq{0};  // last frame the writer received
+  std::atomic<bool> at_end{false};
+  std::atomic<bool> exporting{false};
+  double pushed_at;  // time of the last push (export timeout)
+  double next_due;   // real-time playback: time the next frame is due
+  std::atomic<double> src_fps{0};
+  std::string playing;
+  cv::Mat frame;  // must outlive update(): the stream holds a pointer to it
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

@@ -5,14 +5,14 @@
 
 namespace movid {
 
-class AmplifyModule : public ImageFilterModule{
-public:
-	AmplifyModule();
-	virtual ~AmplifyModule();
+class AmplifyModule : public ImageFilterModule {
+ public:
+  AmplifyModule();
+  virtual ~AmplifyModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
-	MODULE_INTERNALS();
+ protected:
+  void applyFilter(cv::Mat &image);
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

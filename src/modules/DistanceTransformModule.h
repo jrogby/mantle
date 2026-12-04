@@ -5,21 +5,21 @@
 
 namespace movid {
 
-class DistanceTransformModule : public ImageFilterModule{
-public:
-	DistanceTransformModule();
-	virtual ~DistanceTransformModule();
+class DistanceTransformModule : public ImageFilterModule {
+ public:
+  DistanceTransformModule();
+  virtual ~DistanceTransformModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
-	void allocateBuffers();
-	int toCvType(const std::string&);
-	int toCvMaskSize(const std::string&);
-	int width, height;
-	cv::Mat* converted;
-	cv::Mat* dist;
+ protected:
+  void applyFilter(cv::Mat& image);
+  void allocateBuffers();
+  int toCvType(const std::string&);
+  int toCvMaskSize(const std::string&);
+  int width{}, height{};
+  cv::Mat* converted{};
+  cv::Mat* dist{};
 
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

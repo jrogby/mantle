@@ -11,32 +11,28 @@
 namespace movid {
 
 void setDockIcon(bool visible) {
-	@autoreleasepool {
-		if ( NSApp == nil ) {
-			if ( visible )
-				return;   // highgui creates the app with its first window
-			[NSApplication sharedApplication];
-		}
-		[NSApp setActivationPolicy:(visible ? NSApplicationActivationPolicyRegular
-		                                    : NSApplicationActivationPolicyAccessory)];
-	}
+  @autoreleasepool {
+    if(NSApp == nil) {
+      if(visible) return;  // highgui creates the app with its first window
+      [NSApplication sharedApplication];
+    }
+    [NSApp setActivationPolicy:(visible ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory)];
+  }
 }
 
 bool getWindowContentSize(const std::string &title, int &width, int &height) {
-	@autoreleasepool {
-		if ( NSApp == nil )
-			return false;
-		NSString *t = [NSString stringWithUTF8String:title.c_str()];
-		for ( NSWindow *w in [NSApp windows] ) {
-			if ( ![[w title] isEqualToString:t] )
-				continue;
-			NSRect r = [[w contentView] frame];
-			width = (int) r.size.width;
-			height = (int) r.size.height;
-			return width > 0 && height > 0;
-		}
-	}
-	return false;
+  @autoreleasepool {
+    if(NSApp == nil) return false;
+    NSString *t = [NSString stringWithUTF8String:title.c_str()];
+    for(NSWindow *w in [NSApp windows]) {
+      if(![[w title] isEqualToString:t]) continue;
+      NSRect r = [[w contentView] frame];
+      width = (int)r.size.width;
+      height = (int)r.size.height;
+      return width > 0 && height > 0;
+    }
+  }
+  return false;
 }
 
 }  // namespace movid

@@ -5,21 +5,21 @@
 
 namespace movid {
 
-class MaskModule : public ImageFilterModule{
-public:
-	MaskModule();
-	virtual ~MaskModule();
+class MaskModule : public ImageFilterModule {
+ public:
+  MaskModule();
+  virtual ~MaskModule();
 
-	void reloadMask();
+  void reloadMask();
 
-	bool save_data;
-	
-protected:
-	cv::Mat* mask_buffer;
+  bool save_data;
 
-	void applyFilter(cv::Mat &image);
+ protected:
+  cv::Mat* mask_buffer;
 
-	MODULE_INTERNALS();
+  void applyFilter(cv::Mat& image);
+
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

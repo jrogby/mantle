@@ -5,15 +5,15 @@
 
 namespace movid {
 
-class GrayScaleModule : public ImageFilterModule{
-public:
-	GrayScaleModule();
-	virtual ~GrayScaleModule();
+class GrayScaleModule : public ImageFilterModule {
+ public:
+  GrayScaleModule();
+  virtual ~GrayScaleModule();
 
-protected:
-	void applyFilter(cv::Mat &image);
-	void allocateBuffers();
-	MODULE_INTERNALS();
+ protected:
+  void applyFilter(cv::Mat &image);
+  void allocateBuffers();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

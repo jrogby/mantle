@@ -1,0 +1,18 @@
+# Movid C++ style. Format: ./run.sh format (src/ only, never contrib/).
+BasedOnStyle: Google
+IndentWidth: 2
+ColumnLimit: 140
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+  AfterControlStatements: false   # if( for( while( switch(
+  AfterFunctionDefinitionName: false
+  AfterFunctionDeclarationName: false
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortFunctionsOnASingleLine: All
+AllowShortBlocksOnASingleLine: Always
+AccessModifierOffset: -1
+SortIncludes:
+  Enabled: false
+ReflowComments: Never
+AlignTrailingComments: true
+DerivePointerAlignment: true

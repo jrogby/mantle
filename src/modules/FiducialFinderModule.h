@@ -10,21 +10,21 @@ namespace movid {
 #define MAX_FIDUCIALS 512
 
 class FiducialFinderModule : public ImageFilterModule {
-public:
-	FiducialFinderModule();
-	virtual ~FiducialFinderModule();
-	
-protected:
-	DataGenericList fiducials;
-	DataStream *output_data;
-	
-	void applyFilter(cv::Mat &image);
-	void allocateBuffers();
-	void clearFiducials();
+ public:
+  FiducialFinderModule();
+  virtual ~FiducialFinderModule();
 
-	void *internal;
+ protected:
+  DataGenericList fiducials;
+  DataStream *output_data;
 
-	MODULE_INTERNALS();
+  void applyFilter(cv::Mat &image);
+  void allocateBuffers();
+  void clearFiducials();
+
+  void *internal;
+
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

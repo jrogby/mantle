@@ -1,7 +1,7 @@
 
 #pragma once
 
-#include "OpenCVCompat.h" // OpenCV 5.x headers
+#include "OpenCVCompat.h"  // OpenCV 5.x headers
 #include "../Module.h"
 
 namespace movid {
@@ -9,22 +9,21 @@ namespace movid {
 class DataStream;
 
 class ImageModule : public Module {
-public:
-	ImageModule(); 
-	virtual ~ImageModule();
+ public:
+  ImageModule();
+  virtual ~ImageModule();
 
-	void start();
-	void stop();
-	void update();
+  void start();
+  void stop();
+  void update();
 
-	void reloadImage();
+  void reloadImage();
 
-private:
-	cv::Mat*image;
-	DataStream *stream;
+ private:
+  cv::Mat *image;
+  DataStream *stream;
 
-
-	MODULE_INTERNALS();
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid

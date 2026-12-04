@@ -11,7 +11,6 @@
 #include <getopt.h>
 #endif
 
-
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/queue.h>
@@ -34,7 +33,7 @@
 #include <dirent.h>
 
 // opencv (for cvWaitKey)
-#include "OpenCVCompat.h" // OpenCV 5.x headers
+#include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 // JSON - using system cJSON library
 #include <cjson/cJSON.h>
@@ -59,18 +58,18 @@
 
 using namespace movid;
 
-#define MO_DAEMON	"movid"
-#define MO_GUIDIR	"gui/html"
-#define MO_VERSION	"0.2"
-#define MO_SLOTMAX	10
-#define MO_SLOTDIR	"presets/slots/slot-"
-#define MO_SLOTEXT	".txt"
+#define MO_DAEMON "movid"
+#define MO_GUIDIR "gui/html"
+#define MO_VERSION "0.2"
+#define MO_SLOTMAX 10
+#define MO_SLOTDIR "presets/slots/slot-"
+#define MO_SLOTEXT ".txt"
 
 LOG_DECLARE("App");
 
-static Pipeline *pipeline = NULL;
+static Pipeline *pipeline = nullptr;
 static bool want_quit = false;
-static struct event_base *base = NULL;
+static struct event_base *base = nullptr;
 static bool config_detach = false;
 static bool config_syslog = false;
 static bool config_httpserver = true;
@@ -79,1058 +78,1010 @@ static bool test_mode = false;
 static std::string config_pipelinefn = "";
 static std::string config_guidir = MO_GUIDIR;
 static std::string config_pidfile = "/var/run/movid.pid";
-static struct evhttp *server = NULL;
-namespace movid { int g_config_delay = 5; }
+static struct evhttp *server = nullptr;
+namespace movid {
+int g_config_delay = 5;
+}
 
 char *strsep(char **stringp, const char *delim) {
-	char *s = *stringp;
-	char *e;
-	if (!s)
-		return NULL;
-	e = strpbrk(s, delim);
-	if (e)
-		*e++ = '\0';
-	*stringp = e;
-	return s;
+  char *s = *stringp;
+  char *e = nullptr;
+  if(!s) return nullptr;
+  e = strpbrk(s, delim);
+  if(e) *e++ = '\0';
+  *stringp = e;
+  return s;
 }
 
 class otStreamModule : public Module {
-public:
-	otStreamModule() : Module(MO_MODULE_INPUT) {
-		this->is_internal = true;
-		this->input = new DataStream("stream");
-		this->output_buffer = NULL;
-	this->properties["id"] = new Property(Module::createId("WebStream"));
-	this->properties["scale"] = new Property(1);
-	this->declareInput(0, &this->input, new DataStreamInfo(
-		"stream", "cv::Mat", "Image to stream on webbrowser"));
-	// FIXME: silence error message that's printed when a module in the web gui
-//		  is clicked that doesn't output cv::Mat images
-}	void stop() {
-	if ( this->output_buffer != NULL ) {
-		delete this->output_buffer;
-		this->output_buffer = NULL;
-	}
-	Module::stop();
-}	void notifyData(DataStream *source) {
-		// buffer is (re)allocated in copy() on the web thread, under the stream lock
-	}
+ public:
+  otStreamModule() : Module(MO_MODULE_INPUT) {
+    this->is_internal = true;
+    this->input = new DataStream("stream");
+    this->output_buffer = nullptr;
+    this->properties["id"] = new Property(Module::createId("WebStream"));
+    this->properties["scale"] = new Property(1);
+    this->declareInput(0, &this->input, new DataStreamInfo("stream", "cv::Mat", "Image to stream on webbrowser"));
+    // FIXME: silence error message that's printed when a module in the web gui
+    //		  is clicked that doesn't output cv::Mat images
+  }
+  void stop() override {
+    if(this->output_buffer != nullptr) {
+      delete this->output_buffer;
+      this->output_buffer = nullptr;
+    }
+    Module::stop();
+  }
+  void notifyData(DataStream *source) override {
+    // buffer is (re)allocated in copy() on the web thread, under the stream lock
+  }
 
-	bool copy() {
-		cv::Mat *src;
-		if ( this->input == NULL )
-			return false;
-		this->input->lock();
-		src = static_cast<cv::Mat*>(this->input->getData());
-		if ( src == NULL || src->empty() ) {
-			this->input->unlock();
-			return false;
-		}
-		int scale = std::max(1, (int) this->property("scale").asInteger());
-		cv::Size size(std::max(1, src->cols / scale), std::max(1, src->rows / scale));
-		if ( this->output_buffer == NULL || this->output_buffer->type() != src->type() || this->output_buffer->size() != size ) {
-			delete this->output_buffer;
-			this->output_buffer = new cv::Mat(size, src->type());
-		}
-		if ( this->property("scale").asInteger() == 1 )
-			src->copyTo(*this->output_buffer);
-		else
-			cv::resize(*src, *this->output_buffer, this->output_buffer->size());
-		this->input->unlock();
-		return true;
-	}
+  bool copy() {
+    cv::Mat *src = nullptr;
+    if(this->input == nullptr) return false;
+    this->input->lock();
+    src = static_cast<cv::Mat *>(this->input->getData());
+    if(src == nullptr || src->empty()) {
+      this->input->unlock();
+      return false;
+    }
+    int scale = std::max(1, (int)this->property("scale").asInteger());
+    cv::Size size(std::max(1, src->cols / scale), std::max(1, src->rows / scale));
+    if(this->output_buffer == nullptr || this->output_buffer->type() != src->type() || this->output_buffer->size() != size) {
+      delete this->output_buffer;
+      this->output_buffer = new cv::Mat(size, src->type());
+    }
+    if(this->property("scale").asInteger() == 1)
+      src->copyTo(*this->output_buffer);
+    else
+      cv::resize(*src, *this->output_buffer, this->output_buffer->size());
+    this->input->unlock();
+    return true;
+  }
 
-	virtual void update() {}
-	virtual std::string getName() { return "Stream"; }
-	virtual std::string getDescription() { return ""; }
-	virtual std::string getAuthor() { return ""; }
+  void update() override {}
+  std::string getName() override { return "Stream"; }
+  std::string getDescription() override { return ""; }
+  std::string getAuthor() override { return ""; }
 
-	DataStream *input;
-	cv::Mat* output_buffer;
+  DataStream *input;
+  cv::Mat *output_buffer;
 };
 
 struct chunk_req_state {
-	struct evhttp_request *req;
-	otStreamModule *stream;
-	int i;
-	bool closed;
-	int delay;
-	std::string module_id;
-	int idx;
-	bool from_input;      // sink module (e.g. ImageDisplay): stream what it receives
-	DataStream *source;
+  struct evhttp_request *req{};
+  otStreamModule *stream{};
+  int i{};
+  bool closed{};
+  int delay{};
+  std::string module_id;
+  int idx{};
+  bool from_input{};  // sink module (e.g. ImageDisplay): stream what it receives
+  DataStream *source{};
 };
 
 // the watched module may have been deleted (preset load, pipeline clear...)
 static bool stream_source_alive(struct chunk_req_state *state) {
-	Module *m = pipeline->getModuleById(state->module_id);
-	if ( m == NULL )
-		return false;
-	if ( state->from_input )
-		return state->idx < m->getInputCount() && m->getInput(state->idx) == state->source;
-	return state->idx < m->getOutputCount() && m->getOutput(state->idx) == state->source;
+  Module *m = pipeline->getModuleById(state->module_id);
+  if(m == nullptr) return false;
+  if(state->from_input) return state->idx < m->getInputCount() && m->getInput(state->idx) == state->source;
+  return state->idx < m->getOutputCount() && m->getOutput(state->idx) == state->source;
 }
 
 static void stream_free(struct chunk_req_state *state) {
-	if ( stream_source_alive(state) )
-		state->stream->setInput(NULL);
-	else
-		state->stream->input = NULL;   // source already freed: don't touch it
-	delete state->stream;
-	delete state;
+  if(stream_source_alive(state))
+    state->stream->setInput(nullptr);
+  else
+    state->stream->input = nullptr;  // source already freed: don't touch it
+  delete state->stream;
+  delete state;
 }
 
-
-static void signal_term(int signal) {
-	want_quit = true;
-}
+static void signal_term(int signal) { want_quit = true; }
 
 //
 // WEB CALLBACKS
 //
 
 void web_json(struct evhttp_request *req, cJSON *root) {
-	struct evbuffer *evb = evbuffer_new();
-	char *out;
+  struct evbuffer *evb = evbuffer_new();
+  char *out = nullptr;
 
-	out = cJSON_Print(root);
-	cJSON_Delete(root);
+  out = cJSON_Print(root);
+  cJSON_Delete(root);
 
-	evbuffer_add(evb, out, strlen(out));
-	evhttp_add_header(req->output_headers, "Content-Type", "application/json");
-	evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
-	evbuffer_free(evb);
+  evbuffer_add(evb, out, strlen(out));
+  evhttp_add_header(req->output_headers, "Content-Type", "application/json");
+  evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
+  evbuffer_free(evb);
 
-	free(out);
+  free(out);
 }
 
-void web_message(struct evhttp_request *req, const char *message, int success=1) {
-	cJSON *root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", success);
-	cJSON_AddStringToObject(root, "message", message);
-	web_json(req, root);
+void web_message(struct evhttp_request *req, const char *message, int success = 1) {
+  cJSON *root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", success);
+  cJSON_AddStringToObject(root, "message", message);
+  web_json(req, root);
 }
 
-void web_error(struct evhttp_request *req, const char* message) {
-	return web_message(req, message, 0);
-}
+void web_error(struct evhttp_request *req, const char *message) { return web_message(req, message, 0); }
 
-void web_status(struct evhttp_request *req, void *arg) {
-	web_message(req, "ok");
-}
+void web_status(struct evhttp_request *req, void *arg) { web_message(req, "ok"); }
 
 static void web_pipeline_stream_close(struct evhttp_connection *conn, void *arg) {
-	struct chunk_req_state *state = static_cast<chunk_req_state*>(arg);
-	state->closed = true;
+  struct chunk_req_state *state = static_cast<chunk_req_state *>(arg);
+  state->closed = true;
 }
 
 static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
-	struct evbuffer *evb = NULL;
-	struct chunk_req_state *state = static_cast<chunk_req_state*>(arg);
-	struct timeval when = { 0, 0 };
-	long unsigned int outlen;
-	std::vector<uchar>outbuf;
-	std::vector<int> params;
-	cv::Mat* img;
-	bool convert = false;
+  struct evbuffer *evb = nullptr;
+  struct chunk_req_state *state = static_cast<chunk_req_state *>(arg);
+  struct timeval when = {0, 0};
+  long unsigned int outlen = 0;
+  std::vector<uchar> outbuf;
+  std::vector<int> params;
+  cv::Mat *img = nullptr;
+  bool convert = false;
 
-	when.tv_usec = state->delay * 1000;
+  when.tv_usec = state->delay * 1000;
 
-	// stream is closed, clean the state.
-	if ( state->closed ) {
-		stream_free(state);
-		return;
-	}
+  // stream is closed, clean the state.
+  if(state->closed) {
+    stream_free(state);
+    return;
+  }
 
-	// source module gone: end the stream (the browser reconnects to the new one)
-	if ( !stream_source_alive(state) ) {
-		evhttp_connection_set_closecb(state->req->evcon, NULL, NULL);
-		evhttp_send_reply_end(state->req);
-		stream_free(state);
-		return;
-	}
+  // source module gone: end the stream (the browser reconnects to the new one)
+  if(!stream_source_alive(state)) {
+    evhttp_connection_set_closecb(state->req->evcon, nullptr, nullptr);
+    evhttp_send_reply_end(state->req);
+    stream_free(state);
+    return;
+  }
 
-	// nothing to copy, schedule the next event
-	if ( !state->stream->copy() )
-		goto stream_trickle_end;
+  // nothing to copy, schedule the next event
+  if(!state->stream->copy()) goto stream_trickle_end;
 
-	// convert the image from BRG to RGB
-	img = state->stream->output_buffer;
-	if ( img == NULL ) {
-		LOG(MO_ERROR, "stream: output_buffer is null !");
-		goto stream_trickle_end;
-	}
+  // convert the image from BRG to RGB
+  img = state->stream->output_buffer;
+  if(img == nullptr) {
+    LOG(MO_ERROR, "stream: output_buffer is null !");
+    goto stream_trickle_end;
+  }
 
-	// imencode takes BGR, like the pipeline: no channel swap
-	// if the depth is not CV_8U, create a temporary image, and convert to 8 bytes depth
-	if ( img->depth() != CV_8U ) {
-		convert = true;
-		cv::Mat* temp_img = new cv::Mat(img->size(), CV_8UC(img->channels()));
-		if ( temp_img == NULL ) {
-			LOG(MO_ERROR, "stream: unable to create a new image");
-			goto stream_trickle_end;
-		}
-		state->stream->output_buffer->convertTo(*temp_img, CV_8U, 255, 0);
-		img = temp_img;
-	}
+  // imencode takes BGR, like the pipeline: no channel swap
+  // if the depth is not CV_8U, create a temporary image, and convert to 8 bytes depth
+  if(img->depth() != CV_8U) {
+    convert = true;
+    cv::Mat *temp_img = new cv::Mat(img->size(), CV_8UC(img->channels()));
+    if(temp_img == nullptr) {
+      LOG(MO_ERROR, "stream: unable to create a new image");
+      goto stream_trickle_end;
+    }
+    state->stream->output_buffer->convertTo(*temp_img, CV_8U, 255, 0);
+    img = temp_img;
+  }
 
-	// convert the image to JPEG
-	params.push_back(cv::IMWRITE_JPEG_QUALITY);
-	params.push_back(100);
-	cv::imencode(".jpg", *img, outbuf, params);
-	outlen = outbuf.size();
+  // convert the image to JPEG
+  params.push_back(cv::IMWRITE_JPEG_QUALITY);
+  params.push_back(100);
+  cv::imencode(".jpg", *img, outbuf, params);
+  outlen = outbuf.size();
 
-	// release temporary image if created
-	if ( convert )
-		delete img;
+  // release temporary image if created
+  if(convert) delete img;
 
-	// create and send the buffer
-	evb = evbuffer_new();
-	if ( evb == NULL ) {
-		LOG(MO_ERROR, "stream: unable to create a libevent buffer");
-		goto stream_trickle_end;
-	}
-	evbuffer_add_printf(evb, "--mjpegstream\r\n");
-	evbuffer_add_printf(evb, "Content-Type: image/jpeg\r\n");
-	evbuffer_add_printf(evb, "Content-Length: %lu\r\n\r\n", outlen);
-	evbuffer_add(evb, &outbuf[0], outlen);
-	evhttp_send_reply_chunk(state->req, evb);
-	evbuffer_free(evb);
+  // create and send the buffer
+  evb = evbuffer_new();
+  if(evb == nullptr) {
+    LOG(MO_ERROR, "stream: unable to create a libevent buffer");
+    goto stream_trickle_end;
+  }
+  evbuffer_add_printf(evb, "--mjpegstream\r\n");
+  evbuffer_add_printf(evb, "Content-Type: image/jpeg\r\n");
+  evbuffer_add_printf(evb, "Content-Length: %lu\r\n\r\n", outlen);
+  evbuffer_add(evb, &outbuf[0], outlen);
+  evhttp_send_reply_chunk(state->req, evb);
+  evbuffer_free(evb);
 
-	outbuf.clear();
-	params.clear();
+  outbuf.clear();
+  params.clear();
 
 stream_trickle_end:;
-	event_once(-1, EV_TIMEOUT, web_pipeline_stream_trickle, state, &when);
+  event_once(-1, EV_TIMEOUT, web_pipeline_stream_trickle, state, &when);
 }
 
 void web_pipeline_stream(struct evhttp_request *req, void *arg) {
-	const char *uri;
-	int	idx = 0;
-	Module *module = NULL;
-	struct chunk_req_state *state = NULL;
-	struct evkeyvalq headers;
-	struct timeval when = { 0, 20 };
+  const char *uri = nullptr;
+  int idx = 0;
+  Module *module = nullptr;
+  struct chunk_req_state *state = nullptr;
+  struct evkeyvalq headers;
+  struct timeval when = {0, 20};
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "object not found");
-	}
+  module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "object not found");
+  }
 
-	if ( evhttp_find_header(&headers, "index") != NULL )
-		idx = atoi(evhttp_find_header(&headers, "index"));
+  if(evhttp_find_header(&headers, "index") != nullptr) idx = atoi(evhttp_find_header(&headers, "index"));
 
-	// modules without outputs (displays, writers) preview the image they receive
-	bool from_input = module->getOutputCount() == 0;
-	int count = from_input ? module->getInputCount() : module->getOutputCount();
-	if ( idx < 0 || idx >= count ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "invalid index");
-	}
-	if ( from_input && module->getInput(idx) == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "input not connected");
-	}
+  // modules without outputs (displays, writers) preview the image they receive
+  bool from_input = module->getOutputCount() == 0;
+  int count = from_input ? module->getInputCount() : module->getOutputCount();
+  if(idx < 0 || idx >= count) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "invalid index");
+  }
+  if(from_input && module->getInput(idx) == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "input not connected");
+  }
 
-	state = new chunk_req_state();
-	state->req		= req;
-	state->closed	= false;
-	state->delay	= 100;
-	state->stream	= new otStreamModule();
-	if ( state->stream == NULL ) {
-		evhttp_clear_headers(&headers);
-		delete state;
-		return web_error(req, "unable to allocate stream module");
-	}
+  state = new chunk_req_state();
+  state->req = req;
+  state->closed = false;
+  state->delay = 100;
+  state->stream = new otStreamModule();
+  if(state->stream == nullptr) {
+    evhttp_clear_headers(&headers);
+    delete state;
+    return web_error(req, "unable to allocate stream module");
+  }
 
-	if ( evhttp_find_header(&headers, "scale") != NULL )
-		state->stream->property("scale").set(evhttp_find_header(&headers, "scale"));
+  if(evhttp_find_header(&headers, "scale") != nullptr) state->stream->property("scale").set(evhttp_find_header(&headers, "scale"));
 
-	if ( evhttp_find_header(&headers, "delay") != NULL )
-		state->delay = atoi(evhttp_find_header(&headers, "delay"));
+  if(evhttp_find_header(&headers, "delay") != nullptr) state->delay = atoi(evhttp_find_header(&headers, "delay"));
 
-	state->module_id = evhttp_find_header(&headers, "objectname");
-	state->idx = idx;
-	state->from_input = from_input;
-	state->source = from_input ? module->getInput(idx) : module->getOutput(idx);
-	state->stream->setInput(state->source);
+  state->module_id = evhttp_find_header(&headers, "objectname");
+  state->idx = idx;
+  state->from_input = from_input;
+  state->source = from_input ? module->getInput(idx) : module->getOutput(idx);
+  state->stream->setInput(state->source);
 
-	// prepare connection
-	evhttp_add_header(req->output_headers, "Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
-	evhttp_send_reply_start(req, HTTP_OK, "Everything is fine");
-	evhttp_connection_set_closecb(req->evcon, web_pipeline_stream_close, state);
+  // prepare connection
+  evhttp_add_header(req->output_headers, "Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
+  evhttp_send_reply_start(req, HTTP_OK, "Everything is fine");
+  evhttp_connection_set_closecb(req->evcon, web_pipeline_stream_close, state);
 
-	// reschedule a future event for next call
-	event_once(-1, EV_TIMEOUT, web_pipeline_stream_trickle, state, &when);
+  // reschedule a future event for next call
+  event_once(-1, EV_TIMEOUT, web_pipeline_stream_trickle, state, &when);
 }
 
 void web_pipeline_create(struct evhttp_request *req, void *arg) {
-	Module *module;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *module = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	module = Factory::getInstance()->create(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "invalid objectname");
-	}
+  module = Factory::getInstance()->create(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "invalid objectname");
+  }
 
-	pipeline->addElement(module);
+  pipeline->addElement(module);
 
-	evhttp_clear_headers(&headers);
-	web_message(req, module->property("id").asString().c_str());
+  evhttp_clear_headers(&headers);
+  web_message(req, module->property("id").asString().c_str());
 }
 
 void web_pipeline_stats(struct evhttp_request *req, void *arg) {
-	Module *module;
-	cJSON *root, *data, *mod;
+  Module *module = nullptr;
+  cJSON *root = nullptr, *data = nullptr, *mod = nullptr;
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddNumberToObject(root, "running", pipeline->isStarted() ? 1 : 0);
-	cJSON_AddItemToObject(root, "stats", data=cJSON_CreateObject());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddNumberToObject(root, "running", pipeline->isStarted() ? 1 : 0);
+  cJSON_AddItemToObject(root, "stats", data = cJSON_CreateObject());
 
-	for ( unsigned int i = 0; i < pipeline->size(); i++ ) {
-		module = pipeline->getModule(i);
+  for(unsigned int i = 0; i < pipeline->size(); i++) {
+    module = pipeline->getModule(i);
 
-		cJSON_AddItemToObject(data,
-			module->property("id").asString().c_str(),
-			mod=cJSON_CreateObject());
+    cJSON_AddItemToObject(data, module->property("id").asString().c_str(), mod = cJSON_CreateObject());
 
-		// a module that stopped receiving frames reports 0 instead of its last average
-		bool active = module->statsActive(2.0);
-		cJSON_AddNumberToObject(mod, "active", active ? 1 : 0);
-		cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
-		cJSON_AddNumberToObject(mod, "average_process_time", active ? module->processTime() : 0);
-		cJSON_AddNumberToObject(mod, "average_wait_time", active ? module->stats.average_wait_time : 0);
-		cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame);
-		cJSON_AddNumberToObject(mod, "total_process_time", module->stats.total_process_time);
-		cJSON_AddNumberToObject(mod, "total_wait_time", module->stats.total_wait_time);
-		std::string status = module->isBypassed() ? "bypassed" : module->statusText();
-		if ( !status.empty() )
-			cJSON_AddStringToObject(mod, "status", status.c_str());
-		double progress = module->progress();
-		if ( progress >= 0 )
-			cJSON_AddNumberToObject(mod, "progress", progress);
-	}
+    // a module that stopped receiving frames reports 0 instead of its last average
+    bool active = module->statsActive(2.0);
+    cJSON_AddNumberToObject(mod, "active", active ? 1 : 0);
+    cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
+    cJSON_AddNumberToObject(mod, "average_process_time", active ? module->processTime() : 0);
+    cJSON_AddNumberToObject(mod, "average_wait_time", active ? module->stats.average_wait_time : 0);
+    cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame);
+    cJSON_AddNumberToObject(mod, "total_process_time", module->stats.total_process_time);
+    cJSON_AddNumberToObject(mod, "total_wait_time", module->stats.total_wait_time);
+    std::string status = module->isBypassed() ? "bypassed" : module->statusText();
+    if(!status.empty()) cJSON_AddStringToObject(mod, "status", status.c_str());
+    double progress = module->progress();
+    if(progress >= 0) cJSON_AddNumberToObject(mod, "progress", progress);
+  }
 
-	web_json(req, root);
+  web_json(req, root);
 }
 
 void web_pipeline_status(struct evhttp_request *req, void *arg) {
-	std::map<std::string, Property*>::iterator it;
-	unsigned int i, j;
-	int k;
-	char buffer[64];
-	cJSON *root, *data, *modules, *mod, *properties, *io, *observers, *array, *property;
-	DataStream *ds;
+  std::map<std::string, Property *>::iterator it;
+  unsigned int i = 0, j = 0;
+  int k = 0;
+  char buffer[64];
+  cJSON *root = nullptr, *data = nullptr, *modules = nullptr, *mod = nullptr, *properties = nullptr, *io = nullptr, *observers = nullptr,
+        *array = nullptr, *property = nullptr;
+  DataStream *ds = nullptr;
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddItemToObject(root, "status", data=cJSON_CreateObject());
-	cJSON_AddStringToObject(data, "version", MO_VERSION);
-	cJSON_AddNumberToObject(data, "size", pipeline->size());
-	cJSON_AddNumberToObject(data, "running", pipeline->isStarted() ? 1 : 0);
-	cJSON_AddItemToObject(data, "modules", modules=cJSON_CreateObject());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddItemToObject(root, "status", data = cJSON_CreateObject());
+  cJSON_AddStringToObject(data, "version", MO_VERSION);
+  cJSON_AddNumberToObject(data, "size", pipeline->size());
+  cJSON_AddNumberToObject(data, "running", pipeline->isStarted() ? 1 : 0);
+  cJSON_AddItemToObject(data, "modules", modules = cJSON_CreateObject());
 
-	for ( i = 0; i < pipeline->size(); i++ ) {
-		Module *module = pipeline->getModule(i);
-		assert( module != NULL );
+  for(i = 0; i < pipeline->size(); i++) {
+    Module *module = pipeline->getModule(i);
+    assert(module != nullptr);
 
-		cJSON_AddItemToObject(modules,
-			module->property("id").asString().c_str(),
-			mod=cJSON_CreateObject());
+    cJSON_AddItemToObject(modules, module->property("id").asString().c_str(), mod = cJSON_CreateObject());
 
-		cJSON_AddStringToObject(mod, "name", module->getName().c_str());
-		cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
-		cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
-		cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
-		cJSON_AddNumberToObject(mod, "gui", module->getCapabilities() & MO_MODULE_GUI ? 1 : 0);
-		cJSON_AddItemToObject(mod, "properties", properties=cJSON_CreateObject());
+    cJSON_AddStringToObject(mod, "name", module->getName().c_str());
+    cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
+    cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
+    cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
+    cJSON_AddNumberToObject(mod, "gui", module->getCapabilities() & MO_MODULE_GUI ? 1 : 0);
+    cJSON_AddItemToObject(mod, "properties", properties = cJSON_CreateObject());
 
-		for ( it = module->getProperties().begin(); it != module->getProperties().end(); it++ ) {
-			cJSON_AddStringToObject(properties, it->first.c_str(),
-					it->second->asString().c_str());
-		}
+    for(it = module->getProperties().begin(); it != module->getProperties().end(); it++) {
+      cJSON_AddStringToObject(properties, it->first.c_str(), it->second->asString().c_str());
+    }
 
-		cJSON_AddItemToObject(mod, "propertiesInfos", properties=cJSON_CreateObject());
+    cJSON_AddItemToObject(mod, "propertiesInfos", properties = cJSON_CreateObject());
 
-		for ( it = module->getProperties().begin(); it != module->getProperties().end(); it++ ) {
-			Property *p = it->second;
-			cJSON_AddItemToObject(properties, it->first.c_str(), property=cJSON_CreateObject());
-			cJSON_AddStringToObject(property, "type", Property::getPropertyTypeName(p->getType()).c_str());
-			cJSON_AddNumberToObject(property, "readonly", p->isReadOnly() ? 1 : 0);
-			cJSON_AddStringToObject(property, "description", p->getDescription().c_str());
-			if ( p->haveMax() )
-				cJSON_AddNumberToObject(property, "max", p->getMax());
-			if ( p->haveMin() )
-				cJSON_AddNumberToObject(property, "min", p->getMin());
-			if ( p->haveChoices() )
-				cJSON_AddStringToObject(property, "choices", p->getChoices().c_str());
-		}
+    for(it = module->getProperties().begin(); it != module->getProperties().end(); it++) {
+      Property *p = it->second;
+      cJSON_AddItemToObject(properties, it->first.c_str(), property = cJSON_CreateObject());
+      cJSON_AddStringToObject(property, "type", Property::getPropertyTypeName(p->getType()).c_str());
+      cJSON_AddNumberToObject(property, "readonly", p->isReadOnly() ? 1 : 0);
+      cJSON_AddStringToObject(property, "description", p->getDescription().c_str());
+      if(p->haveMax()) cJSON_AddNumberToObject(property, "max", p->getMax());
+      if(p->haveMin()) cJSON_AddNumberToObject(property, "min", p->getMin());
+      if(p->haveChoices()) cJSON_AddStringToObject(property, "choices", p->getChoices().c_str());
+    }
 
-		if ( module->getInputCount() ) {
-			cJSON_AddItemToObject(mod, "inputs", array=cJSON_CreateArray());
-			for ( k = 0; k < module->getInputCount(); k++ ) {
-				ds = module->getInput(k);
-				cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-				cJSON_AddNumberToObject(io, "index", k);
-				cJSON_AddStringToObject(io, "name", module->getInputInfos(k)->getName().c_str());
-				cJSON_AddStringToObject(io, "type", module->getInputInfos(k)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getInputInfos(k)->getDescription().c_str());
-				cJSON_AddNumberToObject(io, "used", ds == NULL ? 0 : 1);
-			}
-		}
+    if(module->getInputCount()) {
+      cJSON_AddItemToObject(mod, "inputs", array = cJSON_CreateArray());
+      for(k = 0; k < module->getInputCount(); k++) {
+        ds = module->getInput(k);
+        cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+        cJSON_AddNumberToObject(io, "index", k);
+        cJSON_AddStringToObject(io, "name", module->getInputInfos(k)->getName().c_str());
+        cJSON_AddStringToObject(io, "type", module->getInputInfos(k)->getType().c_str());
+        cJSON_AddStringToObject(io, "description", module->getInputInfos(k)->getDescription().c_str());
+        cJSON_AddNumberToObject(io, "used", ds == nullptr ? 0 : 1);
+      }
+    }
 
-		if ( module->getOutputCount() ) {
-			cJSON_AddItemToObject(mod, "outputs", array=cJSON_CreateArray());
-			for ( k = 0; k < module->getOutputCount(); k++ ) {
-				ds = module->getOutput(k);
-				cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-				cJSON_AddNumberToObject(io, "index", k);
-				cJSON_AddStringToObject(io, "name", module->getOutputInfos(k)->getName().c_str());
-				cJSON_AddStringToObject(io, "type", module->getOutputInfos(k)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getOutputInfos(k)->getDescription().c_str());
-				cJSON_AddNumberToObject(io, "used", ds == NULL ? 0 : 1);
-				// legacy: keyed by observer number (NOT the input index)
-				cJSON_AddItemToObject(io, "observers", observers=cJSON_CreateObject());
-				if ( ds != NULL ) {
-					for ( j = 0; j < ds->getObserverCount(); j++ ) {
-						snprintf(buffer, sizeof(buffer), "%d", j);
-						cJSON_AddStringToObject(observers, buffer,
-							ds->getObserver(j)->property("id").asString().c_str());
-					}
-				}
-				// links: [{ "module": id, "input": index }] - the actual input port each observer uses
-				cJSON *links = cJSON_CreateArray();
-				cJSON_AddItemToObject(io, "links", links);
-				if ( ds != NULL ) {
-					for ( j = 0; j < ds->getObserverCount(); j++ ) {
-						Module *obs = ds->getObserver(j);
-						if ( obs->isInternal() )
-							continue;
-						cJSON *link = cJSON_CreateObject();
-						cJSON_AddStringToObject(link, "module", obs->property("id").asString().c_str());
-						cJSON_AddNumberToObject(link, "input", obs->getInputIndex(ds));
-						cJSON_AddItemToArray(links, link);
-					}
-				}
-			}
-		}
-	}
+    if(module->getOutputCount()) {
+      cJSON_AddItemToObject(mod, "outputs", array = cJSON_CreateArray());
+      for(k = 0; k < module->getOutputCount(); k++) {
+        ds = module->getOutput(k);
+        cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+        cJSON_AddNumberToObject(io, "index", k);
+        cJSON_AddStringToObject(io, "name", module->getOutputInfos(k)->getName().c_str());
+        cJSON_AddStringToObject(io, "type", module->getOutputInfos(k)->getType().c_str());
+        cJSON_AddStringToObject(io, "description", module->getOutputInfos(k)->getDescription().c_str());
+        cJSON_AddNumberToObject(io, "used", ds == nullptr ? 0 : 1);
+        // legacy: keyed by observer number (NOT the input index)
+        cJSON_AddItemToObject(io, "observers", observers = cJSON_CreateObject());
+        if(ds != nullptr) {
+          for(j = 0; j < ds->getObserverCount(); j++) {
+            snprintf(buffer, sizeof(buffer), "%d", j);
+            cJSON_AddStringToObject(observers, buffer, ds->getObserver(j)->property("id").asString().c_str());
+          }
+        }
+        // links: [{ "module": id, "input": index }] - the actual input port each observer uses
+        cJSON *links = cJSON_CreateArray();
+        cJSON_AddItemToObject(io, "links", links);
+        if(ds != nullptr) {
+          for(j = 0; j < ds->getObserverCount(); j++) {
+            Module *obs = ds->getObserver(j);
+            if(obs->isInternal()) continue;
+            cJSON *link = cJSON_CreateObject();
+            cJSON_AddStringToObject(link, "module", obs->property("id").asString().c_str());
+            cJSON_AddNumberToObject(link, "input", obs->getInputIndex(ds));
+            cJSON_AddItemToArray(links, link);
+          }
+        }
+      }
+    }
+  }
 
-	web_json(req, root);
+  web_json(req, root);
 }
 
 void web_factory_list(struct evhttp_request *req, void *arg) {
-	std::vector<std::string>::iterator it;
-	std::vector<std::string> list = Factory::getInstance()->list();
-	int i;
-	cJSON *root, *data, *mod, *io, *array, *details;
-	Module *module;
-	DataStream *ds;
+  std::vector<std::string>::iterator it;
+  std::vector<std::string> list = Factory::getInstance()->list();
+  int i = 0;
+  cJSON *root = nullptr, *data = nullptr, *mod = nullptr, *io = nullptr, *array = nullptr, *details = nullptr;
+  Module *module = nullptr;
+  DataStream *ds = nullptr;
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddItemToObject(root, "list", data=cJSON_CreateArray());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddItemToObject(root, "list", data = cJSON_CreateArray());
 
-	for ( it = list.begin(); it != list.end(); it++ )
-		cJSON_AddItemToArray(data, cJSON_CreateString(it->c_str()));
+  for(it = list.begin(); it != list.end(); it++) cJSON_AddItemToArray(data, cJSON_CreateString(it->c_str()));
 
-	cJSON_AddItemToObject(root, "details", details=cJSON_CreateObject());
-	for ( it = list.begin(); it != list.end(); it++ ) {
-		module = Factory::getInstance()->create(*it);
+  cJSON_AddItemToObject(root, "details", details = cJSON_CreateObject());
+  for(it = list.begin(); it != list.end(); it++) {
+    module = Factory::getInstance()->create(*it);
 
-		cJSON_AddItemToObject(details, module->getName().c_str(), mod=cJSON_CreateObject());
-		cJSON_AddStringToObject(mod, "name", module->getName().c_str());
-		cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
-		cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
-		cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
+    cJSON_AddItemToObject(details, module->getName().c_str(), mod = cJSON_CreateObject());
+    cJSON_AddStringToObject(mod, "name", module->getName().c_str());
+    cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
+    cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
+    cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
 
-		if ( module->getInputCount() ) {
-			cJSON_AddItemToObject(mod, "inputs", array=cJSON_CreateArray());
-			for ( i = 0; i < module->getInputCount(); i++ ) {
-				ds = module->getInput(i);
-				cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-				cJSON_AddNumberToObject(io, "index", i);
-				cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
-				cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
-			}
-		}
+    if(module->getInputCount()) {
+      cJSON_AddItemToObject(mod, "inputs", array = cJSON_CreateArray());
+      for(i = 0; i < module->getInputCount(); i++) {
+        ds = module->getInput(i);
+        cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+        cJSON_AddNumberToObject(io, "index", i);
+        cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
+        cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
+        cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
+      }
+    }
 
-		if ( module->getOutputCount() ) {
-			cJSON_AddItemToObject(mod, "outputs", array=cJSON_CreateArray());
-			for ( i = 0; i < module->getOutputCount(); i++ ) {
-				ds = module->getOutput(i);
-				cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-				cJSON_AddNumberToObject(io, "index", i);
-				cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
-				cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
-			}
-		}
+    if(module->getOutputCount()) {
+      cJSON_AddItemToObject(mod, "outputs", array = cJSON_CreateArray());
+      for(i = 0; i < module->getOutputCount(); i++) {
+        ds = module->getOutput(i);
+        cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+        cJSON_AddNumberToObject(io, "index", i);
+        cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
+        cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
+        cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
+      }
+    }
 
-		delete module;
-	}
+    delete module;
+  }
 
-	web_json(req, root);
+  web_json(req, root);
 }
 
 void web_factory_describe(struct evhttp_request *req, void *arg) {
-	std::map<std::string, Property*>::iterator it;
-	cJSON *root, *mod, *properties, *io, *array;
-	DataStream *ds;
-	Module *module;
-	struct evkeyvalq headers;
-	const char *uri;
-	int i;
+  std::map<std::string, Property *>::iterator it;
+  cJSON *root = nullptr, *mod = nullptr, *properties = nullptr, *io = nullptr, *array = nullptr;
+  DataStream *ds = nullptr;
+  Module *module = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
+  int i = 0;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "name") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing name");
-	}
+  if(evhttp_find_header(&headers, "name") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing name");
+  }
 
-	module = Factory::getInstance()->create(evhttp_find_header(&headers, "name"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "invalid name");
-	}
+  module = Factory::getInstance()->create(evhttp_find_header(&headers, "name"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "invalid name");
+  }
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddItemToObject(root, "describe", mod=cJSON_CreateObject());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddItemToObject(root, "describe", mod = cJSON_CreateObject());
 
-	cJSON_AddStringToObject(mod, "name", module->getName().c_str());
-	cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
-	cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
-	cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
-	cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
-	cJSON_AddItemToObject(mod, "properties", properties=cJSON_CreateObject());
+  cJSON_AddStringToObject(mod, "name", module->getName().c_str());
+  cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
+  cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
+  cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
+  cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
+  cJSON_AddItemToObject(mod, "properties", properties = cJSON_CreateObject());
 
-	for ( it = module->getProperties().begin(); it != module->getProperties().end(); it++ ) {
-		cJSON_AddStringToObject(properties, it->first.c_str(),
-				it->second->asString().c_str());
-	}
+  for(it = module->getProperties().begin(); it != module->getProperties().end(); it++) {
+    cJSON_AddStringToObject(properties, it->first.c_str(), it->second->asString().c_str());
+  }
 
-	if ( module->getInputCount() ) {
-		cJSON_AddItemToObject(mod, "inputs", array=cJSON_CreateArray());
-		for ( i = 0; i < module->getInputCount(); i++ ) {
-			ds = module->getInput(i);
-			cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-			cJSON_AddNumberToObject(io, "index", i);
-			cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
-			cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
-		}
-	}
+  if(module->getInputCount()) {
+    cJSON_AddItemToObject(mod, "inputs", array = cJSON_CreateArray());
+    for(i = 0; i < module->getInputCount(); i++) {
+      ds = module->getInput(i);
+      cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+      cJSON_AddNumberToObject(io, "index", i);
+      cJSON_AddStringToObject(io, "name", module->getInputInfos(i)->getName().c_str());
+      cJSON_AddStringToObject(io, "type", module->getInputInfos(i)->getType().c_str());
+      cJSON_AddStringToObject(io, "description", module->getInputInfos(i)->getDescription().c_str());
+    }
+  }
 
-	if ( module->getOutputCount() ) {
-		cJSON_AddItemToObject(mod, "outputs", array=cJSON_CreateArray());
-		for ( i = 0; i < module->getOutputCount(); i++ ) {
-			ds = module->getOutput(i);
-			cJSON_AddItemToArray(array, io=cJSON_CreateObject());
-			cJSON_AddNumberToObject(io, "index", i);
-			cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
-			cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
-				cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
-		}
-	}
+  if(module->getOutputCount()) {
+    cJSON_AddItemToObject(mod, "outputs", array = cJSON_CreateArray());
+    for(i = 0; i < module->getOutputCount(); i++) {
+      ds = module->getOutput(i);
+      cJSON_AddItemToArray(array, io = cJSON_CreateObject());
+      cJSON_AddNumberToObject(io, "index", i);
+      cJSON_AddStringToObject(io, "name", module->getOutputInfos(i)->getName().c_str());
+      cJSON_AddStringToObject(io, "type", module->getOutputInfos(i)->getType().c_str());
+      cJSON_AddStringToObject(io, "description", module->getOutputInfos(i)->getDescription().c_str());
+    }
+  }
 
-	delete module;
+  delete module;
 
-	evhttp_clear_headers(&headers);
-	web_json(req, root);
+  evhttp_clear_headers(&headers);
+  web_json(req, root);
 }
 
 void web_pipeline_connect(struct evhttp_request *req, void *arg) {
-	Module *in, *out;
-	int inidx = 0, outidx = 0;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *in = nullptr, *out = nullptr;
+  int inidx = 0, outidx = 0;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "out") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing out");
-	}
+  if(evhttp_find_header(&headers, "out") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing out");
+  }
 
-	if ( evhttp_find_header(&headers, "in") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing in");
-	}
+  if(evhttp_find_header(&headers, "in") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing in");
+  }
 
-	if ( evhttp_find_header(&headers, "outidx") != NULL )
-		outidx = atoi(evhttp_find_header(&headers, "outidx"));
-	if ( evhttp_find_header(&headers, "inidx") != NULL )
-		inidx = atoi(evhttp_find_header(&headers, "inidx"));
+  if(evhttp_find_header(&headers, "outidx") != nullptr) outidx = atoi(evhttp_find_header(&headers, "outidx"));
+  if(evhttp_find_header(&headers, "inidx") != nullptr) inidx = atoi(evhttp_find_header(&headers, "inidx"));
 
-	in = pipeline->getModuleById(evhttp_find_header(&headers, "in"));
-	out = pipeline->getModuleById(evhttp_find_header(&headers, "out"));
+  in = pipeline->getModuleById(evhttp_find_header(&headers, "in"));
+  out = pipeline->getModuleById(evhttp_find_header(&headers, "out"));
 
-	if ( in == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "in object not found");
-	}
+  if(in == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "in object not found");
+  }
 
-	if ( out == NULL && strcmp(evhttp_find_header(&headers, "out"), "NULL") != 0 ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "out object not found");
-	}
+  if(out == nullptr && strcmp(evhttp_find_header(&headers, "out"), "NULL") != 0) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "out object not found");
+  }
 
-	if ( strcmp(evhttp_find_header(&headers, "out"), "NULL") == 0 )
-		in->setInput(NULL, inidx);
-	else
-		in->setInput(out->getOutput(outidx), inidx);
+  if(strcmp(evhttp_find_header(&headers, "out"), "NULL") == 0)
+    in->setInput(nullptr, inidx);
+  else
+    in->setInput(out->getOutput(outidx), inidx);
 
-	evhttp_clear_headers(&headers);
-	web_message(req, "ok");
+  evhttp_clear_headers(&headers);
+  web_message(req, "ok");
 }
 
 void web_pipeline_get(struct evhttp_request *req, void *arg) {
-	Module *module;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *module = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	if ( evhttp_find_header(&headers, "name") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing name");
-	}
+  if(evhttp_find_header(&headers, "name") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing name");
+  }
 
-	module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "object not found");
-	}
+  module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "object not found");
+  }
 
-	web_message(req, module->property(evhttp_find_header(&headers, "name")).asString().c_str());
-	evhttp_clear_headers(&headers);
+  web_message(req, module->property(evhttp_find_header(&headers, "name")).asString().c_str());
+  evhttp_clear_headers(&headers);
 }
 
 void web_pipeline_set(struct evhttp_request *req, void *arg) {
-	Module *module;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *module = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "object not found");
-	}
+  module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "object not found");
+  }
 
-	while ( true ) {
+  while(true) {
+    if(evhttp_find_header(&headers, "name") == nullptr) break;
 
-		if ( evhttp_find_header(&headers, "name") == NULL )
-			break;
+    if(evhttp_find_header(&headers, "value") == nullptr) break;
 
-		if ( evhttp_find_header(&headers, "value") == NULL )
-			break;
+    module->property(evhttp_find_header(&headers, "name")).set((const std::string &)evhttp_find_header(&headers, "value"));
 
-		module->property(evhttp_find_header(&headers, "name")).set(
-			(const std::string &)evhttp_find_header(&headers, "value"));
+    evhttp_remove_header(&headers, "name");
+    evhttp_remove_header(&headers, "value");
+  }
 
-		evhttp_remove_header(&headers, "name");
-		evhttp_remove_header(&headers, "value");
-	}
-
-	evhttp_clear_headers(&headers);
-	web_message(req, "ok");
+  evhttp_clear_headers(&headers);
+  web_message(req, "ok");
 }
 
 void web_pipeline_remove(struct evhttp_request *req, void *arg) {
-	Module *module;
-	DataStream *ds;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *module = nullptr;
+  DataStream *ds = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "object not found");
-	}
+  module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "object not found");
+  }
 
-	pipeline->stop();
-	module->stop();
+  pipeline->stop();
+  module->stop();
 
-	// disconnect inputs
-	if ( module->getInputCount() ) {
-		for ( int i = 0; i < module->getInputCount(); i++ ) {
-			ds = module->getInput(i);
-			if ( ds == NULL )
-				continue;
-			ds->removeObserver(module);
-		}
-	}
+  // disconnect inputs
+  if(module->getInputCount()) {
+    for(int i = 0; i < module->getInputCount(); i++) {
+      ds = module->getInput(i);
+      if(ds == nullptr) continue;
+      ds->removeObserver(module);
+    }
+  }
 
-	// disconnect output
-	if ( module->getOutputCount() ) {
-		for ( int i = 0; i < module->getOutputCount(); i++ ) {
-			ds = module->getOutput(i);
-			if ( ds == NULL )
-				continue;
-			ds->removeObservers();
-		}
-	}
+  // disconnect output
+  if(module->getOutputCount()) {
+    for(int i = 0; i < module->getOutputCount(); i++) {
+      ds = module->getOutput(i);
+      if(ds == nullptr) continue;
+      ds->removeObservers();
+    }
+  }
 
-	// remove element from pipeline
-	pipeline->removeElement(module);
+  // remove element from pipeline
+  pipeline->removeElement(module);
 
-	delete module;
+  delete module;
 
-	web_message(req, "ok");
-	evhttp_clear_headers(&headers);
+  web_message(req, "ok");
+  evhttp_clear_headers(&headers);
 }
 
 void web_pipeline_gui(struct evhttp_request *req, void *arg) {
-	Module *module;
-	struct evkeyvalq headers;
-	const char *uri;
+  Module *module = nullptr;
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	evhttp_parse_query(uri, &headers);
+  uri = evhttp_request_uri(req);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "objectname") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing objectname");
-	}
+  if(evhttp_find_header(&headers, "objectname") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing objectname");
+  }
 
-	module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
-	if ( module == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "object not found");
-	}
+  module = pipeline->getModuleById(evhttp_find_header(&headers, "objectname"));
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "object not found");
+  }
 
-	evhttp_clear_headers(&headers);
+  evhttp_clear_headers(&headers);
 
-	struct evbuffer *evb = evbuffer_new();
-	std::vector<std::string> gui = module->getGui();
-	std::vector<std::string>::iterator it;
-	for ( it = gui.begin(); it != gui.end(); it++ )
-		evbuffer_add_printf(evb, "%s\n", (*it).c_str());
-	evhttp_add_header(req->output_headers, "Content-Type", "text/plain");
-	evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
-	evbuffer_free(evb);
+  struct evbuffer *evb = evbuffer_new();
+  std::vector<std::string> gui = module->getGui();
+  std::vector<std::string>::iterator it;
+  for(it = gui.begin(); it != gui.end(); it++) evbuffer_add_printf(evb, "%s\n", (*it).c_str());
+  evhttp_add_header(req->output_headers, "Content-Type", "text/plain");
+  evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
+  evbuffer_free(evb);
 }
 
 void web_pipeline_start(struct evhttp_request *req, void *arg) {
-	LOG(MO_INFO, "Pipeline start requested via API");
-	pipeline->start();
-	LOG(MO_INFO, "Pipeline started successfully");
-	web_message(req, "ok");
+  LOG(MO_INFO, "Pipeline start requested via API");
+  pipeline->start();
+  LOG(MO_INFO, "Pipeline started successfully");
+  web_message(req, "ok");
 }
 
 void web_pipeline_stop(struct evhttp_request *req, void *arg) {
-	LOG(MO_INFO, "Pipeline stop requested via API");
-	pipeline->stop();
-	LOG(MO_INFO, "Pipeline stopped successfully");
-	web_message(req, "ok");
+  LOG(MO_INFO, "Pipeline stop requested via API");
+  pipeline->stop();
+  LOG(MO_INFO, "Pipeline stopped successfully");
+  web_message(req, "ok");
 }
 
 void web_pipeline_slot_refresh(struct evhttp_request *req, void *arg) {
-	std::ostringstream oss;
-	cJSON *root, *slots, *slot;
-	struct stat st;
+  std::ostringstream oss;
+  cJSON *root = nullptr, *slots = nullptr, *slot = nullptr;
+  struct stat st{};
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddItemToObject(root, "slots", slots=cJSON_CreateArray());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddItemToObject(root, "slots", slots = cJSON_CreateArray());
 
-	for ( int i = 1; i <= MO_SLOTMAX; i++ ) {
-		oss.str("");
-		oss << MO_SLOTDIR << i << MO_SLOTEXT;
-		cJSON_AddItemToArray(slots, slot=cJSON_CreateObject());
-		if ( stat(oss.str().c_str(), &st) == 0 ) {
-			cJSON_AddNumberToObject(slot, "lastmod", st.st_mtime);
-		} else {
-			cJSON_AddNumberToObject(slot, "lastmod", 0);
-		}
-	}
+  for(int i = 1; i <= MO_SLOTMAX; i++) {
+    oss.str("");
+    oss << MO_SLOTDIR << i << MO_SLOTEXT;
+    cJSON_AddItemToArray(slots, slot = cJSON_CreateObject());
+    if(stat(oss.str().c_str(), &st) == 0) {
+      cJSON_AddNumberToObject(slot, "lastmod", st.st_mtime);
+    } else {
+      cJSON_AddNumberToObject(slot, "lastmod", 0);
+    }
+  }
 
-	web_json(req, root);
+  web_json(req, root);
 }
 
 void web_pipeline_slot_load(struct evhttp_request *req, void *arg) {
-	std::ostringstream oss;
-	struct evkeyvalq headers;
-	const char *uri, *s_idx;
-	int slotidx;
+  std::ostringstream oss;
+  struct evkeyvalq headers;
+  const char *uri = nullptr, *s_idx = nullptr;
+  int slotidx = 0;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "idx") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing idx");
-	}
+  if(evhttp_find_header(&headers, "idx") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing idx");
+  }
 
-	s_idx = evhttp_find_header(&headers, "idx");
-	slotidx = atoi(s_idx);
-	evhttp_clear_headers(&headers);
+  s_idx = evhttp_find_header(&headers, "idx");
+  slotidx = atoi(s_idx);
+  evhttp_clear_headers(&headers);
 
-	if ( slotidx < 1 || slotidx > MO_SLOTMAX )
-		return web_error(req, "invalid idx");
+  if(slotidx < 1 || slotidx > MO_SLOTMAX) return web_error(req, "invalid idx");
 
-	oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
+  oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
 
-	pipeline->clear();
-	if ( pipeline->parse(oss.str()) == false )
-		return web_error(req, "unable to parse slot");
+  pipeline->clear();
+  if(pipeline->parse(oss.str()) == false) return web_error(req, "unable to parse slot");
 
-	evhttp_clear_headers(&headers);
-	web_message(req, "ok");
+  evhttp_clear_headers(&headers);
+  web_message(req, "ok");
 }
 
 void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
-	std::string sout = pipeline->serializeCreation();
-	std::ostringstream oss;
-	struct evkeyvalq headers;
-	const char *uri, *s_idx;
-	int slotidx;
-	struct stat st;
-	FILE *fd;
+  std::string sout = pipeline->serializeCreation();
+  std::ostringstream oss;
+  struct evkeyvalq headers;
+  const char *uri = nullptr, *s_idx = nullptr;
+  int slotidx = 0;
+  struct stat st{};
+  FILE *fd = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "idx") == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "missing idx");
-	}
+  if(evhttp_find_header(&headers, "idx") == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "missing idx");
+  }
 
-	s_idx = evhttp_find_header(&headers, "idx");
-	slotidx = atoi(s_idx);
-	evhttp_clear_headers(&headers);
+  s_idx = evhttp_find_header(&headers, "idx");
+  slotidx = atoi(s_idx);
+  evhttp_clear_headers(&headers);
 
-	if ( slotidx < 1 || slotidx > MO_SLOTMAX )
-		return web_error(req, "invalid idx");
+  if(slotidx < 1 || slotidx > MO_SLOTMAX) return web_error(req, "invalid idx");
 
-	oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
+  oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
 
-	fd = fopen(oss.str().c_str(), "w");
-	if ( fd == NULL )
-		return web_error(req, "unable to open slot for writing");
+  fd = fopen(oss.str().c_str(), "w");
+  if(fd == nullptr) return web_error(req, "unable to open slot for writing");
 
-	fwrite(sout.c_str(), sout.length(), 1, fd);
-	fclose(fd);
+  fwrite(sout.c_str(), sout.length(), 1, fd);
+  fclose(fd);
 
-	web_message(req, "ok");
+  web_message(req, "ok");
 }
 
 //
 // Named presets (presets/*.txt). First lines may contain
 // "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
 //
-#define MO_PRESETDIR	"presets/"
+#define MO_PRESETDIR "presets/"
 
 static bool preset_name_valid(const std::string &name) {
-	if ( name.empty() || name.size() > 64 )
-		return false;
-	for ( size_t i = 0; i < name.size(); i++ ) {
-		char c = name[i];
-		if ( !(isalnum((unsigned char) c) || c == '-' || c == '_') )
-			return false;
-	}
-	return true;
+  if(name.empty() || name.size() > 64) return false;
+  for(size_t i = 0; i < name.size(); i++) {
+    char c = name[i];
+    if(!(isalnum((unsigned char)c) || c == '-' || c == '_')) return false;
+  }
+  return true;
 }
 
 void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
-	cJSON *root, *presets, *preset;
-	std::vector<std::string> names;
+  cJSON *root = nullptr, *presets = nullptr, *preset = nullptr;
+  std::vector<std::string> names;
 
-	DIR *dir = opendir(MO_PRESETDIR);
-	if ( dir != NULL ) {
-		struct dirent *ent;
-		while ( (ent = readdir(dir)) != NULL ) {
-			std::string fn = ent->d_name;
-			if ( fn.size() > 4 && fn.compare(fn.size() - 4, 4, ".txt") == 0 ) {
-				std::string name = fn.substr(0, fn.size() - 4);
-				if ( preset_name_valid(name) )
-					names.push_back(name);
-			}
-		}
-		closedir(dir);
-	}
-	std::sort(names.begin(), names.end());
+  DIR *dir = opendir(MO_PRESETDIR);
+  if(dir != nullptr) {
+    struct dirent *ent = nullptr;
+    while((ent = readdir(dir)) != nullptr) {
+      std::string fn = ent->d_name;
+      if(fn.size() > 4 && fn.compare(fn.size() - 4, 4, ".txt") == 0) {
+        std::string name = fn.substr(0, fn.size() - 4);
+        if(preset_name_valid(name)) names.push_back(name);
+      }
+    }
+    closedir(dir);
+  }
+  std::sort(names.begin(), names.end());
 
-	root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddItemToObject(root, "presets", presets=cJSON_CreateArray());
+  root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddItemToObject(root, "presets", presets = cJSON_CreateArray());
 
-	for ( size_t i = 0; i < names.size(); i++ ) {
-		std::string title = names[i], description, category = "Other";
-		std::ifstream f((std::string(MO_PRESETDIR) + names[i] + ".txt").c_str());
-		std::string line;
-		while ( std::getline(f, line) && !line.empty() && line[0] == '#' ) {
-			if ( line.compare(0, 9, "# title: ") == 0 )
-				title = line.substr(9);
-			else if ( line.compare(0, 12, "# category: ") == 0 )
-				category = line.substr(12);
-			else if ( line.compare(0, 15, "# description: ") == 0 )
-				description = line.substr(15);
-		}
-		cJSON_AddItemToArray(presets, preset=cJSON_CreateObject());
-		cJSON_AddStringToObject(preset, "name", names[i].c_str());
-		cJSON_AddStringToObject(preset, "title", title.c_str());
-		cJSON_AddStringToObject(preset, "description", description.c_str());
-		cJSON_AddStringToObject(preset, "category", category.c_str());
-	}
+  for(size_t i = 0; i < names.size(); i++) {
+    std::string title = names[i], description, category = "Other";
+    std::ifstream f((std::string(MO_PRESETDIR) + names[i] + ".txt").c_str());
+    std::string line;
+    while(std::getline(f, line) && !line.empty() && line[0] == '#') {
+      if(line.compare(0, 9, "# title: ") == 0)
+        title = line.substr(9);
+      else if(line.compare(0, 12, "# category: ") == 0)
+        category = line.substr(12);
+      else if(line.compare(0, 15, "# description: ") == 0)
+        description = line.substr(15);
+    }
+    cJSON_AddItemToArray(presets, preset = cJSON_CreateObject());
+    cJSON_AddStringToObject(preset, "name", names[i].c_str());
+    cJSON_AddStringToObject(preset, "title", title.c_str());
+    cJSON_AddStringToObject(preset, "description", description.c_str());
+    cJSON_AddStringToObject(preset, "category", category.c_str());
+  }
 
-	web_json(req, root);
+  web_json(req, root);
 }
 
 void web_pipeline_preset_load(struct evhttp_request *req, void *arg) {
-	struct evkeyvalq headers;
-	const char *uri, *s_name;
-	std::string name;
+  struct evkeyvalq headers;
+  const char *uri = nullptr, *s_name = nullptr;
+  std::string name;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL )
-		return web_error(req, "unable to retreive uri");
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) return web_error(req, "unable to retreive uri");
 
-	evhttp_parse_query(uri, &headers);
-	s_name = evhttp_find_header(&headers, "name");
-	if ( s_name != NULL )
-		name = s_name;
-	evhttp_clear_headers(&headers);
+  evhttp_parse_query(uri, &headers);
+  s_name = evhttp_find_header(&headers, "name");
+  if(s_name != nullptr) name = s_name;
+  evhttp_clear_headers(&headers);
 
-	if ( !preset_name_valid(name) )
-		return web_error(req, "invalid preset name");
+  if(!preset_name_valid(name)) return web_error(req, "invalid preset name");
 
-	std::string path = std::string(MO_PRESETDIR) + name + ".txt";
-	struct stat st;
-	if ( stat(path.c_str(), &st) != 0 )
-		return web_error(req, "preset not found");
+  std::string path = std::string(MO_PRESETDIR) + name + ".txt";
+  struct stat st{};
+  if(stat(path.c_str(), &st) != 0) return web_error(req, "preset not found");
 
-	pipeline->clear();
-	if ( pipeline->parse(path) == false )
-		return web_error(req, "unable to parse preset");
+  pipeline->clear();
+  if(pipeline->parse(path) == false) return web_error(req, "unable to parse preset");
 
-	web_message(req, "ok");
+  web_message(req, "ok");
 }
 
 void web_pipeline_dump(struct evhttp_request *req, void *arg) {
-	struct evbuffer *evb = evbuffer_new();
-	std::string sout = pipeline->serializeCreation();
-	const char *out = sout.c_str();
-	struct evkeyvalq headers;
-	const char *uri;
+  struct evbuffer *evb = evbuffer_new();
+  std::string sout = pipeline->serializeCreation();
+  const char *out = sout.c_str();
+  struct evkeyvalq headers;
+  const char *uri = nullptr;
 
-	uri = evhttp_request_uri(req);
-	if ( uri == NULL ) {
-		evhttp_clear_headers(&headers);
-		return web_error(req, "unable to retreive uri");
-	}
+  uri = evhttp_request_uri(req);
+  if(uri == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, "unable to retreive uri");
+  }
 
-	evhttp_parse_query(uri, &headers);
+  evhttp_parse_query(uri, &headers);
 
-	if ( evhttp_find_header(&headers, "download") != NULL ) {
-		evhttp_add_header(req->output_headers, "Content-Type", "application/force-download; name=\"movid-pipeline.txt\"");
-		evhttp_add_header(req->output_headers, "Content-Disposition", "attachment; filename=\"movid-pipeline.txt\"");
-	} else
-		evhttp_add_header(req->output_headers, "Content-Type", "text/plain");
+  if(evhttp_find_header(&headers, "download") != nullptr) {
+    evhttp_add_header(req->output_headers, "Content-Type", "application/force-download; name=\"movid-pipeline.txt\"");
+    evhttp_add_header(req->output_headers, "Content-Disposition", "attachment; filename=\"movid-pipeline.txt\"");
+  } else
+    evhttp_add_header(req->output_headers, "Content-Type", "text/plain");
 
-	evbuffer_add(evb, out, strlen(out));
-	evhttp_send_reply(req, HTTP_OK, "OK", evb);
-	evbuffer_free(evb);
+  evbuffer_add(evb, out, strlen(out));
+  evhttp_send_reply(req, HTTP_OK, "OK", evb);
+  evbuffer_free(evb);
 
-	evhttp_clear_headers(&headers);
+  evhttp_clear_headers(&headers);
 }
 
 //
@@ -1142,608 +1093,566 @@ void web_pipeline_dump(struct evhttp_request *req, void *arg) {
 //
 
 static void makedirs_p(const std::string &path) {
-	for ( size_t i = 1; i <= path.size(); i++ )
-		if ( i == path.size() || path[i] == '/' )
-			mkdir(path.substr(0, i).c_str(), 0755);
+  for(size_t i = 1; i <= path.size(); i++)
+    if(i == path.size() || path[i] == '/') mkdir(path.substr(0, i).c_str(), 0755);
 }
 
 static std::string lower_ext(const std::string &name) {
-	size_t dot = name.find_last_of('.');
-	if ( dot == std::string::npos || name.find('/', dot) != std::string::npos )
-		return "";
-	std::string e = name.substr(dot + 1);
-	for ( size_t i = 0; i < e.size(); i++ )
-		e[i] = (char) tolower((unsigned char) e[i]);
-	return e;
+  size_t dot = name.find_last_of('.');
+  if(dot == std::string::npos || name.find('/', dot) != std::string::npos) return "";
+  std::string e = name.substr(dot + 1);
+  for(size_t i = 0; i < e.size(); i++) e[i] = (char)tolower((unsigned char)e[i]);
+  return e;
 }
 
 static const char *fs_kind_of(const std::string &ext) {
-	static const char *video[] = { "mp4", "mov", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", NULL };
-	static const char *image[] = { "jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff", NULL };
-	static const char *model[] = { "onnx", "xml", "caffemodel", "prototxt", "pb", "tflite", "dat", "yml", "yaml", NULL };
-	for ( int i = 0; video[i]; i++ ) if ( ext == video[i] ) return "video";
-	for ( int i = 0; image[i]; i++ ) if ( ext == image[i] ) return "image";
-	for ( int i = 0; model[i]; i++ ) if ( ext == model[i] ) return "model";
-	return "";
+  static const char *video[] = {"mp4", "mov", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", nullptr};
+  static const char *image[] = {"jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff", nullptr};
+  static const char *model[] = {"onnx", "xml", "caffemodel", "prototxt", "pb", "tflite", "dat", "yml", "yaml", nullptr};
+  for(int i = 0; video[i]; i++)
+    if(ext == video[i]) return "video";
+  for(int i = 0; image[i]; i++)
+    if(ext == image[i]) return "image";
+  for(int i = 0; model[i]; i++)
+    if(ext == model[i]) return "model";
+  return "";
 }
 
 static std::string fs_cwd() {
-	char buf[PATH_MAX];
-	return getcwd(buf, sizeof(buf)) ? std::string(buf) : std::string(".");
+  char buf[PATH_MAX];
+  return getcwd(buf, sizeof(buf)) ? std::string(buf) : std::string(".");
 }
 
 // path relative to the working directory when inside it (presets use those)
 static std::string fs_display_path(const std::string &abs) {
-	std::string cwd = fs_cwd() + "/";
-	if ( abs.compare(0, cwd.size(), cwd) == 0 )
-		return abs.substr(cwd.size());
-	return abs;
+  std::string cwd = fs_cwd() + "/";
+  if(abs.compare(0, cwd.size(), cwd) == 0) return abs.substr(cwd.size());
+  return abs;
 }
 
 static std::string fs_query(struct evhttp_request *req, const char *key) {
-	struct evkeyvalq headers;
-	std::string v;
-	evhttp_parse_query(evhttp_request_uri(req), &headers);
-	const char *s = evhttp_find_header(&headers, key);
-	if ( s != NULL )
-		v = s;
-	evhttp_clear_headers(&headers);
-	return v;
+  struct evkeyvalq headers;
+  std::string v;
+  evhttp_parse_query(evhttp_request_uri(req), &headers);
+  const char *s = evhttp_find_header(&headers, key);
+  if(s != nullptr) v = s;
+  evhttp_clear_headers(&headers);
+  return v;
 }
 
 void web_fs_list(struct evhttp_request *req, void *arg) {
-	std::string path = fs_query(req, "path");
-	std::string kind = fs_query(req, "kind");   // video / image / model / media / "" = all
-	if ( path.empty() )
-		path = ".";
-	if ( path[0] == '~' && getenv("HOME") != NULL )
-		path = std::string(getenv("HOME")) + path.substr(1);
+  std::string path = fs_query(req, "path");
+  std::string kind = fs_query(req, "kind");  // video / image / model / media / "" = all
+  if(path.empty()) path = ".";
+  if(path[0] == '~' && getenv("HOME") != nullptr) path = std::string(getenv("HOME")) + path.substr(1);
 
-	char resolved[PATH_MAX];
-	struct stat st;
-	if ( realpath(path.c_str(), resolved) == NULL )
-		return web_error(req, "path not found");
-	std::string dirpath = resolved;
-	if ( stat(resolved, &st) == 0 && !S_ISDIR(st.st_mode) ) {
-		size_t slash = dirpath.find_last_of('/');
-		dirpath = slash == 0 ? "/" : dirpath.substr(0, slash);
-	}
+  char resolved[PATH_MAX];
+  struct stat st{};
+  if(realpath(path.c_str(), resolved) == nullptr) return web_error(req, "path not found");
+  std::string dirpath = resolved;
+  if(stat(resolved, &st) == 0 && !S_ISDIR(st.st_mode)) {
+    size_t slash = dirpath.find_last_of('/');
+    dirpath = slash == 0 ? "/" : dirpath.substr(0, slash);
+  }
 
-	DIR *dir = opendir(dirpath.c_str());
-	if ( dir == NULL )
-		return web_error(req, "unable to open directory");
+  DIR *dir = opendir(dirpath.c_str());
+  if(dir == nullptr) return web_error(req, "unable to open directory");
 
-	struct entry { std::string name; bool isdir; long long size; };
-	std::vector<entry> entries;
-	struct dirent *ent;
-	while ( (ent = readdir(dir)) != NULL ) {
-		std::string name = ent->d_name;
-		if ( name.empty() || name[0] == '.' )
-			continue;
-		std::string full = dirpath + (dirpath == "/" ? "" : "/") + name;
-		if ( stat(full.c_str(), &st) != 0 )
-			continue;
-		bool isdir = S_ISDIR(st.st_mode);
-		if ( !isdir ) {
-			std::string k = fs_kind_of(lower_ext(name));
-			if ( k.empty() )
-				continue;
-			if ( !kind.empty() && kind != k && !(kind == "media" && (k == "video" || k == "image")) )
-				continue;
-		}
-		entries.push_back(entry{ name, isdir, (long long) st.st_size });
-	}
-	closedir(dir);
-	std::sort(entries.begin(), entries.end(), [](const entry &a, const entry &b) {
-		if ( a.isdir != b.isdir ) return a.isdir;
-		return strcasecmp(a.name.c_str(), b.name.c_str()) < 0;
-	});
+  struct entry {
+    std::string name;
+    bool isdir;
+    long long size;
+  };
+  std::vector<entry> entries;
+  struct dirent *ent = nullptr;
+  while((ent = readdir(dir)) != nullptr) {
+    std::string name = ent->d_name;
+    if(name.empty() || name[0] == '.') continue;
+    std::string full = dirpath + (dirpath == "/" ? "" : "/") + name;
+    if(stat(full.c_str(), &st) != 0) continue;
+    bool isdir = S_ISDIR(st.st_mode);
+    if(!isdir) {
+      std::string k = fs_kind_of(lower_ext(name));
+      if(k.empty()) continue;
+      if(!kind.empty() && kind != k && !(kind == "media" && (k == "video" || k == "image"))) continue;
+    }
+    entries.push_back(entry{name, isdir, (long long)st.st_size});
+  }
+  closedir(dir);
+  std::sort(entries.begin(), entries.end(), [](const entry &a, const entry &b) {
+    if(a.isdir != b.isdir) return a.isdir;
+    return strcasecmp(a.name.c_str(), b.name.c_str()) < 0;
+  });
 
-	cJSON *root = cJSON_CreateObject(), *arr, *item;
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddStringToObject(root, "path", dirpath.c_str());
-	cJSON_AddStringToObject(root, "display", fs_display_path(dirpath).c_str());
-	cJSON_AddStringToObject(root, "cwd", fs_cwd().c_str());
-	if ( dirpath != "/" ) {
-		size_t slash = dirpath.find_last_of('/');
-		cJSON_AddStringToObject(root, "parent", slash == 0 ? "/" : dirpath.substr(0, slash).c_str());
-	}
-	cJSON_AddItemToObject(root, "entries", arr = cJSON_CreateArray());
-	for ( size_t i = 0; i < entries.size(); i++ ) {
-		std::string full = dirpath + (dirpath == "/" ? "" : "/") + entries[i].name;
-		cJSON_AddItemToArray(arr, item = cJSON_CreateObject());
-		cJSON_AddStringToObject(item, "name", entries[i].name.c_str());
-		cJSON_AddStringToObject(item, "path", fs_display_path(full).c_str());
-		cJSON_AddNumberToObject(item, "dir", entries[i].isdir ? 1 : 0);
-		cJSON_AddNumberToObject(item, "size", (double) entries[i].size);
-	}
-	web_json(req, root);
+  cJSON *root = cJSON_CreateObject(), *arr = nullptr, *item = nullptr;
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddStringToObject(root, "path", dirpath.c_str());
+  cJSON_AddStringToObject(root, "display", fs_display_path(dirpath).c_str());
+  cJSON_AddStringToObject(root, "cwd", fs_cwd().c_str());
+  if(dirpath != "/") {
+    size_t slash = dirpath.find_last_of('/');
+    cJSON_AddStringToObject(root, "parent", slash == 0 ? "/" : dirpath.substr(0, slash).c_str());
+  }
+  cJSON_AddItemToObject(root, "entries", arr = cJSON_CreateArray());
+  for(size_t i = 0; i < entries.size(); i++) {
+    std::string full = dirpath + (dirpath == "/" ? "" : "/") + entries[i].name;
+    cJSON_AddItemToArray(arr, item = cJSON_CreateObject());
+    cJSON_AddStringToObject(item, "name", entries[i].name.c_str());
+    cJSON_AddStringToObject(item, "path", fs_display_path(full).c_str());
+    cJSON_AddNumberToObject(item, "dir", entries[i].isdir ? 1 : 0);
+    cJSON_AddNumberToObject(item, "size", (double)entries[i].size);
+  }
+  web_json(req, root);
 }
 
 static std::string fs_shell_quote(const std::string &s) {
-	std::string out = "'";
-	for ( size_t i = 0; i < s.size(); i++ ) {
-		if ( s[i] == '\'' ) out += "'\\''";
-		else out += s[i];
-	}
-	return out + "'";
+  std::string out = "'";
+  for(size_t i = 0; i < s.size(); i++) {
+    if(s[i] == '\'')
+      out += "'\\''";
+    else
+      out += s[i];
+  }
+  return out + "'";
 }
 
 // Find a dropped file on disk by name + size, so it can be used in place.
 // Looks in the usual folders first, then asks Spotlight (macOS).
 void web_fs_locate(struct evhttp_request *req, void *arg) {
-	std::string name = fs_query(req, "name");
-	long long size = atoll(fs_query(req, "size").c_str());
-	if ( name.empty() || name.find('/') != std::string::npos || size <= 0 )
-		return web_error(req, "invalid name or size");
+  std::string name = fs_query(req, "name");
+  long long size = atoll(fs_query(req, "size").c_str());
+  if(name.empty() || name.find('/') != std::string::npos || size <= 0) return web_error(req, "invalid name or size");
 
-	std::vector<std::string> hits;
-	const char *home = getenv("HOME");
-	std::vector<std::string> dirs = { "media", "data/models", "data/haarcascades" };
-	if ( home != NULL )
-		for ( const char *d : { "Downloads", "Desktop", "Movies", "Pictures", "Documents" } )
-			dirs.push_back(std::string(home) + "/" + d);
-	struct stat st;
-	for ( size_t i = 0; i < dirs.size(); i++ ) {
-		std::string p = dirs[i] + "/" + name;
-		if ( stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size )
-			hits.push_back(p);
-	}
+  std::vector<std::string> hits;
+  const char *home = getenv("HOME");
+  std::vector<std::string> dirs = {"media", "data/models", "data/haarcascades"};
+  if(home != nullptr)
+    for(const char *d : {"Downloads", "Desktop", "Movies", "Pictures", "Documents"}) dirs.push_back(std::string(home) + "/" + d);
+  struct stat st{};
+  for(size_t i = 0; i < dirs.size(); i++) {
+    std::string p = dirs[i] + "/" + name;
+    if(stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size) hits.push_back(p);
+  }
 #ifdef __APPLE__
-	if ( hits.empty() ) {
-		std::string cmd = "/usr/bin/mdfind -name " + fs_shell_quote(name) + " 2>/dev/null";
-		FILE *fp = popen(cmd.c_str(), "r");
-		if ( fp != NULL ) {
-			char line[PATH_MAX + 2];
-			while ( fgets(line, sizeof(line), fp) != NULL ) {
-				std::string p = line;
-				while ( !p.empty() && (p.back() == '\n' || p.back() == '\r') ) p.pop_back();
-				size_t slash = p.find_last_of('/');
-				if ( slash == std::string::npos || p.substr(slash + 1) != name )
-					continue;
-				if ( stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size )
-					hits.push_back(p);
-			}
-			pclose(fp);
-		}
-	}
+  if(hits.empty()) {
+    std::string cmd = "/usr/bin/mdfind -name " + fs_shell_quote(name) + " 2>/dev/null";
+    FILE *fp = popen(cmd.c_str(), "r");
+    if(fp != nullptr) {
+      char line[PATH_MAX + 2];
+      while(fgets(line, sizeof(line), fp) != nullptr) {
+        std::string p = line;
+        while(!p.empty() && (p.back() == '\n' || p.back() == '\r')) p.pop_back();
+        size_t slash = p.find_last_of('/');
+        if(slash == std::string::npos || p.substr(slash + 1) != name) continue;
+        if(stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size == size) hits.push_back(p);
+      }
+      pclose(fp);
+    }
+  }
 #endif
 
-	cJSON *root = cJSON_CreateObject(), *arr;
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", hits.empty() ? "not found" : "ok");
-	if ( hits.size() == 1 )
-		cJSON_AddStringToObject(root, "path", fs_display_path(hits[0]).c_str());
-	cJSON_AddItemToObject(root, "matches", arr = cJSON_CreateArray());
-	for ( size_t i = 0; i < hits.size() && i < 20; i++ )
-		cJSON_AddItemToArray(arr, cJSON_CreateString(fs_display_path(hits[i]).c_str()));
-	web_json(req, root);
+  cJSON *root = cJSON_CreateObject(), *arr = nullptr;
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", hits.empty() ? "not found" : "ok");
+  if(hits.size() == 1) cJSON_AddStringToObject(root, "path", fs_display_path(hits[0]).c_str());
+  cJSON_AddItemToObject(root, "matches", arr = cJSON_CreateArray());
+  for(size_t i = 0; i < hits.size() && i < 20; i++) cJSON_AddItemToArray(arr, cJSON_CreateString(fs_display_path(hits[i]).c_str()));
+  web_json(req, root);
 }
 
 void web_fs_upload(struct evhttp_request *req, void *arg) {
-	if ( evhttp_request_get_command(req) != EVHTTP_REQ_POST )
-		return web_error(req, "POST required");
-	// custom header: a cross-site page cannot send it without a CORS preflight,
-	// which this server never grants
-	const char *h = evhttp_find_header(evhttp_request_get_input_headers(req), "X-Movid-Upload");
-	if ( h == NULL )
-		return web_error(req, "missing upload header");
+  if(evhttp_request_get_command(req) != EVHTTP_REQ_POST) return web_error(req, "POST required");
+  // custom header: a cross-site page cannot send it without a CORS preflight,
+  // which this server never grants
+  const char *h = evhttp_find_header(evhttp_request_get_input_headers(req), "X-Movid-Upload");
+  if(h == nullptr) return web_error(req, "missing upload header");
 
-	// keep only a safe base name
-	std::string name = fs_query(req, "name");
-	size_t slash = name.find_last_of("/\\");
-	if ( slash != std::string::npos )
-		name = name.substr(slash + 1);
-	for ( size_t i = 0; i < name.size(); i++ ) {
-		char c = name[i];
-		if ( !(isalnum((unsigned char) c) || c == '.' || c == '-' || c == '_') )
-			name[i] = '_';
-	}
-	while ( !name.empty() && name[0] == '.' )
-		name.erase(0, 1);
-	std::string ext = lower_ext(name);
-	std::string kind = fs_kind_of(ext);
-	if ( name.empty() || kind.empty() )
-		return web_error(req, "unsupported file type");
+  // keep only a safe base name
+  std::string name = fs_query(req, "name");
+  size_t slash = name.find_last_of("/\\");
+  if(slash != std::string::npos) name = name.substr(slash + 1);
+  for(size_t i = 0; i < name.size(); i++) {
+    char c = name[i];
+    if(!(isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_')) name[i] = '_';
+  }
+  while(!name.empty() && name[0] == '.') name.erase(0, 1);
+  std::string ext = lower_ext(name);
+  std::string kind = fs_kind_of(ext);
+  if(name.empty() || kind.empty()) return web_error(req, "unsupported file type");
 
-	// last resort for drops that could not be located: a cache outside the
-	// project, so media/ and data/ only hold files the user put there
-	std::string dir = getenv("HOME") ? std::string(getenv("HOME")) + "/Library/Caches/movid/uploads" : "/tmp/movid-uploads";
-	makedirs_p(dir);
+  // last resort for drops that could not be located: a cache outside the
+  // project, so media/ and data/ only hold files the user put there
+  std::string dir = getenv("HOME") ? std::string(getenv("HOME")) + "/Library/Caches/movid/uploads" : "/tmp/movid-uploads";
+  makedirs_p(dir);
 
-	struct evbuffer *body = evhttp_request_get_input_buffer(req);
-	size_t len = evbuffer_get_length(body);
-	if ( len == 0 )
-		return web_error(req, "empty upload");
+  struct evbuffer *body = evhttp_request_get_input_buffer(req);
+  size_t len = evbuffer_get_length(body);
+  if(len == 0) return web_error(req, "empty upload");
 
-	// never overwrite: same name and size = same file, reuse it; else add a suffix
-	std::string stem = name.substr(0, name.size() - ext.size() - 1);
-	std::string path = dir + "/" + name;
-	struct stat st;
-	for ( int n = 1; stat(path.c_str(), &st) == 0; n++ ) {
-		if ( (size_t) st.st_size == len ) {
-			cJSON *root = cJSON_CreateObject();
-			cJSON_AddNumberToObject(root, "success", 1);
-			cJSON_AddStringToObject(root, "message", "already present");
-			cJSON_AddStringToObject(root, "path", path.c_str());
-			return web_json(req, root);
-		}
-		std::ostringstream oss;
-		oss << dir << "/" << stem << "-" << n << "." << ext;
-		path = oss.str();
-	}
+  // never overwrite: same name and size = same file, reuse it; else add a suffix
+  std::string stem = name.substr(0, name.size() - ext.size() - 1);
+  std::string path = dir + "/" + name;
+  struct stat st{};
+  for(int n = 1; stat(path.c_str(), &st) == 0; n++) {
+    if((size_t)st.st_size == len) {
+      cJSON *root = cJSON_CreateObject();
+      cJSON_AddNumberToObject(root, "success", 1);
+      cJSON_AddStringToObject(root, "message", "already present");
+      cJSON_AddStringToObject(root, "path", path.c_str());
+      return web_json(req, root);
+    }
+    std::ostringstream oss;
+    oss << dir << "/" << stem << "-" << n << "." << ext;
+    path = oss.str();
+  }
 
-	FILE *fd = fopen(path.c_str(), "wb");
-	if ( fd == NULL )
-		return web_error(req, "unable to write file");
-	bool ok = true;
-	while ( evbuffer_get_length(body) > 0 ) {
-		struct evbuffer_iovec v;
-		if ( evbuffer_peek(body, -1, NULL, &v, 1) < 1 )
-			break;
-		if ( fwrite(v.iov_base, 1, v.iov_len, fd) != v.iov_len ) {
-			ok = false;
-			break;
-		}
-		evbuffer_drain(body, v.iov_len);
-	}
-	if ( fclose(fd) != 0 || !ok ) {
-		unlink(path.c_str());
-		return web_error(req, "write failed");
-	}
-	LOG(MO_INFO, "web: uploaded " << path << " (" << len << " bytes)");
+  FILE *fd = fopen(path.c_str(), "wb");
+  if(fd == nullptr) return web_error(req, "unable to write file");
+  bool ok = true;
+  while(evbuffer_get_length(body) > 0) {
+    struct evbuffer_iovec v{};
+    if(evbuffer_peek(body, -1, nullptr, &v, 1) < 1) break;
+    if(fwrite(v.iov_base, 1, v.iov_len, fd) != v.iov_len) {
+      ok = false;
+      break;
+    }
+    evbuffer_drain(body, v.iov_len);
+  }
+  if(fclose(fd) != 0 || !ok) {
+    unlink(path.c_str());
+    return web_error(req, "write failed");
+  }
+  LOG(MO_INFO, "web: uploaded " << path << " (" << len << " bytes)");
 
-	cJSON *root = cJSON_CreateObject();
-	cJSON_AddNumberToObject(root, "success", 1);
-	cJSON_AddStringToObject(root, "message", "ok");
-	cJSON_AddStringToObject(root, "path", path.c_str());
-	web_json(req, root);
+  cJSON *root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddStringToObject(root, "message", "ok");
+  cJSON_AddStringToObject(root, "path", path.c_str());
+  web_json(req, root);
 }
 
 void web_pipeline_quit(struct evhttp_request *req, void *arg) {
-	web_message(req, "bye");
-	want_quit = true;
+  web_message(req, "bye");
+  want_quit = true;
 }
 
 void web_index(struct evhttp_request *req, void *arg) {
-	evhttp_add_header(req->output_headers, "Location", "/gui/index.html");
-	evhttp_send_reply(req, HTTP_MOVETEMP, "Everything is fine", NULL);
+  evhttp_add_header(req->output_headers, "Location", "/gui/index.html");
+  evhttp_send_reply(req, HTTP_MOVETEMP, "Everything is fine", nullptr);
 }
 
 void web_file(struct evhttp_request *req, void *arg) {
-	FILE *fd;
-	int readidx = 0, ret;
-	long filesize = 0;
-	struct evbuffer *evb;
-	char filename[256],
-		 *buf, *uri, *baseuri;
+  FILE *fd = nullptr;
+  int readidx = 0, ret = 0;
+  long filesize = 0;
+  struct evbuffer *evb = nullptr;
+  char filename[256], *buf = nullptr, *uri = nullptr, *baseuri = nullptr;
 
-	/* web_file accept only file from gui
+  /* web_file accept only file from gui
 	 */
-	if ( strstr(req->uri, "/gui/") != req->uri ) {
-		evhttp_send_error(req, 404, "Not found");
-		return;
-	}
+  if(strstr(req->uri, "/gui/") != req->uri) {
+    evhttp_send_error(req, 404, "Not found");
+    return;
+  }
 
-	if ( strstr(req->uri, "..") != NULL ) {
-		evhttp_send_error(req, 403, "Security error");
-		return;
-	}
+  if(strstr(req->uri, "..") != nullptr) {
+    evhttp_send_error(req, 403, "Security error");
+    return;
+  }
 
-	uri = strdup(req->uri);
-	if ( uri == NULL ) {
-		LOG(MO_ERROR, "unable to duplicate uri, memory missing ?");
-		evhttp_send_error(req, 500, "Memory error");
-		return;
-	}
+  uri = strdup(req->uri);
+  if(uri == nullptr) {
+    LOG(MO_ERROR, "unable to duplicate uri, memory missing ?");
+    evhttp_send_error(req, 500, "Memory error");
+    return;
+  }
 
-	baseuri = strsep(&uri, "?");
+  baseuri = strsep(&uri, "?");
 
-	snprintf(filename, sizeof(filename), "%s/%s",
-		config_guidir.c_str(), baseuri + sizeof("/gui/") - 1);
+  snprintf(filename, sizeof(filename), "%s/%s", config_guidir.c_str(), baseuri + sizeof("/gui/") - 1);
 
-	free(baseuri);
+  free(baseuri);
 
-	LOG(MO_INFO, "web: GET " << filename);
-	fd = fopen(filename, "rb");
-	if ( fd == NULL ) {
-		evhttp_send_error(req, 404, "Not found");
-		return;
-	}
+  LOG(MO_INFO, "web: GET " << filename);
+  fd = fopen(filename, "rb");
+  if(fd == nullptr) {
+    evhttp_send_error(req, 404, "Not found");
+    return;
+  }
 
-	fseek(fd, 0, SEEK_END);
-	filesize = ftell(fd);
-	fseek(fd, 0, SEEK_SET);
+  fseek(fd, 0, SEEK_END);
+  filesize = ftell(fd);
+  fseek(fd, 0, SEEK_SET);
 
-	buf = (char*)malloc(filesize);
-	if ( buf == NULL ) {
-		fclose(fd);
-		web_error(req, "memory error");
-		return;
-	}
+  buf = (char *)malloc(filesize);
+  if(buf == nullptr) {
+    fclose(fd);
+    web_error(req, "memory error");
+    return;
+  }
 
-	while ( readidx < filesize ) {
-		ret = fread(&buf[readidx], 1, filesize - readidx, fd);
-		if ( ret <= 0 ) {
-			perror("guifile");
-			return;
-		}
-		readidx += ret;
-	}
-	fclose(fd);
+  while(readidx < filesize) {
+    ret = fread(&buf[readidx], 1, filesize - readidx, fd);
+    if(ret <= 0) {
+      perror("guifile");
+      return;
+    }
+    readidx += ret;
+  }
+  fclose(fd);
 
-	if ( strncmp(filename + strlen(filename) - 2, "js", 2) == 0 )
-		evhttp_add_header(req->output_headers, "Content-Type", "application/javascript");
-	else if ( strncmp(filename + strlen(filename) - 3, "css", 3) == 0 )
-		evhttp_add_header(req->output_headers, "Content-Type", "text/css");
-	else if ( strncmp(filename + strlen(filename) - 3, "png", 3) == 0 )
-		evhttp_add_header(req->output_headers, "Content-Type", "image/png");
-	else
-		evhttp_add_header(req->output_headers, "Content-Type", "text/html");
+  if(strncmp(filename + strlen(filename) - 2, "js", 2) == 0)
+    evhttp_add_header(req->output_headers, "Content-Type", "application/javascript");
+  else if(strncmp(filename + strlen(filename) - 3, "css", 3) == 0)
+    evhttp_add_header(req->output_headers, "Content-Type", "text/css");
+  else if(strncmp(filename + strlen(filename) - 3, "png", 3) == 0)
+    evhttp_add_header(req->output_headers, "Content-Type", "image/png");
+  else
+    evhttp_add_header(req->output_headers, "Content-Type", "text/html");
 
-	evb = evbuffer_new();
-	evbuffer_add(evb, buf, filesize);
+  evb = evbuffer_new();
+  evbuffer_add(evb, buf, filesize);
 
-	evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
-	evbuffer_free(evb);
-	free(buf);
+  evhttp_send_reply(req, HTTP_OK, "Everything is fine", evb);
+  evbuffer_free(evb);
+  free(buf);
 }
 
-void usage(void) {
-	printf("Usage: %s [options...]                                              \n" \
-		   "                                                                \n" \
-		   "  -t  --test                  Test mode, stop on the first error\n" \
-		   "  -i  --info <modulename>     Show infos on a module            \n" \
-		   "  -s  --syslog                Send loggings to syslog           \n" \
-		   "  -d  --detach                Detach from console               \n" \
-		   "  -p  --pidfile <filename>    Write PID into this file          \n" \
-		   "  -n  --no_http               No webserver                      \n" \
-		   "  -g  --guidir <filename>     Directory for GUI                 \n" \
-		   "  -l  --pipeline <filename>   Read a pipeline from filename     \n" \
-		   "  -P  --port <port>           HTTP port (default 7500)          \n",
-		   MO_DAEMON
-	);
+void usage() {
+  printf(
+      "Usage: %s [options...]                                              \n"
+      "                                                                \n"
+      "  -t  --test                  Test mode, stop on the first error\n"
+      "  -i  --info <modulename>     Show infos on a module            \n"
+      "  -s  --syslog                Send loggings to syslog           \n"
+      "  -d  --detach                Detach from console               \n"
+      "  -p  --pidfile <filename>    Write PID into this file          \n"
+      "  -n  --no_http               No webserver                      \n"
+      "  -g  --guidir <filename>     Directory for GUI                 \n"
+      "  -l  --pipeline <filename>   Read a pipeline from filename     \n"
+      "  -P  --port <port>           HTTP port (default 7500)          \n",
+      MO_DAEMON);
 }
 
 void describe(const char *name) {
-	Module *module;
-	module = Factory::getInstance()->create(name);
-	if ( module == NULL ) {
-		LOG(MO_ERROR, "error: unable to found object named <" << name << ">");
-		return;
-	}
-	module->describe();
-	delete module;
+  Module *module = nullptr;
+  module = Factory::getInstance()->create(name);
+  if(module == nullptr) {
+    LOG(MO_ERROR, "error: unable to found object named <" << name << ">");
+    return;
+  }
+  module->describe();
+  delete module;
 }
 
 int parse_options(int *argc, char ***argv) {
-	int ch;
+  int ch = 0;
 #ifndef WIN32
-	static struct option options[] = {
-		{"info", 1, 0, 'i'},
-		{"pipeline", 1, 0, 'l'},
-		{"syslog", 0, 0, 's'},
-		{"detach", 0, 0, 'd'},
-		{"pidfile", 1, 0, 'p'},
-		{"guidir", 1, 0, 'g'},
-		{"no_http", 0, 0, 'n'},
-		{"test", 0, 0, 't'},
-		{"port", 1, 0, 'P'},
-		{"help", 0, 0, 'h'},
-		{0, 0, 0, 0}
-	};
+  static struct option options[] = {{"info", 1, nullptr, 'i'},    {"pipeline", 1, nullptr, 'l'}, {"syslog", 0, nullptr, 's'},
+                                    {"detach", 0, nullptr, 'd'},  {"pidfile", 1, nullptr, 'p'},  {"guidir", 1, nullptr, 'g'},
+                                    {"no_http", 0, nullptr, 'n'}, {"test", 0, nullptr, 't'},     {"port", 1, nullptr, 'P'},
+                                    {"help", 0, nullptr, 'h'},    {nullptr, 0, nullptr, 0}};
 #endif
-	while (1) {
-		int option_index = 0;
+  while(1) {
+    int option_index = 0;
 #ifndef WIN32
-		ch = getopt_long(*argc, *argv, "hp:g:l:sdni:tP:", options, &option_index);
+    ch = getopt_long(*argc, *argv, "hp:g:l:sdni:tP:", options, &option_index);
 #else
-		ch = getopt(*argc, *argv, "hp:g:l:sdni:tP:");
+    ch = getopt(*argc, *argv, "hp:g:l:sdni:tP:");
 #endif
-		if (ch == -1)
-			break;
-		switch ( ch ) {
-			case 's':
-				config_syslog = true;
-				Log::init(config_syslog);
-				break;
-			case 'd':
-				config_detach = true;
-				break;
-			case 'p':
-				config_pidfile = std::string(optarg);
-				break;
-			case 'g':
-				config_guidir = std::string(optarg);
-				break;
-			case 'n':
-				config_httpserver = false;
-				break;
-			case 'l':
-				config_pipelinefn = std::string(optarg);
-				break;
-			case 'i':
-				Daemon::init();
-				describe(optarg);
-				return 0; /* leave properly */
-			case 't':
-				test_mode = true;
-				break;
-			case 'P':
-				config_port = atoi(optarg);
-				if ( config_port <= 0 || config_port > 65535 ) {
-					printf("invalid port: %s\n", optarg);
-					return 1;
-				}
-				break;
-			case 'h':
-			case '?':
-			default:
-				usage();
-				return 0;
-		}
-	}
+    if(ch == -1) break;
+    switch(ch) {
+      case 's':
+        config_syslog = true;
+        Log::init(config_syslog);
+        break;
+      case 'd':
+        config_detach = true;
+        break;
+      case 'p':
+        config_pidfile = std::string(optarg);
+        break;
+      case 'g':
+        config_guidir = std::string(optarg);
+        break;
+      case 'n':
+        config_httpserver = false;
+        break;
+      case 'l':
+        config_pipelinefn = std::string(optarg);
+        break;
+      case 'i':
+        Daemon::init();
+        describe(optarg);
+        return 0; /* leave properly */
+      case 't':
+        test_mode = true;
+        break;
+      case 'P':
+        config_port = atoi(optarg);
+        if(config_port <= 0 || config_port > 65535) {
+          printf("invalid port: %s\n", optarg);
+          return 1;
+        }
+        break;
+      case 'h':
+      case '?':
+      default:
+        usage();
+        return 0;
+    }
+  }
 
-	(*argc) -= optind;
-	(*argv) -= optind;
+  (*argc) -= optind;
+  (*argv) -= optind;
 
-	return -1; /* no error */
+  return -1; /* no error */
 }
 
 int main(int argc, char **argv) {
-	int ret, exit_ret = 0;
+  int ret = 0, exit_ret = 0;
 
 #ifdef __APPLE__
-	// no Dock icon until an ImageDisplay window is open
-	setDockIcon(false);
+  // no Dock icon until an ImageDisplay window is open
+  setDockIcon(false);
 #endif
 
-	// initialize all signals
+  // initialize all signals
 #ifndef _WIN32
-	signal(SIGPIPE, SIG_IGN);
+  signal(SIGPIPE, SIG_IGN);
 #endif
-	signal(SIGTERM, signal_term);
-	signal(SIGINT, signal_term);
+  signal(SIGTERM, signal_term);
+  signal(SIGINT, signal_term);
 
-	// initialize log
-	Log::init(config_syslog);
+  // initialize log
+  Log::init(config_syslog);
 
-	// parse options
-	ret = parse_options(&argc, &argv);
-	if ( ret >= 0 ) {
-		Daemon::cleanup();
-		return ret;
-	}
+  // parse options
+  ret = parse_options(&argc, &argv);
+  if(ret >= 0) {
+    Daemon::cleanup();
+    return ret;
+  }
 
-	// initialize daemon (factory, network...)
-	Daemon::init();
+  // initialize daemon (factory, network...)
+  Daemon::init();
 
-	// detach from console
-	if (config_detach)
-		if (! Daemon::detach(config_pidfile))
-			return exit_ret;
+  // detach from console
+  if(config_detach)
+    if(!Daemon::detach(config_pidfile)) return exit_ret;
 
-	// parse pipeline passed in parameters
-	if ( config_pipelinefn != "" ) {
-		pipeline = new Pipeline();
-		if ( pipeline == NULL )
-			goto exit_critical;
-		if ( pipeline->parse(config_pipelinefn) == false )
-			goto exit_critical;
-		pipeline->start();
-	} else if ( config_httpserver == false ) {
-		LOG(MO_CRITICAL, "no pipeline or webserver to start !");
-		goto exit_critical;
-	}
+  // parse pipeline passed in parameters
+  if(!config_pipelinefn.empty()) {
+    pipeline = new Pipeline();
+    if(pipeline == nullptr) goto exit_critical;
+    if(pipeline->parse(config_pipelinefn) == false) goto exit_critical;
+    pipeline->start();
+  } else if(config_httpserver == false) {
+    LOG(MO_CRITICAL, "no pipeline or webserver to start !");
+    goto exit_critical;
+  }
 
-	// no default pipeline ? create one !
-	if ( pipeline == NULL )
-		pipeline = new Pipeline();
-	if ( pipeline == NULL ) {
-		LOG(MO_CRITICAL, "unable to create default pipeline");
-		goto exit_critical;
-	}
+  // no default pipeline ? create one !
+  if(pipeline == nullptr) pipeline = new Pipeline();
+  if(pipeline == nullptr) {
+    LOG(MO_CRITICAL, "unable to create default pipeline");
+    goto exit_critical;
+  }
 
-	// if an http server is asked, start it !
-	if ( config_httpserver ) {
+  // if an http server is asked, start it !
+  if(config_httpserver) {
+    base = event_init();
+    server = evhttp_new(nullptr);
 
-		base = event_init();
-		server = evhttp_new(NULL);
+    if(server == nullptr) {
+      LOG(MO_CRITICAL, "unable to create http server");
+      goto exit_critical;
+    }
 
-		if ( server == NULL ) {
-			LOG(MO_CRITICAL, "unable to create http server");
-			goto exit_critical;
-		}
+    do {
+      ret = evhttp_bind_socket(server, "127.0.0.1", config_port);
+      if(ret == -1) {
+        perror("HTTP server");
+        LOG(MO_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
 
-		do {
-			ret = evhttp_bind_socket(server, "127.0.0.1", config_port);
-			if ( ret == -1 ) {
-				perror("HTTP server");
-				LOG(MO_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
+#ifdef WIN32
+        Sleep(3);
+#endif
+#ifndef WIN32
+        sleep(3);
+#endif
 
-				#ifdef WIN32
-				Sleep(3);
-				#endif
-				#ifndef WIN32
-				sleep(3);
-				#endif
+        // Ctrl+C / SIGTERM while waiting for the port: give up
+        if(want_quit) goto exit_standard;
+      }
+    } while(ret == -1);
 
-				// Ctrl+C / SIGTERM while waiting for the port: give up
-				if ( want_quit )
-					goto exit_standard;
-			}
-		} while ( ret == -1 );
+    LOG(MO_INFO, "Http server running at http://127.0.0.1:" << config_port << "/");
 
-		LOG(MO_INFO, "Http server running at http://127.0.0.1:" << config_port << "/");
+    evhttp_set_cb(server, "/", web_index, nullptr);
+    evhttp_set_cb(server, "/factory/list", web_factory_list, nullptr);
+    evhttp_set_cb(server, "/factory/describe", web_factory_describe, nullptr);
+    evhttp_set_cb(server, "/pipeline/create", web_pipeline_create, nullptr);
+    evhttp_set_cb(server, "/pipeline/remove", web_pipeline_remove, nullptr);
+    evhttp_set_cb(server, "/pipeline/status", web_pipeline_status, nullptr);
+    evhttp_set_cb(server, "/pipeline/connect", web_pipeline_connect, nullptr);
+    evhttp_set_cb(server, "/pipeline/set", web_pipeline_set, nullptr);
+    evhttp_set_cb(server, "/pipeline/get", web_pipeline_get, nullptr);
+    evhttp_set_cb(server, "/pipeline/gui", web_pipeline_gui, nullptr);
+    evhttp_set_cb(server, "/pipeline/stream", web_pipeline_stream, nullptr);
+    evhttp_set_cb(server, "/pipeline/start", web_pipeline_start, nullptr);
+    evhttp_set_cb(server, "/pipeline/stop", web_pipeline_stop, nullptr);
+    evhttp_set_cb(server, "/pipeline/quit", web_pipeline_quit, nullptr);
+    evhttp_set_cb(server, "/pipeline/dump", web_pipeline_dump, nullptr);
+    evhttp_set_cb(server, "/pipeline/stats", web_pipeline_stats, nullptr);
+    evhttp_set_cb(server, "/pipeline/slot/refresh", web_pipeline_slot_refresh, nullptr);
+    evhttp_set_cb(server, "/pipeline/slot/load", web_pipeline_slot_load, nullptr);
+    evhttp_set_cb(server, "/pipeline/slot/save", web_pipeline_slot_save, nullptr);
+    evhttp_set_cb(server, "/pipeline/preset/list", web_pipeline_preset_list, nullptr);
+    evhttp_set_cb(server, "/pipeline/preset/load", web_pipeline_preset_load, nullptr);
+    evhttp_set_cb(server, "/fs/list", web_fs_list, nullptr);
+    evhttp_set_cb(server, "/fs/upload", web_fs_upload, nullptr);
+    evhttp_set_cb(server, "/fs/locate", web_fs_locate, nullptr);
 
-		evhttp_set_cb(server, "/", web_index, NULL);
-		evhttp_set_cb(server, "/factory/list", web_factory_list, NULL);
-		evhttp_set_cb(server, "/factory/describe", web_factory_describe, NULL);
-		evhttp_set_cb(server, "/pipeline/create", web_pipeline_create, NULL);
-		evhttp_set_cb(server, "/pipeline/remove", web_pipeline_remove, NULL);
-		evhttp_set_cb(server, "/pipeline/status", web_pipeline_status, NULL);
-		evhttp_set_cb(server, "/pipeline/connect", web_pipeline_connect, NULL);
-		evhttp_set_cb(server, "/pipeline/set", web_pipeline_set, NULL);
-		evhttp_set_cb(server, "/pipeline/get", web_pipeline_get, NULL);
-		evhttp_set_cb(server, "/pipeline/gui", web_pipeline_gui, NULL);
-		evhttp_set_cb(server, "/pipeline/stream", web_pipeline_stream, NULL);
-		evhttp_set_cb(server, "/pipeline/start", web_pipeline_start, NULL);
-		evhttp_set_cb(server, "/pipeline/stop", web_pipeline_stop, NULL);
-		evhttp_set_cb(server, "/pipeline/quit", web_pipeline_quit, NULL);
-		evhttp_set_cb(server, "/pipeline/dump", web_pipeline_dump, NULL);
-		evhttp_set_cb(server, "/pipeline/stats", web_pipeline_stats, NULL);
-		evhttp_set_cb(server, "/pipeline/slot/refresh", web_pipeline_slot_refresh, NULL);
-		evhttp_set_cb(server, "/pipeline/slot/load", web_pipeline_slot_load, NULL);
-		evhttp_set_cb(server, "/pipeline/slot/save", web_pipeline_slot_save, NULL);
-		evhttp_set_cb(server, "/pipeline/preset/list", web_pipeline_preset_list, NULL);
-		evhttp_set_cb(server, "/pipeline/preset/load", web_pipeline_preset_load, NULL);
-		evhttp_set_cb(server, "/fs/list", web_fs_list, NULL);
-		evhttp_set_cb(server, "/fs/upload", web_fs_upload, NULL);
-		evhttp_set_cb(server, "/fs/locate", web_fs_locate, NULL);
+    evhttp_set_gencb(server, web_file, nullptr);
+  }
 
-		evhttp_set_gencb(server, web_file, NULL);
-	}
+  // main loop
+  while(want_quit == false) {
+    // FIXME remove this hack !!!
+    // waitKey initializes Cocoa (and a dock icon): only pump it while a window is open
+    if(imageDisplayWindowCount() > 0)
+      cv::waitKey(g_config_delay);
+    else
+      usleep(g_config_delay * 1000);
+    if(pipeline->isStarted()) {
+      pipeline->poll();
 
-// main loop
-while ( want_quit == false ) {
-	// FIXME remove this hack !!!
-	// waitKey initializes Cocoa (and a dock icon): only pump it while a window is open
-	if ( imageDisplayWindowCount() > 0 )
-		cv::waitKey(g_config_delay);
-	else
-		usleep(g_config_delay * 1000);
-		if ( pipeline->isStarted() ) {
-			pipeline->poll();
+      // check for error in pipeline
+      while(pipeline->haveError()) {
+        LOG(MO_ERROR, "Pipeline error: " << pipeline->getLastError());
+        if(test_mode) want_quit = true;
+      }
+    }
 
-			// check for error in pipeline
-			while ( pipeline->haveError() ) {
-				LOG(MO_ERROR, "Pipeline error: " << pipeline->getLastError());
-				if ( test_mode )
-					want_quit = true;
-			}
-		}
-
-		// got a server, update
-		if ( server != NULL )
-			event_base_loop(base, EVLOOP_ONCE|EVLOOP_NONBLOCK);
-	}
+    // got a server, update
+    if(server != nullptr) event_base_loop(base, EVLOOP_ONCE | EVLOOP_NONBLOCK);
+  }
 
 exit_standard:
-	if ( server != NULL ) {
-		event_base_loop(base, EVLOOP_NONBLOCK);   // send pending replies (e.g. quit's "bye")
-		evhttp_free(server);
-	}
-	if ( base != NULL )
-		event_base_free(base);
+  if(server != nullptr) {
+    event_base_loop(base, EVLOOP_NONBLOCK);  // send pending replies (e.g. quit's "bye")
+    evhttp_free(server);
+  }
+  if(base != nullptr) event_base_free(base);
 
-	if ( pipeline != NULL )
-		delete pipeline;
-	Daemon::cleanup();
+  if(pipeline != nullptr) delete pipeline;
+  Daemon::cleanup();
 
-	return 0;
+  return 0;
 
 exit_critical:
-	exit_ret = 1;
-	goto exit_standard;
+  exit_ret = 1;
+  goto exit_standard;
 }

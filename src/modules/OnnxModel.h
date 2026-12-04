@@ -27,39 +27,39 @@
 namespace movid {
 
 class OnnxModel {
-public:
-	OnnxModel();
-	~OnnxModel();
+ public:
+  OnnxModel();
+  ~OnnxModel();
 
-	// Load a model. Returns false (and fills error()) on failure.
-	bool load(const std::string &path, const std::string &backend);
-	void release();
-	bool empty() const;
+  // Load a model. Returns false (and fills error()) on failure.
+  bool load(const std::string &path, const std::string &backend);
+  void release();
+  bool empty() const;
 
-	// Run with (input name, blob) pairs; returns the first output as a
-	// float32 N-d Mat (own copy). Throws std::exception on failure.
-	cv::Mat run(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
+  // Run with (input name, blob) pairs; returns the first output as a
+  // float32 N-d Mat (own copy). Throws std::exception on failure.
+  cv::Mat run(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
 
-	// Run and return every output by name (float32 N-d Mats, own copies).
-	std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
+  // Run and return every output by name (float32 N-d Mats, own copies).
+  std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
 
-	const std::string &error() const { return this->err; }
-	const std::string &engine() const { return this->engine_name; }   // what actually runs the model
+  const std::string &error() const { return this->err; }
+  const std::string &engine() const { return this->engine_name; }  // what actually runs the model
 
-	static const char *backendChoices();   // for Property::setChoices
+  static const char *backendChoices();  // for Property::setChoices
 
-	// Read a stored weight tensor (graph initializer) straight from an ONNX file,
-	// e.g. inswapper's 'emap'. index < 0 counts from the end (-1 = last).
-	// float32/float16/double tensors, returned as a float32 Mat (2-d for 2-d
-	// tensors, else 1 x N). Throws std::exception on failure.
-	static cv::Mat readInitializer(const std::string &path, int index = -1);
+  // Read a stored weight tensor (graph initializer) straight from an ONNX file,
+  // e.g. inswapper's 'emap'. index < 0 counts from the end (-1 = last).
+  // float32/float16/double tensors, returned as a float32 Mat (2-d for 2-d
+  // tensors, else 1 x N). Throws std::exception on failure.
+  static cv::Mat readInitializer(const std::string &path, int index = -1);
 
-private:
-	std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs, bool first_only);
-	struct Impl;
-	std::unique_ptr<Impl> impl;
-	std::string err;
-	std::string engine_name;
+ private:
+  std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs, bool first_only);
+  struct Impl;
+  std::unique_ptr<Impl> impl;
+  std::string err;
+  std::string engine_name;
 };
 
 }  // namespace movid

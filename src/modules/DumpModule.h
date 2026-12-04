@@ -8,16 +8,16 @@ namespace movid {
 class DataStream;
 
 class DumpModule : public Module {
-public:
-	DumpModule(); 
-	virtual ~DumpModule();
+ public:
+  DumpModule();
+  virtual ~DumpModule();
 
-	virtual void notifyData(DataStream *stream);
-	void update();
+  virtual void notifyData(DataStream *stream);
+  void update();
 
-private:
-	DataStream *stream;
-	MODULE_INTERNALS();
+ private:
+  DataStream *stream;
+  MODULE_INTERNALS();
 };
 
 }  // namespace movid
