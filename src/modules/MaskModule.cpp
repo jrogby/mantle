@@ -2,6 +2,7 @@
 #include <assert.h>
 #include "MaskModule.h"
 #include "../Log.h"
+#include "../Utils.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 namespace mantle {
@@ -63,7 +64,7 @@ void MaskModule::reloadMask() {
     this->mask_buffer = nullptr;
   }
 
-  cv::Mat loaded = cv::imread(this->property("filename").asString().c_str());
+  cv::Mat loaded = cv::imread(Utils::resolvePath(this->property("filename").asString()));
   if(loaded.empty()) {
     LOGM(MANTLE_ERROR, "could not load mask file: " << this->property("filename").asString());
     this->setError("unable to load mask file");

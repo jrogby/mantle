@@ -1,0 +1,56 @@
+name: build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create releases on tags
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15   # Apple silicon
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # git describe for the version
+
+      - name: Install dependencies
+        run: |
+          brew update
+          brew install opencv onnxruntime libevent cjson liblo scons pkg-config ffmpeg uv
+
+      - name: Build
+        run: scons
+
+      - name: Integration tests
+        run: ./run.sh test
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: build/test-logs/
+
+      - name: Package
+        id: package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || version="$(git describe --tags --always)"
+          echo "tarball=$(scripts/package.sh "$version" | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mantle-macos-arm64
+          path: ${{ steps.package.outputs.tarball }}
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.package.outputs.tarball }}
+          generate_release_notes: true

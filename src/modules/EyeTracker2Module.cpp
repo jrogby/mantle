@@ -53,6 +53,7 @@
 #include <algorithm>
 #include "EyeTracker2Module.h"
 #include "../Log.h"
+#include "../Utils.h"
 
 namespace mantle {
 
@@ -171,7 +172,7 @@ void EyeTracker2Module::loadModels() {
   this->models_loaded = true;
   std::string im = this->property("iris_model").asString();
   try {
-    this->iris_net = cv::dnn::readNet(im);
+    this->iris_net = cv::dnn::readNet(Utils::resolvePath(im));
   } catch(cv::Exception &e) {
     this->iris_net = cv::dnn::Net();
     LOGM(MANTLE_ERROR, "unable to load iris model " << im << ": " << e.what());

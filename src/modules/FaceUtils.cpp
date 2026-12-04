@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <algorithm>
 #include "FaceUtils.h"
+#include "../Utils.h"
 
 namespace mantle {
 
@@ -122,11 +123,11 @@ FaceTracker::FaceTracker() : next_id(1), frame(0) {}
 
 bool FaceTracker::loadCascades(const std::string &face, const std::string &eye, std::string &error) {
   error.clear();
-  if(!this->face_cascade.load(face)) {
+  if(!this->face_cascade.load(Utils::resolvePath(face))) {
     error = "unable to load face cascade: " + face;
     return false;
   }
-  if(!this->eye_cascade.load(eye)) error = "unable to load eye cascade: " + eye + " (using face proportions)";
+  if(!this->eye_cascade.load(Utils::resolvePath(eye))) error = "unable to load eye cascade: " + eye + " (using face proportions)";
   return true;
 }
 

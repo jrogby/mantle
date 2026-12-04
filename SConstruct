@@ -196,7 +196,9 @@ env.Append(LINKFLAGS = ['-Wl,-dead_strip_dylibs'])
 if mode == 'debug':
   env.Append(CCFLAGS = ['-ggdb', '-O0'])
 else:
-  env.Append(CCFLAGS = ['-O3', '-mcpu=apple-m3'])
+  # apple-m1 runs on every Apple silicon Mac (release builds);
+  # tune for your own machine with e.g. `scons mcpu=apple-m3`
+  env.Append(CCFLAGS = ['-O3', '-mcpu=' + ARGUMENTS.get('mcpu', 'apple-m1')])
 
 
 

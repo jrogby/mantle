@@ -10,6 +10,7 @@
 #include <opencv2/dnn.hpp>
 #include "OnnxModel.h"
 #include "../Log.h"
+#include "../Utils.h"
 
 #ifdef HAVE_ONNXRUNTIME
 #include <onnxruntime_cxx_api.h>
@@ -54,7 +55,8 @@ bool OnnxModel::empty() const {
   return this->impl->net.empty();
 }
 
-bool OnnxModel::load(const std::string &path, const std::string &backend_in) {
+bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) {
+  const std::string path = Utils::resolvePath(path_in);
   this->release();
   this->err.clear();
   std::unique_ptr<Impl> im(new Impl());
@@ -273,7 +275,7 @@ struct PbReader {
 
 cv::Mat OnnxModel::readInitializer(const std::string &path, int index) {
   PbReader r;
-  r.f.open(path, std::ios::binary);
+  r.f.open(Utils::resolvePath(path), std::ios::binary);
   if(!r.f) throw std::runtime_error("cannot open " + path);
   r.f.seekg(0, std::ios::end);
   std::streamoff file_end = r.f.tellg();

@@ -63,3 +63,4 @@ presets/slots/
 # Your own face image for presets/swap-video.txt
 media/source-face.jpg
 __pycache__/
+dist/

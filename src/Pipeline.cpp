@@ -16,6 +16,7 @@
 #include "Pipeline.h"
 #include "Factory.h"
 #include "Log.h"
+#include "Utils.h"
 
 namespace mantle {
 
@@ -178,7 +179,7 @@ bool Pipeline::parse(const std::string &filename) {
   std::string line;
   int line_idx = 0;
   int inidx = 0, outidx = 0;
-  std::ifstream f(filename.c_str());
+  std::ifstream f(Utils::resolvePath(filename).c_str());
 
   // ensure that the file is open
   if(!f.is_open()) {

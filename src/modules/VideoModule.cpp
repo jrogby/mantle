@@ -63,7 +63,7 @@ bool VideoModule::openVideo() {
     return false;
   }
 
-  cv::VideoCapture *v = new cv::VideoCapture(filename.c_str());
+  cv::VideoCapture *v = new cv::VideoCapture(Utils::resolvePath(filename));
   if(!v->isOpened()) {
     LOGM(MANTLE_ERROR, "could not load video: " << filename);
     this->setError("Unable to open video file");

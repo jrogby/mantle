@@ -7,6 +7,7 @@
 #include "ImageModule.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 #include "InputScale.h"
+#include "../Utils.h"
 
 namespace mantle {
 
@@ -48,7 +49,7 @@ void ImageModule::reloadImage() {
     delete this->image;
     this->image = nullptr;
   }
-  cv::Mat loaded = cv::imread(this->property("filename").asString().c_str());
+  cv::Mat loaded = cv::imread(Utils::resolvePath(this->property("filename").asString()));
   inputScale(loaded, loaded, inputScaleFactor(this->property("scale").asString()));
   this->image = new cv::Mat(loaded);
   if(this->image->empty()) {

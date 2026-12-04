@@ -6,7 +6,71 @@
 #include <sys/time.h>
 #endif  // _WIN32
 
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+
 namespace mantle {
+
+static bool path_exists(const std::string &p) {
+  struct stat st{};
+  return !p.empty() && stat(p.c_str(), &st) == 0;
+}
+
+static std::string exe_dir() {
+  char buf[PATH_MAX];
+  uint32_t size = sizeof(buf);
+  if(_NSGetExecutablePath(buf, &size) != 0) return ".";
+  char real[PATH_MAX];
+  std::string p = realpath(buf, real) != nullptr ? real : buf;
+  size_t slash = p.rfind('/');
+  return slash == std::string::npos ? "." : p.substr(0, slash);
+}
+
+static bool g_installed = false;
+
+const std::string &Utils::resourceRoot() {
+  static const std::string root = [] {
+    const char *env = getenv("MANTLE_HOME");
+    if(env != nullptr && *env != '\0') return std::string(env);
+    std::string dir = exe_dir();
+    std::string share = dir + "/../share/mantle";
+    if(path_exists(share + "/gui")) {
+      g_installed = true;
+      return share;
+    }
+    return dir + "/..";
+  }();
+  return root;
+}
+
+bool Utils::isInstalled() {
+  resourceRoot();
+  return g_installed;
+}
+
+std::string Utils::resolvePath(const std::string &path) {
+  if(path.empty() || path[0] == '/' || path_exists(path)) return path;
+  // user dir first: downloaded models and own media go there when installed
+  for(const std::string &base : {userDir(), resourceRoot()}) {
+    std::string alt = base + "/" + path;
+    if(path_exists(alt)) return alt;
+  }
+  return path;
+}
+
+const std::string &Utils::userDir() {
+  static const std::string dir = [] {
+    const char *env = getenv("MANTLE_USER_DIR");
+    if(env != nullptr && *env != '\0') return std::string(env);
+    if(!isInstalled()) return resourceRoot();
+    const char *home = getenv("HOME");
+    return std::string(home != nullptr ? home : ".") + "/Library/Application Support/MANTLE";
+  }();
+  return dir;
+}
+
 
 std::vector<std::string> Utils::tokenize(const std::string &str, const std::string &delimiters) {
   std::string client = str;

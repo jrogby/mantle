@@ -46,6 +46,7 @@
 #include "Factory.h"
 #include "Property.h"
 #include "DataStream.h"
+#include "Utils.h"
 #include "modules/WindowSize.h"
 
 // libevent
@@ -62,7 +63,6 @@ using namespace mantle;
 #define MANTLE_GUIDIR "gui/html"
 #define MANTLE_VERSION "0.2"
 #define MANTLE_SLOTMAX 10
-#define MANTLE_SLOTDIR "presets/slots/slot-"
 #define MANTLE_SLOTEXT ".txt"
 
 LOG_DECLARE("App");
@@ -76,7 +76,7 @@ static bool config_httpserver = true;
 static int config_port = 7500;
 static bool test_mode = false;
 static std::string config_pipelinefn = "";
-static std::string config_guidir = MANTLE_GUIDIR;
+static std::string config_guidir;   // default: <resource root>/gui/html
 static std::string config_pidfile = "/var/run/mantle.pid";
 static struct evhttp *server = nullptr;
 namespace mantle {
@@ -874,6 +874,23 @@ void web_pipeline_stop(struct evhttp_request *req, void *arg) {
   web_message(req, "ok");
 }
 
+// Save slots live in the user dir (source tree: presets/slots/)
+static std::string slot_path(int idx) {
+  std::ostringstream oss;
+  oss << Utils::userDir() << "/presets/slots/slot-" << idx << MANTLE_SLOTEXT;
+  return oss.str();
+}
+
+static void mkdir_p(const std::string &dir) {
+  std::string cur;
+  for(size_t i = 0; i <= dir.size(); i++) {
+    if(i == dir.size() || dir[i] == '/') {
+      if(!cur.empty()) mkdir(cur.c_str(), 0755);
+    }
+    if(i < dir.size()) cur += dir[i];
+  }
+}
+
 void web_pipeline_slot_refresh(struct evhttp_request *req, void *arg) {
   std::ostringstream oss;
   cJSON *root = nullptr, *slots = nullptr, *slot = nullptr;
@@ -886,7 +903,7 @@ void web_pipeline_slot_refresh(struct evhttp_request *req, void *arg) {
 
   for(int i = 1; i <= MANTLE_SLOTMAX; i++) {
     oss.str("");
-    oss << MANTLE_SLOTDIR << i << MANTLE_SLOTEXT;
+    oss << slot_path(i);
     cJSON_AddItemToArray(slots, slot = cJSON_CreateObject());
     if(stat(oss.str().c_str(), &st) == 0) {
       cJSON_AddNumberToObject(slot, "lastmod", st.st_mtime);
@@ -923,7 +940,7 @@ void web_pipeline_slot_load(struct evhttp_request *req, void *arg) {
 
   if(slotidx < 1 || slotidx > MANTLE_SLOTMAX) return web_error(req, "invalid idx");
 
-  oss << MANTLE_SLOTDIR << slotidx << MANTLE_SLOTEXT;
+  oss << slot_path(slotidx);
 
   pipeline->clear();
   if(pipeline->parse(oss.str()) == false) return web_error(req, "unable to parse slot");
@@ -960,8 +977,9 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 
   if(slotidx < 1 || slotidx > MANTLE_SLOTMAX) return web_error(req, "invalid idx");
 
-  oss << MANTLE_SLOTDIR << slotidx << MANTLE_SLOTEXT;
+  oss << slot_path(slotidx);
 
+  mkdir_p(Utils::userDir() + "/presets/slots");
   fd = fopen(oss.str().c_str(), "w");
   if(fd == nullptr) return web_error(req, "unable to open slot for writing");
 
@@ -972,10 +990,27 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 }
 
 //
-// Named presets (presets/*.txt). First lines may contain
+// Named presets: <resource root>/presets/*.txt plus <user dir>/presets/*.txt
+// (a user preset with the same name wins). First lines may contain
 // "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
 //
-#define MANTLE_PRESETDIR "presets/"
+static std::vector<std::string> preset_dirs() {
+  std::vector<std::string> dirs;
+  dirs.push_back(Utils::userDir() + "/presets/");
+  std::string builtin = Utils::resourceRoot() + "/presets/";
+  if(builtin != dirs[0]) dirs.push_back(builtin);
+  return dirs;
+}
+
+// first directory holding <name>.txt, or "" if none
+static std::string preset_path(const std::string &name) {
+  struct stat st{};
+  for(const std::string &d : preset_dirs()) {
+    std::string p = d + name + ".txt";
+    if(stat(p.c_str(), &st) == 0) return p;
+  }
+  return "";
+}
 
 static bool preset_name_valid(const std::string &name) {
   if(name.empty() || name.size() > 64) return false;
@@ -990,8 +1025,9 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
   cJSON *root = nullptr, *presets = nullptr, *preset = nullptr;
   std::vector<std::string> names;
 
-  DIR *dir = opendir(MANTLE_PRESETDIR);
-  if(dir != nullptr) {
+  for(const std::string &d : preset_dirs()) {
+    DIR *dir = opendir(d.c_str());
+    if(dir == nullptr) continue;
     struct dirent *ent = nullptr;
     while((ent = readdir(dir)) != nullptr) {
       std::string fn = ent->d_name;
@@ -1003,6 +1039,7 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
     closedir(dir);
   }
   std::sort(names.begin(), names.end());
+  names.erase(std::unique(names.begin(), names.end()), names.end());
 
   root = cJSON_CreateObject();
   cJSON_AddNumberToObject(root, "success", 1);
@@ -1011,7 +1048,7 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
 
   for(size_t i = 0; i < names.size(); i++) {
     std::string title = names[i], description, category = "Other";
-    std::ifstream f((std::string(MANTLE_PRESETDIR) + names[i] + ".txt").c_str());
+    std::ifstream f(preset_path(names[i]).c_str());
     std::string line;
     while(std::getline(f, line) && !line.empty() && line[0] == '#') {
       if(line.compare(0, 9, "# title: ") == 0)
@@ -1046,9 +1083,8 @@ void web_pipeline_preset_load(struct evhttp_request *req, void *arg) {
 
   if(!preset_name_valid(name)) return web_error(req, "invalid preset name");
 
-  std::string path = std::string(MANTLE_PRESETDIR) + name + ".txt";
-  struct stat st{};
-  if(stat(path.c_str(), &st) != 0) return web_error(req, "preset not found");
+  std::string path = preset_path(name);
+  if(path.empty()) return web_error(req, "preset not found");
 
   pipeline->clear();
   if(pipeline->parse(path) == false) return web_error(req, "unable to parse preset");
@@ -1534,6 +1570,9 @@ int main(int argc, char **argv) {
     Daemon::cleanup();
     return ret;
   }
+
+  if(config_guidir.empty()) config_guidir = Utils::resolvePath(MANTLE_GUIDIR);
+  LOG(MANTLE_INFO, "resources: " << Utils::resourceRoot() << ", user data: " << Utils::userDir());
 
   // initialize daemon (factory, network...)
   Daemon::init();

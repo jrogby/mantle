@@ -5,9 +5,22 @@
 #   ./download-models.sh swap gpen  only models whose file name matches
 #
 # Files that already exist with the expected size are skipped.
+#
+# Target: $MANTLE_MODELS_DIR, else data/models next to this script (source
+# tree), else ~/Library/Application Support/MANTLE/data/models (installed).
 
 set -e
-cd "$(dirname "$0")/data/models"
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -n "$MANTLE_MODELS_DIR" ]; then
+    dest="$MANTLE_MODELS_DIR"
+elif [ -d "$here/data/models" ]; then
+    dest="$here/data/models"
+else
+    dest="${MANTLE_USER_DIR:-$HOME/Library/Application Support/MANTLE}/data/models"
+fi
+mkdir -p "$dest"
+cd "$dest"
+echo "Models go to $dest"
 
 HF=https://huggingface.co/ModernoTech/FaceSwap-Models/resolve/main
 FF=https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0

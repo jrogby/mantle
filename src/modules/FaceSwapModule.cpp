@@ -38,6 +38,7 @@
 #include <opencv2/objdetect/face.hpp>
 #include "FaceSwapModule.h"
 #include "../Log.h"
+#include "../Utils.h"
 
 namespace mantle {
 
@@ -270,7 +271,7 @@ void FaceSwapModule::loadSourceImage() {
   this->source_latent.release();
   std::string file = this->property("source_image").asString();
   if(file.empty()) return;
-  cv::Mat img = cv::imread(file);
+  cv::Mat img = cv::imread(Utils::resolvePath(file));
   if(img.empty()) {
     this->setError("Unable to read source_image " + file);
     return;
