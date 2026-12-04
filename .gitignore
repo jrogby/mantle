@@ -59,3 +59,6 @@ data/models/*.part
 
 # User save slots (GUI)
 presets/slots/
+
+# Your own face image for presets/swap-video.txt
+media/source-face.jpg
