@@ -55,7 +55,6 @@ void FiducialFinderModule::allocateBuffers() {
 
 	// first time, initialize fids
 	fiducials_data_t *fids = (fiducials_data_t *)this->internal;
-	//initialize_treeidmap_from_file( &treeidmap, tree_config );
 	initialize_treeidmap( &fids->treeidmap );
 
 	fids->dmap = new ShortPoint[src->rows * src->cols];

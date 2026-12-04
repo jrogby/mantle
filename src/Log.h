@@ -58,8 +58,6 @@ class Log {
 public:
 	static void init(bool use_syslog);
 	static void cleanup();
-	static void setLogLevel(int n);
-	static int getLogLevel();
 	static int getSysLogLevel(int n);
 	static std::string getLogLevelName(int n);
 };

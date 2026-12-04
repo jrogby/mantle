@@ -21,7 +21,6 @@ void Factory::init() {
 	REGISTER_MODULE(BackgroundSubtract);
 	REGISTER_MODULE(BinaryMask);
 	REGISTER_MODULE(BlobFinder)
-	// TODO: Re-enable after migration to cv::Mat is complete
 	REGISTER_MODULE(Calibration);
 	REGISTER_MODULE(Camera);
 	REGISTER_MODULE(Canny);
@@ -34,14 +33,12 @@ void Factory::init() {
 	REGISTER_MODULE(EyeTracker);
 	REGISTER_MODULE(EyeTracker2);
 	REGISTER_MODULE(FaceDetector);
-	// TODO: Re-enable after migration to cv::Mat is complete
 	REGISTER_MODULE(FiducialFinder);
 	REGISTER_MODULE(FingerTipFinder);
 	REGISTER_MODULE(GrayScale);
 	REGISTER_MODULE(GreedyBlobTracker);
 	REGISTER_MODULE(Highpass);
 	REGISTER_MODULE(Hsv);
-	// TODO: Re-enable after migration to cv::Mat is complete
 	REGISTER_MODULE(HuObjectFinder);
 	REGISTER_MODULE(Image);
 	REGISTER_MODULE(ImageDisplay);
@@ -98,9 +95,6 @@ void Factory::registerModule(const std::string &name, FactoryCreateCallback call
 Module *Factory::create(const std::string &name) {
 	std::string sname = std::string(name);
 
-	// for easier creation, remove the ot at start
-	if ( sname.size() > 2 && sname.substr(0, 2) == "mo" )
-		sname =	sname.substr(2, sname.length() - 2);
 	if ( sname.size() > 6 && sname.substr(sname.length() - 6, 6) == "Module" )
 		sname = sname.substr(0, sname.length() - 6);
 

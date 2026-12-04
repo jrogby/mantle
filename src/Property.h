@@ -73,7 +73,6 @@ public:
 	bool isText();
 
 	void addCallback(PropertyCallback callback, void *userdata);
-	void removeCallback(PropertyCallback callback);
 	
 	friend std::ostream& operator<< (std::ostream& o, const Property& f);
 

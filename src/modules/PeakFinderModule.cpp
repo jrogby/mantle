@@ -91,22 +91,6 @@ void PeakFinderModule::applyFilter(cv::Mat &image) {
 	this->findRange(&image);
 	this->findMaxima();
 	this->drawPeaks();
-
-	// Push the peaks as blobs
-//	doubleToPoint peak;
-//	CvSize size = src->size();
-//	for (unsigned int i = 0; i < this->peaks.size(); i++) {
-//		peak = peaks[i];
-//		DataGenericContainer *blob = new DataGenericContainer();
-//		blob->properties["type"] = new Property("blob");
-//		blob->properties["x"] = new Property(peak.second.x / size.cols);
-//		blob->properties["y"] = new Property(peak.second.y / size.rows);
-//		// We interpret the peak's value as its dimensions
-//		blob->properties["w"] = new Property(peak.first);
-//		blob->properties["h"] = new Property(peak.first);
-//		this->blobs->push_back(blob);
-//	}
-//	this->output_data->push(this->blobs);
 }
 
 }  // namespace movid

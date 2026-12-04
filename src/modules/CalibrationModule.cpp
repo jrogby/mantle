@@ -1,17 +1,3 @@
-
-// TODO:
-//		 * Cleanup
-//		 * Comments
-//		 * Tests & Fixes
-//		 * properly delete/release all objects in the destructor
-//		 * move variable declarations to the beginning of each function
-//
-//	Tito:
-//		 * Add support for moving/adding/deleting points
-//		 * Add SDL (e.g.) fullscreen window. Calib in browser sucks
-//		 * Make screenPoints list immutable while calibrating
-
-
 #include <assert.h>
 #include "sstream"
 #include "CalibrationModule.h"
@@ -20,7 +6,6 @@
 
 namespace movid {
 
-// XXX Desc
 MODULE_DECLARE(Calibration, "native", "Maps tracked blob positions from camera coordinates to screen coordinates using a grid of calibration points and triangulation. Set 'calibrate' to true and touch each shown point in turn; afterwards incoming 'trackedblob' positions are transformed. Place it after a blob tracker and before Tuio.");
 
 // callback used for rows and cols. if these properties is updated,
@@ -328,9 +313,6 @@ void CalibrationModule::calibrate() {
 
 	LOG(MO_DEBUG, "# of screenPoints: " << screenPoints.size());
 	LOG(MO_DEBUG, "Processing point #" << this->active_point);
-
-	//surfacePoints.push_back(surfacePoint);
-	//this->property("surfacePoints").set(surfacePoints);
 
 	p = screenPoints[this->active_point];
 	LOG(MO_DEBUG, "(" << p.x << ", " << p.y << ") is mapped to (" \

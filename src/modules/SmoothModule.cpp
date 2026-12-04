@@ -27,24 +27,6 @@ SmoothModule::SmoothModule() : ImageFilterModule8() {
 SmoothModule::~SmoothModule() {
 }
 
-// Obsolete with OpenCV 5.x C++ API - filter type now handled in applyFilter()
-/*
-int SmoothModule::toCvType(const std::string &filter) {
-	if ( filter == "median" )
-		return CV_MEDIAN;
-	if ( filter == "gaussian" )
-		return CV_GAUSSIAN;
-	if ( filter == "blur" )
-		return CV_BLUR;
-	if ( filter == "blur_no_scale" )
-		return CV_BLUR_NO_SCALE;
-
-	LOGM(MO_ERROR, "Unsupported filter type: " << filter);
-	this->setError("Unsupported filter type");
-	return 0;
-}
-*/
-
 void SmoothModule::applyFilter(cv::Mat &image) {
 	int size = this->property("size").asInteger()*2+1; //make sure its odd
 	std::string filter = this->property("filter").asString();

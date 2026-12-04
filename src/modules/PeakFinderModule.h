@@ -18,7 +18,6 @@ protected:
 	DataGenericList *blobs;
 	DataStream *output_data;
 	void findRange(cv::Mat* src);
-	void removeDuplicates();
 	void findMaxima();
 	void drawPeaks();
 	void applyFilter(cv::Mat &image);

@@ -490,16 +490,6 @@ void Property::addCallback(PropertyCallback callback, void *userdata) {
 	this->callbacks[callback] = userdata;
 }
 
-void Property::removeCallback(PropertyCallback callback) {
-	std::map<PropertyCallback, void*>::iterator it;
-	for ( it = this->callbacks.begin(); it != this->callbacks.end(); it++ ) {
-		if ( it->first == callback ) {
-			this->callbacks.erase(it);
-			return;
-		}
-	}
-}
-
 void Property::fireCallback() {
 	std::map<PropertyCallback, void*>::iterator it;
 	for ( it = this->callbacks.begin(); it != this->callbacks.end(); it++ )

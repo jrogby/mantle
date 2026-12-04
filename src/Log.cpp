@@ -65,14 +65,6 @@ void Log::init(bool use_syslog) {
 void Log::cleanup() {
 }
 
-int Log::getLogLevel() {
-	return g_loglevel;
-}
-
-void Log::setLogLevel(int n) {
-	g_loglevel = n;
-}
-
 int Log::getSysLogLevel(int n) {
 #ifndef WIN32
 	switch (n) {
