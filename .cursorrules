@@ -55,7 +55,7 @@ This is an Apple Silicon M3+ exclusive, Metal 3-accelerated computer vision fram
 ### Build System
 - CMake is primary (SCons maintained for compatibility)
 - Support multiple platforms in CMakeLists.txt
-- Keep build instructions in BUILD.md updated
+- Keep build instructions in README.md updated
 
 ## ML/Computer Vision Features
 

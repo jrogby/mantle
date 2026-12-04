@@ -102,7 +102,7 @@ MANTLE (Modular Open Vision Interaction Daemon) is a modern, high-performance co
 - Use Doxygen-style comments for C++ code
 - Use docstrings for Python code (Google or NumPy style)
 - Document non-obvious design decisions
-- Keep README and BUILD.md up-to-date
+- Keep README.md up-to-date
 - Add examples for new modules and features
 
 ### Testing
@@ -259,7 +259,7 @@ When implementing new features, consider:
 
 ## Resources
 
-- Main Documentation: `BUILD.md`, `README`
+- Main Documentation: `README.md`
 - Module Development: Check `src/modules/` for examples
 - API Reference: Generate with Doxygen
 - Core ML: https://developer.apple.com/documentation/coreml

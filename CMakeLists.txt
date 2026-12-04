@@ -146,7 +146,8 @@ endif()
 # Build libmantle library
 add_library(libmantle STATIC ${LIBMANTLE_SOURCES})
 target_link_libraries(libmantle ${OpenCV_LIBS} ${CMAKE_THREAD_LIBS_INIT} ${LIBLO_LIBRARIES}
-    ${CMAKE_SOURCE_DIR}/contrib/ptypes-2.1.1/lib/libptypes.a)
+    ${CMAKE_SOURCE_DIR}/contrib/ptypes-2.1.1/lib/libptypes.a
+    ${CMAKE_SOURCE_DIR}/contrib/libfidtrack/libfidtrack.a)
 target_link_directories(libmantle PUBLIC ${LIBLO_LIBRARY_DIRS})
 
 # Build mantle executable
