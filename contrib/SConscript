@@ -91,49 +91,52 @@ env.Append(LIBS=['fidtrack', 'ptypes'])
 # Note: WOscLib has been replaced with liblo from Homebrew
 ##########################################################
 
+# Absolute path: SCons runs this file with cwd set to contrib/
+CONTRIB = Dir('#contrib').abspath
+
 # Function to build custom contrib libraries
 def build_contrib():
     print('Building custom contrib libraries...')
 
     # Create lib directory
-    if not os.path.exists('contrib/lib'):
-        os.makedirs('contrib/lib')
+    if not os.path.exists(os.path.join(CONTRIB, 'lib')):
+        os.makedirs(os.path.join(CONTRIB, 'lib'))
 
     # Build libfidtrack
     print('  Building libfidtrack...')
-    ret = subprocess.call(['make'], cwd='contrib/libfidtrack')
+    ret = subprocess.call(['make'], cwd=os.path.join(CONTRIB, 'libfidtrack'))
     if ret != 0:
         print('    Warning: Failed to build libfidtrack')
     else:
         # Copy to lib directory
-        if os.path.exists('contrib/libfidtrack/libfidtrack.a'):
-            subprocess.call(['cp', 'contrib/libfidtrack/libfidtrack.a', 'contrib/lib/'])
+        if os.path.exists(os.path.join(CONTRIB, 'libfidtrack/libfidtrack.a')):
+            subprocess.call(['cp', os.path.join(CONTRIB, 'libfidtrack/libfidtrack.a'), os.path.join(CONTRIB, 'lib/')])
 
     # Build ptypes
     print('  Building ptypes...')
-    ret = subprocess.call(['make'], cwd='contrib/ptypes-2.1.1')
+    ret = subprocess.call(['make'], cwd=os.path.join(CONTRIB, 'ptypes-2.1.1'))
     if ret != 0:
         print('    Warning: Failed to build ptypes')
     else:
         # Copy to lib directory
-        if os.path.exists('contrib/ptypes-2.1.1/lib/libptypes.a'):
-            subprocess.call(['cp', 'contrib/ptypes-2.1.1/lib/libptypes.a', 'contrib/lib/'])
+        if os.path.exists(os.path.join(CONTRIB, 'ptypes-2.1.1/lib/libptypes.a')):
+            subprocess.call(['cp', os.path.join(CONTRIB, 'ptypes-2.1.1/lib/libptypes.a'), os.path.join(CONTRIB, 'lib/')])
 
 # Function to clean custom contrib libraries
 def clean_contrib():
     print('Cleaning custom contrib libraries...')
-    subprocess.call(['make', 'clean'], cwd='contrib/libfidtrack')
-    subprocess.call(['make', 'clean'], cwd='contrib/ptypes-2.1.1')
-    if os.path.exists('contrib/lib'):
+    subprocess.call(['make', 'clean'], cwd=os.path.join(CONTRIB, 'libfidtrack'))
+    subprocess.call(['make', 'clean'], cwd=os.path.join(CONTRIB, 'ptypes-2.1.1'))
+    if os.path.exists(os.path.join(CONTRIB, 'lib')):
         import shutil
-        shutil.rmtree('contrib/lib')
+        shutil.rmtree(os.path.join(CONTRIB, 'lib'))
 
 ##########################################################
 # Build or clean contrib based on command line flags
 if GetOption('clean-contrib'):
    clean_contrib()
 if not GetOption('clean'):
-   if not os.path.exists('contrib/lib'): # not needed if lib already there
+   if not os.path.exists(os.path.join(CONTRIB, 'lib')): # not needed if lib already there
       build_contrib()
 
 
