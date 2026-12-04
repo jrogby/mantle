@@ -42,7 +42,7 @@ case "$cmd" in
     run)
         ensure_built
         echo "▶ MANTLE starting — GUI: http://127.0.0.1:${PORT}/"
-        exec "$BIN" "$@"
+        exec "$BIN" -P "$PORT" "$@"
         ;;
     build)   build "$@" ;;
     rebuild) build --clean "$@" ;;

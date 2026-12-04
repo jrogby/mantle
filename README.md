@@ -2,7 +2,7 @@
 
 **M**odular **A**ccelerated **N**eural **T**racking & **L**ayered **E**ffects
 
-> **Real-time vision, ML inference and video pipelines, built natively for Apple silicon.**
+> **Real-time vision, ML inference, camera and video pipelines, built natively for Apple silicon.**
 
 ![macOS](https://img.shields.io/badge/macOS-Apple%20silicon-black?logo=apple)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
@@ -39,8 +39,8 @@ while it runs, from the web GUI or the JSON HTTP API.
 ```text
 ┌──────────┐     ┌────────────────┐     ┌─────────────────┐     ┌───────────────┐
 │  Camera  │ ──▶ │  FaceDetector  │ ──▶ │   FaceRestore   │ ──▶ │  VideoWriter  │
-│ (50% res)│     │ (YuNet/SCRFD)  │     │ (GFPGAN / ONNX) │     │ (ProRes/HEVC) │
-└──────────┘     └────────────────┘     └─────────────────┘     └───────────────┘
+└──────────┘     │ (YuNet/SCRFD)  │     │ (GFPGAN / ONNX) │     │ (ProRes/HEVC) │
+                 └────────────────┘     └─────────────────┘     └───────────────┘
                          │                        │
                          ▼                        ▼
                  ┌──────────────┐         ┌──────────────┐
@@ -74,64 +74,64 @@ pass its input straight through.
 
 ### Sources and output
 
-| Module | What it does |
-|---|---|
-| `Camera` | Live frames from a webcam or camera, optionally scaled to 50 % / 25 % |
-| `Video` | Plays a video file as the source, optionally looping; reopens when the file changes |
-| `Image` | Repeats a still image as the source |
-| `ImageDisplay` | Shows the image in a desktop window (Dock icon only while a window is open) |
-| `VideoWriter` | Records to a file: H.264 / HEVC / ProRes (VideoToolbox), MJPEG, UtVideo, FFV1 or raw; copies the source sound |
-| `Dump` | Logs incoming data to the console for debugging |
-| `Tuio`, `Tuio2` | Send blobs and markers as TUIO 1.1 / 2.0 over OSC/UDP |
+| Module          | What it does                                                                                                  |
+|-----------------|---------------------------------------------------------------------------------------------------------------|
+| `Camera`        | Live frames from a webcam or camera, optionally scaled to 50 % / 25 %                                         |
+| `Video`         | Plays a video file as the source, optionally looping; reopens when the file changes                           |
+| `Image`         | Repeats a still image as the source                                                                           |
+| `ImageDisplay`  | Shows the image in a desktop window (Dock icon only while a window is open)                                   |
+| `VideoWriter`   | Records to a file: H.264 / HEVC / ProRes (VideoToolbox), MJPEG, UtVideo, FFV1 or raw; copies the source sound |
+| `Dump`          | Logs incoming data to the console for debugging                                                               |
+| `Tuio`, `Tuio2` | Send blobs and markers as TUIO 1.1 / 2.0 over OSC/UDP                                                         |
 
 ### Neural tracking and face models
 
 All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 
-| Module | What it does |
-|---|---|
-| `FaceDetector` | Fast CNN face detection (YuNet / SCRFD) with landmarks and tracking IDs |
-| `EyeTracker` | Eyes, irises and gaze direction of one person |
-| `EyeTracker2` | Precise iris and eyelid landmarks with gaze (MediaPipe iris model) |
-| `MultiPersonTracker` | Several people with IDs, irises and gaze |
-| `FaceMask` | Per-face masks that keep hands, hair and glasses in front |
-| `FaceSwap` | Swaps faces to an identity from an image or a live source (inswapper) |
-| `FaceRestore` | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256) |
+| Module               | What it does                                                            |
+|----------------------|-------------------------------------------------------------------------|
+| `FaceDetector`       | Fast CNN face detection (YuNet / SCRFD) with landmarks and tracking IDs |
+| `EyeTracker`         | Eyes, irises and gaze direction of one person                           |
+| `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)      |
+| `MultiPersonTracker` | Several people with IDs, irises and gaze                                |
+| `FaceMask`           | Per-face masks that keep hands, hair and glasses in front               |
+| `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)   |
+| `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)              |
 
 ### Layered effects
 
-| Module | What it does |
-|---|---|
-| `LaserEyes` | Laser beams from the eyes in the direction you look |
-| `NeonGaze` | Paint glowing neon trails with your gaze |
-| `GazeShooter` | Game: shoot drifting rocks with laser eyes by looking |
-| `Disguise` | Drawn-on hats, glasses and masks that follow your head |
-| `ThermalScan` | Sci-fi thermal camera with face lock-on |
-| `FunhouseMirror` | Funhouse warps on your face: big head, swirl, ripple |
-| `AsciiMirror` | Live ASCII art / Matrix glyph rain of the camera |
+| Module           | What it does                                           |
+|------------------|--------------------------------------------------------|
+| `LaserEyes`      | Laser beams from the eyes in the direction you look    |
+| `NeonGaze`       | Paint glowing neon trails with your gaze               |
+| `GazeShooter`    | Game: shoot drifting rocks with laser eyes by looking  |
+| `Disguise`       | Drawn-on hats, glasses and masks that follow your head |
+| `ThermalScan`    | Sci-fi thermal camera with face lock-on                |
+| `FunhouseMirror` | Funhouse warps on your face: big head, swirl, ripple   |
+| `AsciiMirror`    | Live ASCII art / Matrix glyph rain of the camera       |
 | `ParticleMirror` | Your image as thousands of particles that react to you |
 
 ### Image processing
 
-| Group | Modules |
-|---|---|
-| Color and tone | `GrayScale`, `Hsv`, `Invert`, `EqualizeHist`, `Amplify` |
-| Blur and edges | `Smooth`, `Highpass`, `Canny` |
-| Morphology | `Erode`, `Dilate`, `DistanceTransform` |
-| Threshold and masks | `Threshold`, `YCrCbThreshold`, `BinaryMask`, `Mask`, `BackgroundSubtract` |
-| Geometry and combine | `MirrorImage`, `Roi`, `Justify`, `Calibration`, `Combine` |
+| Group                | Modules                                                                   |
+|----------------------|---------------------------------------------------------------------------|
+| Color and tone       | `GrayScale`, `Hsv`, `Invert`, `EqualizeHist`, `Amplify`                   |
+| Blur and edges       | `Smooth`, `Highpass`, `Canny`                                             |
+| Morphology           | `Erode`, `Dilate`, `DistanceTransform`                                    |
+| Threshold and masks  | `Threshold`, `YCrCbThreshold`, `BinaryMask`, `Mask`, `BackgroundSubtract` |
+| Geometry and combine | `MirrorImage`, `Roi`, `Justify`, `Calibration`, `Combine`                 |
 
 ### Blob and marker tracking (from Movid)
 
-| Module | What it does |
-|---|---|
-| `BlobFinder` | Finds white regions and outputs them as blobs |
-| `GreedyBlobTracker` | Stable blob IDs by nearest-neighbour matching |
-| `MunkresBlobTracker` | Stable blob IDs by optimal (Hungarian) matching |
-| `FiducialFinder` | reacTIVision fiducial markers: id, position, angle |
-| `FingerTipFinder` | A hand's fingertips and palm center |
-| `PeakFinder` | Finds and boxes the brightest spots |
-| `HuObjectFinder` | Recognizes registered shapes by contour (Hu moments) |
+| Module               | What it does                                         |
+|----------------------|------------------------------------------------------|
+| `BlobFinder`         | Finds white regions and outputs them as blobs        |
+| `GreedyBlobTracker`  | Stable blob IDs by nearest-neighbour matching        |
+| `MunkresBlobTracker` | Stable blob IDs by optimal (Hungarian) matching      |
+| `FiducialFinder`     | reacTIVision fiducial markers: id, position, angle   |
+| `FingerTipFinder`    | A hand's fingertips and palm center                  |
+| `PeakFinder`         | Finds and boxes the brightest spots                  |
+| `HuObjectFinder`     | Recognizes registered shapes by contour (Hu moments) |
 
 `./build/mantle -i <Module>` prints a module's inputs, outputs and properties.
 
@@ -157,11 +157,30 @@ cd mantle
 Open <http://127.0.0.1:7500/> and load a preset, for example
 *Basic filters → Camera passthrough*.
 
-Run a pipeline file without the GUI:
+Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 
 ```bash
-./build/mantle -l presets/tracking-eyes.txt
+./run.sh run -l presets/tracking-eyes.txt
+./build/mantle -l presets/tracking-eyes.txt -n    # same, without the web server
 ```
+
+### run.sh
+
+`./run.sh [command] [args]` is the everyday entry point:
+
+| Command | What it does |
+|---|---|
+| `run` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle` |
+| `build` | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through) |
+| `rebuild` | Clean, then build |
+| `test` | Build if needed, install Python deps with uv, run the integration tests |
+| `sync` | Install Python deps only (`uv sync`) |
+| `format` | clang-format all sources in `src/` |
+| `lint` | clang-tidy over `src/` (uses `build/compile_commands.json`) |
+| `help` | Show the command list |
+
+`MANTLE_PORT` sets the HTTP port (default 7500), e.g.
+`MANTLE_PORT=7600 ./run.sh`.
 
 ### Presets
 
@@ -181,7 +200,8 @@ format is described in [docs/PIPELINE_CONFIG.md](docs/PIPELINE_CONFIG.md).
 ./build.sh --test     # build, then run the tests
 ```
 
-The binary ends up in `build/mantle`; `./run.sh` builds if needed and starts it.
+The binary ends up in `build/mantle`. `./run.sh build` / `./run.sh rebuild`
+do the same through the runner.
 `./build.sh` calls SCons. Release builds target every Apple silicon Mac
 (`-mcpu=apple-m1`); tune for your own machine with `scons mcpu=apple-m3`.
 
@@ -250,11 +270,11 @@ The runtime libraries come from Homebrew:
 `bin/mantle` finds `share/mantle` relative to itself. Your own data goes to
 `~/Library/Application Support/MANTLE`:
 
-| Path | Contents |
-|---|---|
-| `presets/*.txt` | your own presets; listed next to the built-in ones, same name wins |
-| `presets/slots/` | the GUI save slots |
-| `data/models/` | models fetched by `mantle-download-models` |
+| Path             | Contents                                                           |
+|------------------|--------------------------------------------------------------------|
+| `presets/*.txt`  | your own presets; listed next to the built-in ones, same name wins |
+| `presets/slots/` | the GUI save slots                                                 |
+| `data/models/`   | models fetched by `mantle-download-models`                         |
 
 Relative file names in pipelines (`media/...`, `data/models/...`) are looked up
 in the working directory, then in the user directory, then in `share/mantle`.
@@ -291,20 +311,15 @@ Bug reports and patches are welcome.
 **Before sending a change**
 
 - Build with `./build.sh` and check there are no new warnings.
-- Format with `./run.sh format` (clang-format) and check `./run.sh lint`
-  (clang-tidy) for new findings. Never reformat `contrib/`.
+- Format with `./run.sh format` (clang-format) and check `./run.sh lint` (clang-tidy) for new findings. Never reformat `contrib/`.
 - Run `./run.sh test`.
-- If you touched a module, load a preset that uses it and check it starts,
-  runs and stops cleanly. Stop/start a few times — most crashes so far were in
-  teardown.
+- If you touched a module, load a preset that uses it and check it starts, runs and stops cleanly. Stop/start a few times — most crashes so far were in teardown.
 
 **Code style**
 
 - All code lives in `namespace mantle`; headers use `#pragma once`.
-- Modules log through `LOGM(level, ...)` and report problems with
-  `setError()` rather than aborting.
-- Put a short comment at the top of each module file saying what it does and
-  how its inputs and outputs are meant to be connected.
+- Modules log through `LOGM(level, ...)` and report problems with `setError()` rather than aborting.
+- Put a short comment at the top of each module file saying what it does and how its inputs and outputs are meant to be connected.
 
 **Writing a module**
 
@@ -369,14 +384,10 @@ syntax, but the build, the GUI and several modules have changed.
 - OpenCV 2.x → OpenCV 5, C++17, libevent 2 instead of 1.4.
 - Optional ONNX Runtime with the CoreML execution provider for the face models.
 - Python 2 scripts were ported to Python 3; tests run through `uv`.
-- New modules: face and eye tracking, face mask / swap / restore, the effects,
-  and `VideoWriter`.
-- `Camera`, `Video` and `Image` can scale frames; `Video` reopens when its
-  file changes; `ImageDisplay` follows the frame size and can always be closed.
-- The original modules (blob finders, trackers, filters, TUIO 1.1 / 2.0) were
-  ported to the new OpenCV API.
-- New browser GUI, module bypass, export mode for frame-exact recordings, and
-  fixes for crashes when stopping pipelines with threaded modules.
+- New modules: face and eye tracking, face mask / swap / restore, the effects, and `VideoWriter`.
+- `Camera`, `Video` and `Image` can scale frames; `Video` reopens when its file changes; `ImageDisplay` follows the frame size and can always be closed.
+- The original modules (blob finders, trackers, filters, TUIO 1.1 / 2.0) were ported to the new OpenCV API.
+- New browser GUI, module bypass, export mode for frame-exact recordings, and fixes for crashes when stopping pipelines with threaded modules.
 
 ---
 
