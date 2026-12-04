@@ -125,6 +125,7 @@ void moImageFilterModule::update() {
 		cv::Mat* src = static_cast<cv::Mat*>(in->getData());
 		src_copy = src->clone();
 		in->unlock();
+		this->inputsCopied();   // upstream may produce the next frame now
 
 		// skip empty frames (e.g. source not producing yet); OpenCV asserts on them
 		if ( src_copy.empty() || this->output_buffer == NULL )

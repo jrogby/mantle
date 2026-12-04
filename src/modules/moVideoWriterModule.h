@@ -1,6 +1,7 @@
 #ifndef MO_VIDEO_WRITER_MODULE_H
 #define MO_VIDEO_WRITER_MODULE_H
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
@@ -12,6 +13,7 @@
 #include "moOpenCVCompat.h"
 
 class moDataStream;
+class moVideoModule;
 
 /*
  * VideoWriter: records the incoming image stream to a video file.
@@ -25,9 +27,14 @@ public:
 	virtual void start();
 	virtual void stop();
 	virtual void update();
+	virtual void poll();
 	virtual void notifyData(moDataStream *stream);
+	virtual std::string statusText();
+	virtual double progress();
+	virtual double processTime();
 
 	void recordChanged();
+	bool isRecording() const { return this->recording_flag; }
 
 private:
 	bool openWriter(const cv::Size &size);   // worker thread
@@ -36,6 +43,8 @@ private:
 	void worker();
 	void startRecording();
 	void stopRecording();
+	void finishRecording();                  // end of the source video: close the file in the background
+	moVideoModule *sourceVideo();
 	std::string expandFilename() const;
 	void findAudioSource();
 	void muxAudio();                         // worker thread, after closeWriter
@@ -63,8 +72,18 @@ private:
 	std::deque<cv::Mat> queue;
 	bool running;
 	bool recording;
-	long frames_written;
-	long frames_dropped;
+	std::atomic<bool> recording_flag{false};   // = recording, readable without the lock
+	std::atomic<bool> busy{false};             // worker thread alive (encoding / closing)
+	std::atomic<bool> failed_flag{false};
+	std::atomic<long> frames_written{0};
+	std::atomic<long> frames_dropped{0};
+	std::atomic<long> frames_received{0};
+	std::atomic<double> encode_time{0};   // average convert + encode time per frame (s), worker thread
+	long last_seq;         // frame number of the last received frame (export)
+	long start_frame;      // source video frame the recording started at (0-based)
+	long total_frames;     // frames to record (file source), 0 = unknown
+	double rec_start;      // time of the first frame
+	std::string last_path; // shown once the file is closed
 
 	MODULE_INTERNALS();
 };

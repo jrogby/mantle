@@ -1,6 +1,6 @@
 # movid-v2
 
-A reworked version of [Movid](https://github.com/tito/Movid), the modular
+A completely reworked version of [Movid](https://github.com/tito/Movid), the modular
 computer-vision daemon written by Mathieu Virbel, Thomas Hansen and the other
 Movid authors around 2010. The original was built for multitouch tables:
 camera in, blob tracking, TUIO out. This project keeps that architecture —
@@ -9,8 +9,7 @@ brings it up to date for macOS on Apple silicon, with face tracking, ONNX face
 models and video recording on top.
 
 It is a separate project, not a drop-in update. Old pipeline files use the
-same syntax, but the build, the GUI and several modules
-have changed.
+same syntax, but the build, the GUI and several modules have changed.
 
 ## What changed compared to Movid
 

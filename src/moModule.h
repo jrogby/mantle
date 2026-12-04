@@ -4,6 +4,9 @@
 
 #include <string>
 #include <map>
+#include <atomic>
+#include <mutex>
+#include <vector>
 
 #include "moProperty.h"
 #include "pasync.h"
@@ -211,6 +214,45 @@ public:
 	/*! \brief True if the module processed or waited within the last max_idle seconds */
 	bool statsActive(double max_idle = 2.0);
 
+	/*! \brief Call from update() when it produced no frame (e.g. a source waiting
+	 * for its next frame): the time counts as waiting, not as a processed frame */
+	void statsNoFrame();
+
+	/*! \brief Account the update() that just ran (internal) */
+	void statsEndUpdate();
+
+	/*! \brief Short live status shown in the GUI (e.g. recording progress); empty = none */
+	virtual std::string statusText();
+
+	/*! \brief Average processing time per frame in seconds, as shown in the GUI.
+	 * Modules doing their work outside update() (e.g. on a worker thread) override it */
+	virtual double processTime();
+
+	/*! \brief Bypass: the module does no processing, incoming images are passed
+	 * through unchanged to its output of the same type (modules with inputs only) */
+	bool isBypassed();
+
+	/*! \brief Export (a VideoWriter records a video file): every frame is
+	 * processed by every module, frames overlap between threaded modules.
+	 * Set by the Video source. Outside export, modules work on the newest frame. */
+	static std::atomic<bool> export_mode;
+	/*! \brief Incremented when an export starts: frame bookkeeping from earlier runs is dropped */
+	static std::atomic<long> export_epoch;
+
+	/*! \brief Frame number of the update running on this thread (stamped on pushes) */
+	static long currentSeq();
+	static void setCurrentSeq(long seq);
+
+	/*! \brief Call from update() once the inputs are copied: upstream modules may
+	 * then overwrite them with the next frame (otherwise marked when update() returns) */
+	void inputsCopied();
+
+	/*! \brief Deliver data from an input stream: notifyData(), or the pass-through when bypassed (internal) */
+	void receiveData(moDataStream *source);
+
+	/*! \brief Progress of a finite job (0..1), negative when there is none */
+	virtual double progress();
+
 	/*! \brief Check if the module is an internal module
 	 *
 	 * \return true if the module is an internal one.
@@ -289,6 +331,9 @@ public:
 	/*! \brief Module statistics
 	 */
 	mo_module_stats_t stats;
+
+	/*! \brief Cached 'bypass' property (set by its callback) */
+	std::atomic<bool> bypass{false};
 	
 private:
 	/*! \brief Capabilities flags
@@ -318,6 +363,24 @@ private:
 	/*! \brief Boolean to known if we need to call update or not
 	 */
 	bool need_update;
+
+	/*! \brief Export scheduling, see runUpdate() */
+	void runUpdate(bool threaded);
+	bool inputsInSync(long &seq);
+	bool outputsConsumed(bool wait);
+	std::mutex defer_mtx;
+	bool in_update;
+	bool inputs_marked;
+	long run_seq;        // frame of the running / last update
+	long last_run_seq;
+	long seq_epoch;
+	std::vector<moDataStream*> deferred;   // data that arrived during update()
+
+	/*! \brief Pass-through buffers per output index (cv::Mat*), see receiveData() */
+	std::map<int, void*> bypass_bufs;
+
+	/*! \brief update() reported that it produced no frame */
+	bool stats_noframe;
 
 	/*! \brief Boolean to known if the gui must be rebuild
 	 */
@@ -394,6 +457,7 @@ protected:
 
 	friend class moDataStream;
 	friend class moPipeline;
+	friend void _thread_process(moThread *thread);
 };
 
 #endif

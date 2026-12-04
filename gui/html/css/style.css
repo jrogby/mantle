@@ -238,11 +238,9 @@ body {
     min-width: 280px;
 }
 
-.sidebar-right {
+.sidebar-inspector {
     width: 320px;
     min-width: 320px;
-    border-right: none;
-    border-left: 1px solid var(--border-color);
 }
 
 .sidebar-header {
@@ -426,6 +424,8 @@ body {
     flex: 1;
     width: 100%;
     height: 100%;
+    min-width: 0;
+    min-height: 0;
     cursor: crosshair;
     background-image:
         linear-gradient(var(--border-color) 1px, transparent 1px),
@@ -1044,8 +1044,8 @@ body {
 .info-label { opacity: 0.7; }
 .info-value { font-variant-numeric: tabular-nums; text-align: right; }
 
-/* ---- Foldable module sidebar ---- */
-.sidebar-left {
+/* ---- Foldable side panels (modules, inspector) ---- */
+.sidebar[data-fold-key] {
     transition: width 0.15s ease, min-width 0.15s ease;
 }
 
@@ -1072,17 +1072,17 @@ body {
     display: none;
 }
 
-.sidebar-left.collapsed {
+.sidebar.collapsed {
     width: 36px;
     min-width: 36px;
     overflow: hidden;
 }
 
-.sidebar-left.collapsed > :not(.sidebar-expand) {
+.sidebar.collapsed > :not(.sidebar-expand) {
     display: none;
 }
 
-.sidebar-left.collapsed .sidebar-expand {
+.sidebar.collapsed .sidebar-expand {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1096,7 +1096,7 @@ body {
     cursor: pointer;
 }
 
-.sidebar-left.collapsed .sidebar-expand:hover {
+.sidebar.collapsed .sidebar-expand:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
 }
@@ -1243,4 +1243,14 @@ body {
 .fp-hint {
     margin-top: 0.5rem;
     margin-bottom: 0;
+}
+
+/* inspector: fold button at the end of the tab row */
+.sidebar-inspector .tabs {
+    align-items: center;
+}
+.sidebar-inspector .tabs .sidebar-collapse {
+    margin-left: auto;
+    margin-right: 0.35rem;
+    padding: 0.25rem;
 }

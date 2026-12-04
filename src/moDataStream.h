@@ -2,6 +2,9 @@
 #ifndef MO_DATA_STREAM_H
 #define MO_DATA_STREAM_H
 
+#include <atomic>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -71,12 +74,26 @@ public:
 
 	std::string getFormat();
 	void setFormat(const std::string& format);
+
+	// Frame numbers (export): every push carries the frame number of the
+	// update that produced it (moModule::currentSeq()); consumers report the
+	// frame they copied so the producer knows when it may push the next one.
+	long getSeq() { return this->seq; }
+	void markConsumed(moModule *module, long seq);
+	// every observer that takes part in the export copied frame 'seq'
+	bool consumedByAll(long seq);
 	
 protected:
 	std::string format;
 	void *data;
 	std::vector<moModule*> observers;
 	pt::mutex *mtx;
+	std::atomic<long> seq{0};
+	std::atomic<long> push_epoch{-1};   // export epoch of the last push
+	std::mutex consumed_mtx;
+	std::map<moModule*, long> consumed;
+	long consumed_epoch = -1;
+	void checkEpoch();   // consumed_mtx held
 
 	void notifyObservers();
 };

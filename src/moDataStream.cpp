@@ -42,9 +42,46 @@ void moDataStream::unlock() {
 void moDataStream::push(void *data) {
 	this->lock();
 	this->data = data;
+	this->seq = moModule::currentSeq();
+	this->push_epoch = moModule::export_epoch.load();
 	this->unlock();
 
 	this->notifyObservers();
+}
+
+void moDataStream::checkEpoch() {
+	if ( this->consumed_epoch != moModule::export_epoch ) {
+		this->consumed_epoch = moModule::export_epoch;
+		this->consumed.clear();
+	}
+}
+
+void moDataStream::markConsumed(moModule *module, long seq) {
+	std::lock_guard<std::mutex> lk(this->consumed_mtx);
+	this->checkEpoch();
+	long &c = this->consumed[module];
+	if ( seq > c )
+		c = seq;
+}
+
+bool moDataStream::consumedByAll(long seq) {
+	if ( seq <= 0 )
+		return true;
+	// pushed before this export started (live mode): consumers already took
+	// it then, and the consumed map was reset, so nobody would ever report it
+	if ( this->push_epoch != moModule::export_epoch )
+		return true;
+	std::lock_guard<std::mutex> lk(this->consumed_mtx);
+	this->checkEpoch();
+	for ( moModule *m : this->observers ) {
+		// previews (internal), stopped and bypassed modules don't hold frames back
+		if ( m->isInternal() || !m->isStarted() || m->isBypassed() )
+			continue;
+		std::map<moModule*, long>::iterator it = this->consumed.find(m);
+		if ( it == this->consumed.end() || it->second < seq )
+			return false;
+	}
+	return true;
 }
 
 void moDataStream::clear(void *data) {
@@ -73,7 +110,7 @@ void moDataStream::notifyObservers() {
 	std::vector<moModule *>::iterator it;
 	for ( it = this->observers.begin(); it != this->observers.end(); it++ ) {
 		(*it)->lock();
-		(*it)->notifyData(this);
+		(*it)->receiveData(this);
 		(*it)->unlock();
 	}
 }

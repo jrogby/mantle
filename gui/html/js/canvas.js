@@ -1,6 +1,12 @@
 // Canvas Module - Handles node rendering and interactions
 import { portTypeInfo, imageHint } from './porttypes.js';
 
+// module 'bypass' property (values arrive as strings from the server)
+export function isBypassed(node) {
+    const v = node?.properties?.bypass;
+    return (node?.inputs || []).length > 0 && (v === true || v === 'true' || v === '1' || v === 1);
+}
+
 export class PipelineCanvas {
     constructor(canvas, app) {
         this.canvas = canvas;
@@ -20,8 +26,10 @@ export class PipelineCanvas {
 
         this.offset = { x: 0, y: 0 };
         this.zoom = 1.0;
-        this.mode = 'select'; // 'select' or 'pan'
+        // one mode: drag a node to move it, drag empty space to pan
         this.isPanning = false;
+        this.panMoved = false;
+        this.pendingPos = new Map();   // id -> {x, y, t}: dropped, not yet confirmed by the server
         this.panStart = { x: 0, y: 0 };
 
         this.minimap = document.getElementById('minimap-canvas');
@@ -50,15 +58,14 @@ export class PipelineCanvas {
 
         // We need to reapply the transform after resizing
         // The render loop will handle drawing
-
-        console.log('[Canvas] Resized to', rect.width.toFixed(0), 'x', rect.height.toFixed(0), 'display pixels,', this.canvas.width, 'x', this.canvas.height, 'canvas pixels, DPR:', dpr);
     }
 
     setupEventListeners() {
         // Mouse events
         this.canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
-        this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
-        this.canvas.addEventListener('mouseup', (e) => this.onMouseUp(e));
+        // move/up on window so a drag that leaves the canvas still ends cleanly
+        window.addEventListener('mousemove', (e) => this.onMouseMove(this.localEvent(e)));
+        window.addEventListener('mouseup', (e) => this.onMouseUp(this.localEvent(e)));
         this.canvas.addEventListener('wheel', (e) => this.onWheel(e));
         this.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e));
         this.canvas.addEventListener('contextmenu', (e) => this.onContextMenu(e));
@@ -78,10 +85,20 @@ export class PipelineCanvas {
             }
         });
 
-        // Handle window resize
-        window.addEventListener('resize', () => {
-            this.resizeCanvas();
-        });
+        // Handle any size change of the canvas element (window resize, folding side panels, ...)
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => this.resizeCanvas()).observe(this.canvas);
+        } else {
+            window.addEventListener('resize', () => this.resizeCanvas());
+        }
+    }
+
+    // mouse event -> { offsetX, offsetY, onCanvas } relative to the canvas
+    localEvent(e) {
+        const r = this.canvas.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        return { offsetX: x, offsetY: y, button: e.button,
+                 onCanvas: e.target === this.canvas };
     }
 
     screenToWorld(screenX, screenY) {
@@ -99,14 +116,9 @@ export class PipelineCanvas {
     }
 
     onMouseDown(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();   // no text selection while dragging
         const pos = this.screenToWorld(e.offsetX, e.offsetY);
-
-        if (this.mode === 'pan') {
-            this.isPanning = true;
-            this.panStart = { x: e.offsetX - this.offset.x, y: e.offsetY - this.offset.y };
-            this.canvas.style.cursor = 'grabbing';
-            return;
-        }
 
         // Check if clicking on an IO port (for connections)
         const ioHit = this.hitTestIO(pos.x, pos.y);
@@ -125,8 +137,10 @@ export class PipelineCanvas {
             return;
         }
 
-        // Click on a wire: the ✕ badge disconnects, the wire itself selects it
-        const connHit = this.hitTestConnection(pos.x, pos.y);
+        // Click on a wire: the ✕ badge disconnects, the wire itself selects it.
+        // Wires are drawn under the modules, so a module under the mouse wins.
+        const node = this.hitTestNode(pos.x, pos.y);
+        const connHit = node ? null : this.hitTestConnection(pos.x, pos.y);
         if (connHit) {
             if (connHit.badge) {
                 this.selectedConnection = null;
@@ -141,16 +155,18 @@ export class PipelineCanvas {
         }
         this.selectedConnection = null;
 
-        // Check if clicking on a node
-        const node = this.hitTestNode(pos.x, pos.y);
         if (node) {
             this.draggedNode = node;
+            this.nodeMoved = false;
             this.dragOffset = { x: pos.x - node.x, y: pos.y - node.y };
             this.selectNode(node.id);
             this.app.selectModule(node.id);
         } else {
-            this.selectNode(null);
-            this.app.selectModule(null);
+            // empty space: pan; a click without moving clears the selection
+            this.isPanning = true;
+            this.panMoved = false;
+            this.panStart = { x: e.offsetX - this.offset.x, y: e.offsetY - this.offset.y };
+            this.canvas.style.cursor = 'grabbing';
         }
     }
 
@@ -161,6 +177,7 @@ export class PipelineCanvas {
         this.mousePos = pos;
 
         if (this.isPanning) {
+            this.panMoved = true;
             this.offset.x = e.offsetX - this.panStart.x;
             this.offset.y = e.offsetY - this.panStart.y;
             return;
@@ -169,8 +186,10 @@ export class PipelineCanvas {
         if (this.draggedNode) {
             this.draggedNode.x = Math.round(pos.x - this.dragOffset.x);
             this.draggedNode.y = Math.round(pos.y - this.dragOffset.y);
+            this.nodeMoved = true;
             return;
         }
+        if (!e.onCanvas && !this.connectingFrom) return;   // hovering elsewhere on the page
 
         // Update hover state
         this.hoveredNode = this.hitTestNode(pos.x, pos.y);
@@ -185,10 +204,8 @@ export class PipelineCanvas {
 
         if (ioHit || this.hoveredNode || connHit) {
             this.canvas.style.cursor = 'pointer';
-        } else if (this.mode === 'pan') {
-            this.canvas.style.cursor = 'grab';
         } else {
-            this.canvas.style.cursor = 'crosshair';
+            this.canvas.style.cursor = 'grab';
         }
     }
 
@@ -198,13 +215,22 @@ export class PipelineCanvas {
         if (this.isPanning) {
             this.isPanning = false;
             this.canvas.style.cursor = 'grab';
+            if (!this.panMoved) {
+                this.selectNode(null);
+                this.app.selectModule(null);
+            }
         }
 
         if (this.draggedNode) {
-            // Save position to backend
-            this.app.updateModuleProperty(this.draggedNode.id, 'x', this.draggedNode.x);
-            this.app.updateModuleProperty(this.draggedNode.id, 'y', this.draggedNode.y);
+            if (this.nodeMoved) {
+                // Save position to backend
+                this.app.updateModuleProperty(this.draggedNode.id, 'x', this.draggedNode.x);
+                this.app.updateModuleProperty(this.draggedNode.id, 'y', this.draggedNode.y);
+                this.pendingPos.set(this.draggedNode.id,
+                    { x: this.draggedNode.x, y: this.draggedNode.y, t: Date.now() });
+            }
             this.draggedNode = null;
+            this.nodeMoved = false;
         }
 
         if (this.connectingFrom) {
@@ -411,10 +437,6 @@ export class PipelineCanvas {
 
     updateNodes(modules) {
         // Build a map of existing nodes to preserve their current positions
-        const existingNodes = new Map();
-        for (const node of this.nodes) {
-            existingNodes.set(node.id, node);
-        }
 
         this.nodes = [];
         this.connections = [];
@@ -423,16 +445,22 @@ export class PipelineCanvas {
             const module = this.app.modules.find(m => m.name === data.name);
 
             // Check if this node already exists and is being dragged
-            const existingNode = existingNodes.get(id);
             const isDragging = this.draggedNode && this.draggedNode.id === id;
+            // a just-dropped node keeps its spot until the server reports it (no jump back)
+            let pending = this.pendingPos.get(id);
+            if (pending && ((parseInt(data.properties.x) === pending.x && parseInt(data.properties.y) === pending.y)
+                    || Date.now() - pending.t > 3000)) {
+                this.pendingPos.delete(id);
+                pending = null;
+            }
 
             const node = {
                 id,
                 name: data.name,
                 category: module?.category || 'utility',
                 // Preserve position if dragging, otherwise use server position
-                x: isDragging ? existingNode.x : (parseInt(data.properties.x) || 50),
-                y: isDragging ? existingNode.y : (parseInt(data.properties.y) || 50),
+                x: isDragging ? this.draggedNode.x : pending ? pending.x : (parseInt(data.properties.x) || 50),
+                y: isDragging ? this.draggedNode.y : pending ? pending.y : (parseInt(data.properties.y) || 50),
                 width: 236,   // replaced by nodeWidth() below
                 height: 100,
                 inputs: data.inputs || [],
@@ -448,6 +476,9 @@ export class PipelineCanvas {
             node.height = Math.max(100, 40 + ioCount * 24 + 40);
 
             this.nodes.push(node);
+            // the polled refresh replaces node objects: keep dragging the new one
+            if (isDragging) this.draggedNode = node;
+            if (this.hoveredNode && this.hoveredNode.id === id) this.hoveredNode = node;
 
             // Extract connections
             if (data.outputs) {
@@ -517,15 +548,6 @@ export class PipelineCanvas {
         this.selectedNode = nodeId;
     }
 
-    setMode(mode) {
-        this.mode = mode;
-        if (mode === 'pan') {
-            this.canvas.style.cursor = 'grab';
-        } else {
-            this.canvas.style.cursor = 'crosshair';
-        }
-    }
-
     zoomIn() {
         this.zoom = Math.min(2.0, this.zoom * 1.2);
         this.app.ui.updateZoomDisplay(Math.round(this.zoom * 100));
@@ -534,12 +556,6 @@ export class PipelineCanvas {
     zoomOut() {
         this.zoom = Math.max(0.1, this.zoom / 1.2);
         this.app.ui.updateZoomDisplay(Math.round(this.zoom * 100));
-    }
-
-    resetZoom() {
-        this.zoom = 1.0;
-        this.offset = { x: 0, y: 0 };
-        this.app.ui.updateZoomDisplay(100);
     }
 
     // Layered (Sugiyama-style) left-to-right layout:
@@ -938,6 +954,11 @@ export class PipelineCanvas {
             ctx.shadowOffsetY = 5;
         }
 
+        // Bypassed: drawn faded, with a tag and a dashed pass-through line
+        const bypassed = isBypassed(node);
+        ctx.save();
+        if (bypassed) ctx.globalAlpha = 0.45;
+
         // Node body
         ctx.fillStyle = '#2d2d30';
         ctx.strokeStyle = isSelected ? '#0078d4' : '#454545';
@@ -960,13 +981,17 @@ export class PipelineCanvas {
         ctx.textBaseline = 'middle';
         ctx.fillText(node.name, node.x + node.width / 2, node.y + 20);
 
-        // Performance strip (while running): fps + ms per frame and a load bar
+        // Performance strip (while running): fps + ms per frame and a load bar;
+        // modules with a live status (recording, video position) show it instead,
+        // with a progress bar when the job is finite
         const st = this.app.isRunning ? this.app.stats?.[node.id] : null;
-        if (st && st.total_process_frame > 0) {
+        const hasProgress = st && typeof st.progress === 'number';
+        if (st && (st.total_process_frame > 0 || st.status)) {
             const msv = (st.average_process_time || 0) * 1000;
             const budget = st.average_fps > 0 ? 1000 / st.average_fps : 33.3;
-            const share = Math.min(1, msv / budget);
-            const col = share > 0.6 ? '#f48771' : share > 0.3 ? '#d7ba7d' : '#4ec9b0';
+            const share = hasProgress ? Math.min(1, st.progress) : Math.min(1, msv / budget);
+            const col = hasProgress ? '#4fc1ff'
+                : share > 0.6 ? '#f48771' : share > 0.3 ? '#d7ba7d' : '#4ec9b0';
             const by = node.y + node.height - 34;   // text at -24, bar at -18, id line at -10
             ctx.save();
             ctx.fillStyle = '#1e1e1e';
@@ -976,7 +1001,13 @@ export class PipelineCanvas {
             ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
             ctx.textAlign = 'right';
             ctx.fillStyle = col;
-            ctx.fillText(`${st.average_fps.toFixed(0)} fps · ${msv.toFixed(1)} ms`, node.x + node.width - 8, by + 10);
+            let text = st.status || `${st.average_fps.toFixed(0)} fps · ${msv.toFixed(1)} ms`;
+            const maxW = node.width - 16;
+            if (ctx.measureText(text).width > maxW) {
+                while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+                text += '…';
+            }
+            ctx.fillText(text, node.x + node.width - 8, by + 10);
             ctx.restore();
         }
 
@@ -1009,6 +1040,36 @@ export class PipelineCanvas {
             // Label
             this.drawPortLabel(ctx, output, pos.x - 12, pos.y + 4, 'right');
         });
+        ctx.restore();   // end of the faded (bypassed) drawing
+
+        if (bypassed) {
+            // dashed line from each image input to the output it is passed to (same rule as the server)
+            ctx.save();
+            ctx.strokeStyle = '#d7ba7d';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            node.inputs.forEach((input, i) => {
+                if (input.type !== 'cv::Mat') return;
+                let o = node.outputs[i]?.type === input.type ? i : node.outputs.findIndex(out => out.type === input.type);
+                if (o < 0) return;
+                const a = this.getInputPosition(node, i), b = this.getOutputPosition(node, o);
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.bezierCurveTo((a.x + b.x) / 2, a.y, (a.x + b.x) / 2, b.y, b.x, b.y);
+                ctx.stroke();
+            });
+            ctx.setLineDash([]);
+            // tag in the header
+            ctx.font = "700 9px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
+            const tag = 'BYPASS', tw = ctx.measureText(tag).width + 10;
+            ctx.fillStyle = '#d7ba7d';
+            this.roundRect(ctx, node.x + node.width - tw - 6, node.y + 6, tw, 14, 3, true, false);
+            ctx.fillStyle = '#1e1e1e';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tag, node.x + node.width - tw / 2 - 6, node.y + 13.5);
+            ctx.restore();
+        }
     }
 
     // Port dot: filled with the type color when connected, ring when free

@@ -67,6 +67,8 @@ export class PropertyEditor {
         Object.entries(props).forEach(([key, info]) => {
             // Skip internal properties
             if (['x', 'y', 'id', 'gui_feedback'].includes(key)) return;
+            // nothing to pass through without inputs (sources)
+            if (key === 'bypass' && !(node.inputs || []).length) return;
 
             const value = values[key] !== undefined ? values[key] : info.default;
             // server sends choices as "a;b;c"; render those as a dropdown
@@ -259,7 +261,7 @@ export class PropertyEditor {
     }
 
     formatLabel(key) {
-        const labels = { use_thread: 'Run in own thread' };
+        const labels = { use_thread: 'Run in own thread', bypass: 'Bypass (pass input through)' };
         if (labels[key]) return labels[key];
         // Convert snake_case or camelCase to Title Case
         return key

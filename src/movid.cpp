@@ -427,11 +427,17 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
 		bool active = module->statsActive(2.0);
 		cJSON_AddNumberToObject(mod, "active", active ? 1 : 0);
 		cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
-		cJSON_AddNumberToObject(mod, "average_process_time", active ? module->stats.average_process_time : 0);
+		cJSON_AddNumberToObject(mod, "average_process_time", active ? module->processTime() : 0);
 		cJSON_AddNumberToObject(mod, "average_wait_time", active ? module->stats.average_wait_time : 0);
 		cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame);
 		cJSON_AddNumberToObject(mod, "total_process_time", module->stats.total_process_time);
 		cJSON_AddNumberToObject(mod, "total_wait_time", module->stats.total_wait_time);
+		std::string status = module->isBypassed() ? "bypassed" : module->statusText();
+		if ( !status.empty() )
+			cJSON_AddStringToObject(mod, "status", status.c_str());
+		double progress = module->progress();
+		if ( progress >= 0 )
+			cJSON_AddNumberToObject(mod, "progress", progress);
 	}
 
 	web_json(req, root);

@@ -1,3 +1,4 @@
+import { isBypassed } from './canvas.js';
 import { portTypeInfo, imageHint } from './porttypes.js';
 // UI Manager - Handles all interface updates
 
@@ -29,11 +30,8 @@ export class UIManager {
             fpsDisplay: document.getElementById('fps-display'),
 
             // Canvas controls
-            selectModeBtn: document.getElementById('btn-select-mode'),
-            panModeBtn: document.getElementById('btn-pan-mode'),
             zoomInBtn: document.getElementById('btn-zoom-in'),
             zoomOutBtn: document.getElementById('btn-zoom-out'),
-            zoomResetBtn: document.getElementById('btn-zoom-reset'),
             zoomDisplay: document.getElementById('zoom-level'),
 
                         // Right panel
@@ -79,34 +77,27 @@ export class UIManager {
             this.filterModules(e.target.value);
         });
 
-        // Fold the module sidebar for more pipeline room (remembered)
-        const sidebar = document.querySelector('.sidebar-left');
-        const setFolded = (folded) => {
-            sidebar.classList.toggle('collapsed', folded);
-            try { localStorage.setItem('movid.sidebarFolded', folded ? '1' : '0'); } catch (e) { /* storage unavailable */ }
-            // the canvas sizes itself on window resize
-            requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-        };
-        document.getElementById('btn-sidebar-collapse')?.addEventListener('click', () => setFolded(true));
-        document.getElementById('btn-sidebar-expand')?.addEventListener('click', () => setFolded(false));
-        let folded = false;
-        try { folded = localStorage.getItem('movid.sidebarFolded') === '1'; } catch (e) { /* storage unavailable */ }
-        if (folded) setFolded(true);
+        // Foldable side panels (modules, inspector) for more pipeline room; remembered
+        document.querySelectorAll('.sidebar[data-fold-key]').forEach(panel => {
+            const key = panel.dataset.foldKey;
+            const setFolded = (folded) => {
+                panel.classList.toggle('collapsed', folded);
+                try { localStorage.setItem(key, folded ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+                // the canvas sizes itself on window resize
+                requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+            };
+            panel.querySelector('.sidebar-collapse')?.addEventListener('click', () => setFolded(true));
+            panel.querySelector('.sidebar-expand')?.addEventListener('click', () => setFolded(false));
+            let folded = false;
+            try { folded = localStorage.getItem(key) === '1'; } catch (e) { /* storage unavailable */ }
+            if (folded) setFolded(true);
+        });
 
         // Tabs
         this.elements.tabs.forEach(tab => {
             tab.addEventListener('click', () => {
                 this.switchTab(tab.dataset.tab);
             });
-        });
-
-        // Canvas mode
-        this.elements.selectModeBtn.addEventListener('click', () => {
-            this.setCanvasMode('select');
-        });
-
-        this.elements.panModeBtn.addEventListener('click', () => {
-            this.setCanvasMode('pan');
         });
 
         // Zoom controls
@@ -116,10 +107,6 @@ export class UIManager {
 
         this.elements.zoomOutBtn.addEventListener('click', () => {
             this.app.canvas.zoomOut();
-        });
-
-        this.elements.zoomResetBtn.addEventListener('click', () => {
-            this.app.canvas.resetZoom();
         });
 
         // Context menu (only if elements exist)
@@ -144,6 +131,8 @@ export class UIManager {
                     if (node) {
                         this.app.createModule(node.name, node.x + 50, node.y + 50);
                     }
+                } else if (action === 'bypass' && nodeId) {
+                    this.app.toggleBypass(nodeId);
                 } else if (action === 'disconnect-all' && nodeId) {
                     this.app.disconnectAll(nodeId);
                 } else if (action === 'preview' && nodeId) {
@@ -415,7 +404,9 @@ export class UIManager {
             el.className = 'fps-display';
             return;
         }
-        el.textContent = `${sum.fps.toFixed(0)} FPS · ${sum.cpuMs.toFixed(1)} ms`;
+        // a running export (VideoWriter) is what matters most: show its progress
+        const rec = Object.values(stats || {}).find(s => s && typeof s.progress === 'number' && /^REC|writing|saved/.test(s.status || ''));
+        el.textContent = `${sum.fps.toFixed(0)} FPS · ${sum.cpuMs.toFixed(1)} ms` + (rec ? ` · ${rec.status}` : '');
         const load = sum.cpuMs / sum.budgetMs;
         el.className = 'fps-display ' + (load > 0.9 ? 'perf-bad' : load > 0.6 ? 'perf-warn' : 'perf-ok');
         el.title = `Pipeline: ${sum.fps.toFixed(1)} frames/s (slowest source)\n` +
@@ -460,7 +451,7 @@ export class UIManager {
 
             const infos = mod.propertiesInfos || {};
             const props = Object.keys(infos)
-                .filter(k => !['id', 'x', 'y', 'gui_feedback', 'use_thread'].includes(k))
+                .filter(k => !['id', 'x', 'y', 'gui_feedback', 'use_thread', 'bypass'].includes(k))
                 .sort()
                 .map(k => {
                     const pi = infos[k] || {};
@@ -497,6 +488,8 @@ export class UIManager {
             html += `
                 <div class="info-section">
                     <h4>Performance</h4>
+                    ${s.status ? `<div class="info-row"><span class="info-label">Status:</span><span class="info-value">${esc(s.status)}</span></div>` : ''}
+                    ${typeof s.progress === 'number' ? `<div class="info-row"><span class="info-label">Progress:</span><span class="info-value">${(s.progress * 100).toFixed(1)}%</span></div>` : ''}
                     <div class="info-row"><span class="info-label">Rate:</span><span class="info-value">${s.average_fps.toFixed(1)} fps</span></div>
                     <div class="info-row"><span class="info-label">Processing:</span><span class="info-value">${ms(s).toFixed(2)} ms / frame</span></div>
                     <div class="info-row"><span class="info-label">Waiting:</span><span class="info-value">${((s.average_wait_time || 0) * 1000).toFixed(1)} ms / frame</span></div>
@@ -550,15 +543,6 @@ export class UIManager {
         }
     }
 
-    setCanvasMode(mode) {
-        if (this.elements.selectModeBtn) {
-            this.elements.selectModeBtn.classList.toggle('active', mode === 'select');
-        }
-        if (this.elements.panModeBtn) {
-            this.elements.panModeBtn.classList.toggle('active', mode === 'pan');
-        }
-        this.app.canvas.setMode(mode);
-    }
 
     updateZoomDisplay(percent) {
         this.elements.zoomDisplay.textContent = `${percent}%`;
@@ -570,6 +554,11 @@ export class UIManager {
         this.elements.contextMenu.style.top = y + 'px';
         this.elements.contextMenu.style.display = 'block';
         this.elements.contextMenu.dataset.nodeId = node.id;
+        const bypass = this.elements.contextMenu.querySelector('[data-action="bypass"]');
+        if (bypass) {
+            bypass.hidden = !(node.inputs || []).length;   // sources have nothing to pass through
+            bypass.textContent = isBypassed(node) ? 'Enable module (B)' : 'Bypass (B)';
+        }
     }
 
     hideContextMenu() {

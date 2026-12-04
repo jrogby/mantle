@@ -1,7 +1,7 @@
 // Movid GUI 2.0 - Main Application
 // Modern ES6+ with canvas-based node rendering
 
-import { PipelineCanvas } from './canvas.js';
+import { PipelineCanvas, isBypassed } from './canvas.js';
 import { API } from './api.js';
 import { UIManager } from './ui.js';
 import { PropertyEditor } from './properties.js';
@@ -156,17 +156,6 @@ class MovidApp {
         // Zoom controls
         document.getElementById('btn-zoom-in').addEventListener('click', () => this.canvas.zoomIn());
         document.getElementById('btn-zoom-out').addEventListener('click', () => this.canvas.zoomOut());
-        document.getElementById('btn-zoom-reset').addEventListener('click', () => this.canvas.resetZoom());
-
-        // Mode controls
-        document.getElementById('btn-pan-mode').addEventListener('click', () => {
-            this.canvas.setMode('pan');
-            this.ui.setCanvasMode('pan');
-        });
-        document.getElementById('btn-select-mode').addEventListener('click', () => {
-            this.canvas.setMode('select');
-            this.ui.setCanvasMode('select');
-        });
 
         // Tab switching
         document.querySelectorAll('.tab').forEach(tab => {
@@ -193,6 +182,11 @@ class MovidApp {
             }
             if (e.key === 'Escape') {
                 this.canvas.cancelInteraction();
+                return;
+            }
+            if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey && this.selectedModule) {
+                e.preventDefault();
+                this.toggleBypass(this.selectedModule);
                 return;
             }
             if (e.key !== 'Delete' && e.key !== 'Backspace') return;
@@ -367,6 +361,16 @@ class MovidApp {
             this.ui.showToast('Failed to save layout', 'error');
         }
         await this.updateStatus();
+    }
+
+    // Bypass: the module passes its input image through unchanged
+    async toggleBypass(moduleId) {
+        const node = this.canvas.nodes.find(n => n.id === moduleId);
+        if (!node || !(node.inputs || []).length) return;
+        const on = !isBypassed(node);
+        await this.updateModuleProperty(moduleId, 'bypass', on);
+        this.ui.showToast(`${moduleId}: ${on ? 'bypassed' : 'enabled'}`, 'info');
+        if (this.selectedModule === moduleId) this.selectModule(moduleId);   // refresh the property panel
     }
 
     async updateModuleProperty(moduleId, propertyName, value) {
@@ -553,7 +557,7 @@ class MovidApp {
 
 // Initialize app when DOM is ready
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => new MovidApp());
+    document.addEventListener('DOMContentLoaded', () => { window.movidApp = new MovidApp(); });
 } else {
-    new MovidApp();
+    window.movidApp = new MovidApp();   // handy from the devtools console
 }

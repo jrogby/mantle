@@ -1,12 +1,23 @@
 /*
  * VideoWriter: records the incoming image stream to a video file.
  *
- * Encoders ('encoder' property):
+ * Codecs ('codec' property; 1080p throughput piped to ffmpeg on an M3 Max):
+ *   h264, hevc  VideoToolbox hardware encoders (~250 fps), 'bitrate' honoured
+ *   prores      VideoToolbox ProRes ('prores_profile': proxy .. 4444, ~250 fps)
+ *   mjpeg       Motion JPEG, intra-only, quick to scrub/edit (~350 fps)
+ *   utvideo     lossless, fast (~270 fps), large files
+ *   ffv1        lossless, smaller files, more CPU (~290 fps)
+ *   raw         uncompressed BGR, no encoding at all (~330 fps, limited by the
+ *               disk: ~6 MB per 1080p frame)
+ * The container follows the codec: a filename extension the codec cannot be
+ * stored in is replaced (.mp4 for H.264/HEVC, .mov for ProRes/MJPEG/UtVideo/
+ * raw, .mkv for FFV1).
+ *
+ * Encoders for h264/hevc ('encoder' property; the other codecs always use ffmpeg):
  *   videotoolbox  frames are piped to ffmpeg using the VideoToolbox hardware
- *                 encoders (h264_videotoolbox / hevc_videotoolbox /
- *                 prores_videotoolbox). Bitrate is honoured. Needs ffmpeg.
+ *                 encoders. Needs ffmpeg.
  *   avfoundation  OpenCV's AVFoundation writer (AVAssetWriter, also hardware
- *                 encoded on Apple silicon). H.264 / HEVC only.
+ *                 encoded on Apple silicon).
  *   software      OpenCV's FFmpeg writer (CPU), portable fallback.
  * If the chosen encoder cannot be opened the next one in that order is tried.
  *
@@ -39,6 +50,7 @@
 #include "../moDataStream.h"
 #include "../moLog.h"
 #include "../moPipeline.h"
+#include "../moUtils.h"
 #include "moVideoModule.h"
 
 MODULE_DECLARE(VideoWriter, "native", "Records the incoming image to a video file (H.264, HEVC or ProRes). Uses the Apple VideoToolbox hardware encoders via ffmpeg, or AVFoundation; encoding runs on its own thread so the pipeline is not slowed down.");
@@ -56,8 +68,9 @@ moVideoWriterModule::moVideoWriterModule() : moModule(MO_MODULE_INPUT) {
 	this->writer = NULL;
 	this->running = false;
 	this->recording = false;
-	this->frames_written = 0;
-	this->frames_dropped = 0;
+	this->start_frame = 0;
+	this->total_frames = 0;
+	this->rec_start = 0;
 	this->src_checked = false;
 	this->audio_offset = 0;
 	this->src_fps = 0;
@@ -67,18 +80,23 @@ moVideoWriterModule::moVideoWriterModule() : moModule(MO_MODULE_INPUT) {
 			"image", "cv::Mat", "Image to record (color or grayscale)"));
 
 	this->properties["filename"] = new moProperty("recordings/movid-%Y%m%d-%H%M%S.mp4",
-			"Output file; strftime codes (%Y%m%d-%H%M%S...) are expanded when a recording starts. Use .mov for ProRes");
+			"Output file; strftime codes (%Y%m%d-%H%M%S...) are expanded when a recording starts. The extension is changed when the codec needs another container");
 	this->properties["record"] = new moProperty(true, "Record while the pipeline runs; toggling it while running starts a new file");
 	this->properties["record"]->addCallback(recordChangedCallback, this);
+	// bypass closes the file; un-bypass starts a new one (like toggling 'record')
+	this->properties["bypass"]->addCallback(recordChangedCallback, this);
 	this->properties["encoder"] = new moProperty("videotoolbox",
-			"videotoolbox = ffmpeg + Apple hardware encoder, avfoundation = AVAssetWriter (hardware), software = OpenCV FFmpeg (CPU)");
+			"For h264/hevc: videotoolbox = ffmpeg + Apple hardware encoder, avfoundation = AVAssetWriter (hardware), software = OpenCV FFmpeg (CPU). Other codecs always use ffmpeg");
 	this->properties["encoder"]->setChoices("videotoolbox;avfoundation;software");
-	this->properties["codec"] = new moProperty("h264", "Video codec (prores: videotoolbox encoder only)");
-	this->properties["codec"]->setChoices("h264;hevc;prores");
+	this->properties["codec"] = new moProperty("h264",
+			"h264/hevc = small files (hardware), prores = editing (hardware), mjpeg = fast intra-only, utvideo = lossless + fast, ffv1 = lossless + smaller, raw = uncompressed (fastest, ~6 MB per 1080p frame). The file extension is adapted to the codec");
+	this->properties["codec"]->setChoices("h264;hevc;prores;mjpeg;utvideo;ffv1;raw");
+	this->properties["prores_profile"] = new moProperty("standard", "ProRes flavour: proxy < lt < standard < hq < 4444 (quality and size)");
+	this->properties["prores_profile"]->setChoices("proxy;lt;standard;hq;4444");
 	this->properties["fps"] = new moProperty(0.0, "Frame rate written to the file; 0 = the source video's rate (30 for cameras)");
 	this->properties["fps"]->setMin(0);
 	this->properties["fps"]->setMax(240);
-	this->properties["bitrate"] = new moProperty(12000, "Target bitrate in kbit/s (videotoolbox encoder)");
+	this->properties["bitrate"] = new moProperty(12000, "Target bitrate in kbit/s (h264/hevc)");
 	this->properties["bitrate"]->setMin(500);
 	this->properties["bitrate"]->setMax(200000);
 	this->properties["audio"] = new moProperty(true,
@@ -94,7 +112,7 @@ moVideoWriterModule::~moVideoWriterModule() {
 
 void moVideoWriterModule::start() {
 	moModule::start();
-	if ( this->property("record").asBool() )
+	if ( this->property("record").asBool() && !this->property("bypass").asBool() )
 		this->startRecording();
 }
 
@@ -104,39 +122,139 @@ void moVideoWriterModule::stop() {
 }
 
 void moVideoWriterModule::update() {
+	// frames are queued in notifyData(); update() only runs per received
+	// frame so the module gets frame statistics like the others
+}
+
+moVideoModule *moVideoWriterModule::sourceVideo() {
+	moPipeline *pipeline = dynamic_cast<moPipeline*>(this->owner);
+	if ( pipeline == NULL )
+		return NULL;
+	for ( unsigned int i = 0; i < pipeline->size(); i++ ) {
+		moVideoModule *v = dynamic_cast<moVideoModule*>(pipeline->getModule(i));
+		if ( v != NULL && !v->playingFile().empty() )
+			return v;
+	}
+	return NULL;
+}
+
+void moVideoWriterModule::poll() {
+	moModule::poll();
+	// the source video played to the end: everything is queued, close the file
+	if ( this->recording_flag && this->frames_received > 0 ) {
+		moVideoModule *v = this->sourceVideo();
+		if ( v != NULL && v->ended() && v->allRecorded() ) {
+			LOGM(MO_INFO, "source video ended, finishing " << this->path);
+			this->finishRecording();
+		}
+	}
+}
+
+std::string moVideoWriterModule::statusText() {
+	std::ostringstream oss;
+	long n = this->frames_received;
+	if ( this->failed_flag )
+		return "failed, see log";
+	if ( this->recording_flag ) {
+		if ( n == 0 )
+			return "REC waiting for frames";
+		double elapsed = moUtils::time() - this->rec_start;
+		double fps = elapsed > 0.5 ? (n - 1) / elapsed : 0;
+		oss << "REC " << n;
+		if ( this->total_frames > 0 ) {
+			oss << " / " << this->total_frames << " · "
+			    << (int) (100.0 * n / this->total_frames) << "%";
+			if ( fps > 0 ) {
+				long eta = (long) ((this->total_frames - n) / fps);
+				char buf[32];
+				snprintf(buf, sizeof(buf), " · ETA %ld:%02ld", eta / 60, eta % 60);
+				oss << buf;
+			}
+		} else
+			oss << " frames";
+		if ( this->frames_dropped > 0 )
+			oss << " · " << this->frames_dropped << " dropped";
+		return oss.str();
+	}
+	if ( this->busy )
+		return "writing file…";
+	std::string saved;
+	{
+		std::lock_guard<std::mutex> lk(this->mtx);
+		saved = this->last_path;
+	}
+	if ( !saved.empty() ) {
+		size_t slash = saved.rfind('/');
+		oss << "saved " << (slash == std::string::npos ? saved : saved.substr(slash + 1))
+		    << " (" << this->frames_written << " frames)";
+		return oss.str();
+	}
+	return "";
+}
+
+double moVideoWriterModule::processTime() {
+	// the work happens on the worker thread: frame conversion + encoding
+	// (including waiting for ffmpeg when the encoder can't keep up)
+	return this->stats.average_process_time + this->encode_time;
+}
+
+double moVideoWriterModule::progress() {
+	if ( this->total_frames <= 0 || this->frames_received == 0 )
+		return -1;
+	if ( !this->recording_flag && !this->busy )
+		return 1;
+	return std::min(1.0, (double) this->frames_received / (double) this->total_frames);
 }
 
 void moVideoWriterModule::recordChanged() {
 	if ( !this->isStarted() )
 		return;
 	this->stopRecording();
-	if ( this->property("record").asBool() )
+	if ( this->property("record").asBool() && !this->property("bypass").asBool() )
 		this->startRecording();
 }
 
 void moVideoWriterModule::startRecording() {
-	if ( this->thread.joinable() )
-		return;
+	if ( this->thread.joinable() ) {
+		if ( this->running )
+			return;
+		this->thread.join();   // previous recording finished at the end of the video
+	}
 	{
 		std::lock_guard<std::mutex> lk(this->mtx);
 		this->queue.clear();
 		this->running = true;
 		this->recording = true;
+		this->recording_flag = true;
+		this->failed_flag = false;
+		this->busy = true;
 		this->frames_written = 0;
 		this->frames_dropped = 0;
+		this->frames_received = 0;
+		this->last_seq = 0;
+		this->encode_time = 0;
+		this->total_frames = 0;
+		this->start_frame = 0;
+		this->last_path.clear();
 		this->src_checked = false;
 		this->audio_src.clear();
 	}
 	this->thread = std::thread(&moVideoWriterModule::worker, this);
 }
 
-void moVideoWriterModule::stopRecording() {
+void moVideoWriterModule::finishRecording() {
 	{
 		std::lock_guard<std::mutex> lk(this->mtx);
 		this->recording = false;
-		this->running = false;
+		this->recording_flag = false;
+		this->running = false;   // the worker drains the queue, then closes the file
 	}
 	this->cv.notify_all();
+}
+
+void moVideoWriterModule::stopRecording() {
+	// frames already queued are still written: the file ends at the last frame
+	this->finishRecording();
 	if ( this->thread.joinable() )
 		this->thread.join();
 }
@@ -148,10 +266,21 @@ void moVideoWriterModule::notifyData(moDataStream *input) {
 		if ( !this->recording )
 			return;
 	}
+	moVideoModule *video = this->sourceVideo();
+	long seq = this->input->getSeq();   // = source video frame index (1-based)
 	if ( !this->src_checked ) {
-		// main thread; the worker reads these only after this frame is queued
+		// the worker reads these only after this frame is queued
 		this->findAudioSource();
+		// the source may be a few frames ahead of this frame: start the sound at this frame
+		if ( seq > 0 && this->src_fps > 0 && !this->audio_src.empty() )
+			this->audio_offset = (seq - 1) / this->src_fps;
 		this->src_checked = true;
+		this->rec_start = moUtils::time();
+		// frame numbers are the source video's frame index (1-based)
+		this->start_frame = seq > 0 ? seq - 1 : video != NULL ? std::max(0L, video->framePos() - 1) : 0;
+		this->total_frames = video != NULL && video->frameCount() > 0
+			? std::max(1L, video->frameCount() - this->start_frame) : 0;
+		LOGM(MO_INFO, "recording starts at frame " << seq);
 	}
 
 	cv::Mat frame;
@@ -160,8 +289,16 @@ void moVideoWriterModule::notifyData(moDataStream *input) {
 	if ( src != NULL && !src->empty() )
 		frame = src->clone();
 	this->input->unlock();
-	if ( frame.empty() )
+	if ( moModule::export_mode && this->last_seq > 0 && seq != this->last_seq + 1 )
+		LOGM(MO_WARNING, "export: frame " << seq << " follows frame " << this->last_seq
+				<< (seq <= this->last_seq ? " (repeated)" : " (frames missing)"));
+	if ( seq > 0 )
+		this->last_seq = seq;
+	if ( frame.empty() ) {
+		if ( video != NULL )
+			video->frameRecorded(seq);
 		return;
+	}
 
 	size_t max = (size_t) std::max(1, (int) this->property("queue").asInteger());
 	{
@@ -171,15 +308,20 @@ void moVideoWriterModule::notifyData(moDataStream *input) {
 			// would put the copied sound out of sync
 			this->cv.wait(lk, [&] { return !this->recording || this->queue.size() < max; });
 		}
-		if ( !this->recording )
-			return;
-		if ( this->queue.size() >= max ) {
-			this->frames_dropped++;
-			return;
+		if ( this->recording ) {
+			if ( this->queue.size() >= max )
+				this->frames_dropped++;
+			else {
+				this->queue.push_back(frame);
+				this->frames_received++;
+			}
 		}
-		this->queue.push_back(frame);
 	}
 	this->cv.notify_one();
+	// export: the source may read its next frame now
+	if ( video != NULL )
+		video->frameRecorded(seq);
+	this->notifyUpdate();
 }
 
 void moVideoWriterModule::worker() {
@@ -201,18 +343,28 @@ void moVideoWriterModule::worker() {
 			cv::Size sz(frame.cols & ~1, frame.rows & ~1);
 			if ( sz.width < 2 || sz.height < 2 || !this->openWriter(sz) ) {
 				failed = true;
+				this->failed_flag = true;
 				std::lock_guard<std::mutex> lk(this->mtx);
 				this->recording = false;
+				this->recording_flag = false;
 				this->queue.clear();
 				continue;
 			}
 		}
-		if ( !this->writeFrame(frame) ) {
+		double t0 = moUtils::time();
+		bool ok = this->writeFrame(frame);
+		double dt = moUtils::time() - t0;
+		// smoothed over ~1 s of frames, like the other modules' 1 s averages
+		double prev = this->encode_time;
+		this->encode_time = prev > 0 ? prev * 0.95 + dt * 0.05 : dt;
+		if ( !ok ) {
 			LOGM(MO_ERROR, "write failed, recording stopped: " << this->path);
 			this->setError("Video write failed");
 			failed = true;
+			this->failed_flag = true;
 			std::lock_guard<std::mutex> lk(this->mtx);
 			this->recording = false;
+			this->recording_flag = false;
 			this->queue.clear();
 			continue;
 		}
@@ -222,6 +374,11 @@ void moVideoWriterModule::worker() {
 	this->closeWriter();
 	if ( had && !failed )
 		this->muxAudio();
+	if ( had && !failed ) {
+		std::lock_guard<std::mutex> lk(this->mtx);
+		this->last_path = this->path;
+	}
+	this->busy = false;
 }
 
 // The Video module feeding this pipeline, if any: its file, the position the
@@ -237,7 +394,7 @@ void moVideoWriterModule::findAudioSource() {
 		if ( v == NULL || v->playingFile().empty() )
 			continue;
 		this->src_fps = v->sourceFps();
-		this->src_loop = v->property("loop").asBool();
+		this->src_loop = false;   // the video does not loop while recording
 		if ( this->property("audio").asBool() ) {
 			this->audio_src = v->playingFile();
 			this->audio_offset = std::max(0.0, v->positionSeconds());
@@ -343,23 +500,51 @@ static std::string findFfmpeg() {
 	return "";
 }
 
-bool moVideoWriterModule::openWriter(const cv::Size &sz) {
-	this->size = sz;
-	this->path = this->expandFilename();
-	makeParentDirs(this->path);
+// Containers each codec can be written to (first = default)
+static std::string fixContainer(const std::string &path, const std::string &codec) {
+	std::vector<std::string> ok;
+	if ( codec == "h264" || codec == "hevc" )
+		ok = { "mp4", "mov", "m4v", "mkv" };
+	else if ( codec == "ffv1" )
+		ok = { "mkv", "avi" };
+	else   // prores, mjpeg, utvideo, raw
+		ok = { "mov", "mkv", "avi" };
+	size_t dot = path.rfind('.');
+	size_t slash = path.rfind('/');
+	bool has_ext = dot != std::string::npos && (slash == std::string::npos || dot > slash);
+	std::string ext = has_ext ? path.substr(dot + 1) : "";
+	for ( char &c : ext )
+		c = (char) tolower(c);
+	for ( const std::string &e : ok ) {
+		if ( e == ext )
+			return path;
+	}
+	return (has_ext ? path.substr(0, dot) : path) + "." + ok[0];
+}
 
+bool moVideoWriterModule::openWriter(const cv::Size &sz) {
 	std::string encoder = this->property("encoder").asString();
 	std::string codec = this->property("codec").asString();
+
+	this->size = sz;
+	std::string wanted = this->expandFilename();
+	this->path = fixContainer(wanted, codec);
+	if ( this->path != wanted )
+		LOGM(MO_INFO, codec << " cannot be stored in " << wanted << ", writing " << this->path);
+	makeParentDirs(this->path);
 	double fps = this->property("fps").asDouble();
 	if ( fps <= 0 )
 		fps = this->src_fps > 0 && this->src_fps <= 240 ? this->src_fps : 30;
 	int bitrate = (int) this->property("bitrate").asInteger();
 
-	// try the chosen encoder first, then the others
+	// try the chosen encoder first, then the others; only h264/hevc have
+	// alternatives to ffmpeg
 	std::vector<std::string> order;
+	if ( codec != "h264" && codec != "hevc" )
+		encoder = "videotoolbox";
 	order.push_back(encoder);
 	for ( const char *e : { "videotoolbox", "avfoundation", "software" } ) {
-		if ( encoder != e )
+		if ( encoder != e && (codec == "h264" || codec == "hevc") )
 			order.push_back(e);
 	}
 
@@ -370,19 +555,36 @@ bool moVideoWriterModule::openWriter(const cv::Size &sz) {
 				LOGM(MO_WARNING, "videotoolbox encoder needs ffmpeg (brew install ffmpeg)");
 				continue;
 			}
-			std::string vcodec = codec == "hevc" ? "hevc_videotoolbox"
-				: codec == "prores" ? "prores_videotoolbox" : "h264_videotoolbox";
 			std::ostringstream cmd;
 			cmd << ffmpeg << " -hide_banner -loglevel error -nostdin -y"
 			    << " -f rawvideo -pix_fmt bgr24 -s " << sz.width << "x" << sz.height
-			    << " -r " << fps << " -i -"
-			    << " -c:v " << vcodec;
-			if ( codec == "prores" )
-				cmd << " -profile:v standard";
-			else
-				cmd << " -b:v " << bitrate << "k -pix_fmt yuv420p -realtime 1";
-			if ( codec == "hevc" )
-				cmd << " -tag:v hvc1";   // QuickTime-playable HEVC
+			    << " -r " << fps << " -i -";
+			std::string vcodec;
+			if ( codec == "prores" ) {
+				vcodec = "prores_videotoolbox";
+				std::string profile = this->property("prores_profile").asString();
+				if ( profile != "proxy" && profile != "lt" && profile != "hq" && profile != "4444" )
+					profile = "standard";
+				cmd << " -c:v " << vcodec << " -profile:v " << profile;
+			} else if ( codec == "mjpeg" ) {
+				vcodec = "mjpeg";
+				cmd << " -c:v mjpeg -q:v 3 -pix_fmt yuvj420p";
+			} else if ( codec == "utvideo" ) {
+				vcodec = "utvideo";
+				cmd << " -c:v utvideo";   // lossless RGB
+			} else if ( codec == "ffv1" ) {
+				vcodec = "ffv1";
+				cmd << " -c:v ffv1 -level 3 -slices 24 -threads 0";
+			} else if ( codec == "raw" ) {
+				vcodec = "rawvideo";
+				cmd << " -c:v rawvideo";   // the frames as they are
+			} else {
+				// no -realtime: it caps VideoToolbox at ~90 fps (1080p)
+				vcodec = codec == "hevc" ? "hevc_videotoolbox" : "h264_videotoolbox";
+				cmd << " -c:v " << vcodec << " -b:v " << bitrate << "k -pix_fmt yuv420p";
+				if ( codec == "hevc" )
+					cmd << " -tag:v hvc1";   // QuickTime-playable HEVC
+			}
 			cmd << " " << shellQuote(this->path);
 			// a dead ffmpeg must give EPIPE on write, not kill the process
 			signal(SIGPIPE, SIG_IGN);
@@ -391,12 +593,9 @@ bool moVideoWriterModule::openWriter(const cv::Size &sz) {
 				LOGM(MO_WARNING, "unable to start ffmpeg: " << cmd.str());
 				continue;
 			}
+			setvbuf(this->pipe, NULL, _IOFBF, 1 << 20);   // fewer, larger writes to ffmpeg
 			this->engine = "ffmpeg " + vcodec;
 		} else {
-			if ( codec == "prores" ) {
-				LOGM(MO_WARNING, "prores is only supported by the videotoolbox encoder");
-				continue;
-			}
 			int api = e == "avfoundation" ? cv::CAP_AVFOUNDATION : cv::CAP_FFMPEG;
 			std::vector<std::string> fourccs;
 			if ( codec == "hevc" )
@@ -477,6 +676,6 @@ void moVideoWriterModule::closeWriter() {
 		this->writer = NULL;
 	}
 	if ( had )
-		LOGM(MO_INFO, "recording closed: " << this->path << " (" << this->frames_written
+		LOGM(MO_INFO, "recording closed: " << this->path << " (last frame " << this->last_seq << ", " << this->frames_written
 				<< " frames, " << this->frames_dropped << " dropped)");
 }

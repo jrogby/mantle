@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <unistd.h>
 
 #include <stdlib.h>
 #include <assert.h>
@@ -14,6 +16,7 @@
 #include "moLog.h"
 #include "moThread.h"
 #include "moUtils.h"
+#include "moOpenCVCompat.h"
 
 LOG_DECLARE("Module");
 
@@ -53,33 +56,265 @@ static void stats_wait(mo_module_stats_t *s) {
 	s->_last_time = curtime;
 }
 
+// close the current 1 s period: averages over the frames processed in it
+static void stats_roll(mo_module_stats_t *s) {
+	if ( (s->_process_time + s->_wait_time) <= 1. )
+		return;
+	if ( s->_process_frame > 0 ) {
+		// average is on the last period
+		s->average_process_time	= s->_process_time / (double)s->_process_frame;
+		s->average_wait_time	= s->_wait_time / (double)s->_process_frame;
+		s->average_fps			= (double)s->_process_frame / (
+				s->_process_time + s->_wait_time);
+	} else {
+		// a whole period without a frame (source waiting, ended, ...)
+		s->average_process_time	= 0;
+		s->average_wait_time	= 0;
+		s->average_fps			= 0;
+	}
+
+	// update totals
+	s->total_wait_time		+= s->_wait_time;
+	s->total_process_time	+= s->_process_time;
+	s->total_process_frame	+= s->_process_frame;
+
+	// reset period
+	s->_process_frame		= 0;
+	s->_process_time		= 0;
+	s->_wait_time			= 0;
+}
+
 static void stats_process(mo_module_stats_t *s) {
 	double curtime = moUtils::time();
 	s->_process_time += curtime - s->_last_time;
 	s->_last_time = curtime;
 	s->_process_frame ++;
+	stats_roll(s);
+}
 
-	// calculate average fps every 1s
-	if ( (s->_process_time + s->_wait_time) > 1. )
-	{
-		// average is on the last period
-		s->average_process_time	= s->_process_time / (double)s->_process_frame;
-		s->average_wait_time	= s->_wait_time / (double)s->_process_frame;
+std::atomic<bool> moModule::export_mode{false};
+std::atomic<long> moModule::export_epoch{0};
+static thread_local long tl_seq = 0;
 
-		// calculate fps
-		s->average_fps			= (double)s->_process_frame / (
-				s->_process_time + s->_wait_time);
+long moModule::currentSeq() {
+	return tl_seq;
+}
 
-		// update totals
-		s->total_wait_time		+= s->_wait_time;
-		s->total_process_time	+= s->_process_time;
-		s->total_process_frame	+= s->_process_frame;
+void moModule::setCurrentSeq(long seq) {
+	tl_seq = seq;
+}
 
-		// reset period
-		s->_process_frame		= 0;
-		s->_process_time		= 0;
-		s->_wait_time			= 0;
+static void bypassChanged(moProperty *prop, void *inst) {
+	static_cast<moModule*>(inst)->bypass = prop->asBool();
+}
+
+bool moModule::isBypassed() {
+	// a module without inputs has nothing to pass through
+	return this->bypass && this->getInputCount() > 0;
+}
+
+void moModule::receiveData(moDataStream *source) {
+	if ( !this->isBypassed() ) {
+		bool exporting = export_mode && !this->is_internal;
+		if ( exporting ) {
+			// busy with an earlier frame: deliver after update() so data it
+			// copied in notifyData (faces, masks) is not replaced mid-frame
+			std::lock_guard<std::mutex> lk(this->defer_mtx);
+			if ( this->in_update ) {
+				if ( std::find(this->deferred.begin(), this->deferred.end(), source) == this->deferred.end() )
+					this->deferred.push_back(source);
+				return;
+			}
+		}
+		this->notifyData(source);
+		// every input counts: runUpdate() waits until all of them carry the same frame
+		if ( exporting && this->is_started )
+			this->notifyUpdate();
+		return;
 	}
+	if ( source != NULL )
+		source->markConsumed(this, source->getSeq());   // passed on synchronously
+	if ( source == NULL || source->getFormat() != "cv::Mat" )
+		return;   // only images are passed through
+
+	// output for this input: the same index if it has the same type, else the first image output
+	int in_idx = this->getInputIndex(source);
+	int out_idx = -1;
+	for ( int n = 0; n < this->getOutputCount(); n++ ) {
+		moDataStream *out = this->getOutput(n);
+		if ( out == NULL || out->getFormat() != source->getFormat() )
+			continue;
+		if ( out_idx < 0 || n == in_idx )
+			out_idx = n;
+		if ( n == in_idx )
+			break;
+	}
+	if ( out_idx < 0 )
+		return;   // sink (display, writer...): bypass = do nothing
+	moDataStream *out = this->getOutput(out_idx);
+
+	cv::Mat copy;
+	source->lock();
+	cv::Mat *src = static_cast<cv::Mat*>(source->getData());
+	if ( src != NULL )
+		copy = src->clone();
+	source->unlock();
+	if ( copy.empty() )
+		return;
+
+	cv::Mat *&buf = reinterpret_cast<cv::Mat*&>(this->bypass_bufs[out_idx]);
+	if ( buf == NULL )
+		buf = new cv::Mat();
+	out->lock();
+	*buf = copy;   // swap under the lock: threaded readers never see a half frame
+	out->unlock();
+	out->push(buf);
+}
+
+// Export: all connected inputs that carry a frame number must carry the same
+// one, and it must be newer than the last frame processed.
+bool moModule::inputsInSync(long &seq) {
+	if ( this->seq_epoch != export_epoch ) {
+		this->seq_epoch = export_epoch;
+		this->last_run_seq = 0;
+	}
+	long lo = 0, hi = 0;
+	for ( int n = 0; n < this->getInputCount(); n++ ) {
+		moDataStream *in = this->getInput(n);
+		if ( in == NULL )
+			continue;
+		long s = in->getSeq();
+		if ( s <= 0 ) {
+			// connected but nothing arrived yet (upstream still starting): wait for it
+			if ( export_mode && in->getData() == NULL && in->getObserverCount() > 0 )
+				return false;
+			continue;   // not part of the frame flow (e.g. a still image)
+		}
+		if ( lo == 0 || s < lo ) lo = s;
+		if ( s > hi ) hi = s;
+	}
+	seq = hi;
+	if ( hi == 0 )
+		return true;   // source module, or no numbered input
+	if ( export_mode && lo < hi && lo > this->last_run_seq ) {
+		// an input holds a frame this module never ran while another input
+		// already moved past it. Only happens when export starts mid-stream
+		// (live mode let modules run ahead): that frame can't be completed
+		// any more, drop it so its producer may push the next one.
+		for ( int n = 0; n < this->getInputCount(); n++ ) {
+			moDataStream *in = this->getInput(n);
+			if ( in == NULL )
+				continue;
+			long s = in->getSeq();
+			if ( s > this->last_run_seq && s < hi )
+				in->markConsumed(this, s);
+		}
+	}
+	return lo == hi && hi > this->last_run_seq;
+}
+
+// Export: may this module produce its next frame, i.e. did every consumer
+// copy the previous frame of each output? With 'wait', block (worker threads).
+bool moModule::outputsConsumed(bool wait) {
+	double start = 0;
+	bool warned = false;
+	for ( ;; ) {
+		bool ok = true;
+		for ( int n = 0; n < this->getOutputCount() && ok; n++ ) {
+			moDataStream *out = this->getOutput(n);
+			if ( out != NULL && !out->consumedByAll(out->getSeq()) )
+				ok = false;
+		}
+		if ( ok || !wait || !export_mode || !this->is_started )
+			return ok;
+		if ( this->thread != NULL && this->thread->wantQuit() )
+			return false;
+		double now = moUtils::time();
+		if ( start == 0 )
+			start = now;
+		else if ( now - start > 60 ) {
+			if ( !warned )
+				LOGM(MO_WARNING, "downstream modules did not take the previous frame within 60 s, continuing");
+			return true;
+		}
+		usleep(200);
+	}
+}
+
+void moModule::runUpdate(bool threaded) {
+	long seq = 0;
+	bool synced = this->inputsInSync(seq);
+	if ( export_mode ) {
+		if ( !synced )
+			return;   // waiting for the other inputs of this frame
+		if ( !this->outputsConsumed(threaded) ) {
+			if ( !threaded )
+				this->need_update = true;   // main loop: try again next pass
+			return;
+		}
+	}
+	tl_seq = seq;
+	{
+		std::lock_guard<std::mutex> lk(this->defer_mtx);
+		this->in_update = true;
+		this->inputs_marked = false;
+		this->run_seq = seq;
+		if ( seq > 0 && export_mode )
+			this->last_run_seq = seq;
+	}
+	stats_wait(&this->stats);
+	this->update();
+	this->statsEndUpdate();
+	if ( !this->inputs_marked )
+		this->inputsCopied();
+
+	// data that arrived meanwhile (next frame)
+	std::vector<moDataStream*> later;
+	{
+		std::lock_guard<std::mutex> lk(this->defer_mtx);
+		this->in_update = false;
+		later.swap(this->deferred);
+	}
+	for ( moDataStream *in : later ) {
+		this->lock();
+		this->receiveData(in);
+		this->unlock();
+	}
+}
+
+void moModule::inputsCopied() {
+	this->inputs_marked = true;
+	for ( int n = 0; n < this->getInputCount(); n++ ) {
+		moDataStream *in = this->getInput(n);
+		if ( in != NULL )
+			in->markConsumed(this, this->run_seq > 0 ? this->run_seq : in->getSeq());
+	}
+}
+
+void moModule::statsNoFrame() {
+	this->stats_noframe = true;
+}
+
+void moModule::statsEndUpdate() {
+	if ( this->stats_noframe ) {
+		// update() had nothing to do (e.g. a source waiting for its next frame)
+		this->stats_noframe = false;
+		stats_wait(&this->stats);
+		stats_roll(&this->stats);
+	} else
+		stats_process(&this->stats);
+}
+
+std::string moModule::statusText() {
+	return "";
+}
+
+double moModule::processTime() {
+	return this->stats.average_process_time;
+}
+
+double moModule::progress() {
+	return -1;
 }
 
 void moModule::statsMarkWait() {
@@ -102,12 +337,20 @@ moModule::moModule(unsigned int capabilities) {
 	this->thread		= NULL;
 	this->use_thread	= false;
 	this->need_update	= false;
+	this->stats_noframe	= false;
+	this->in_update		= false;
+	this->inputs_marked	= false;
+	this->run_seq		= 0;
+	this->last_run_seq	= 0;
+	this->seq_epoch		= 0;
 	this->thread_trigger = NULL;
 	this->need_gui_build = false;
 	this->mtx			= new pt::mutex();
 
 	memset(&this->stats,0,sizeof(mo_module_stats_t));
 
+	this->properties["bypass"] = new moProperty(false, "Skip this module: incoming images go through unchanged to the output of the same type (other outputs are not updated)");
+	this->properties["bypass"]->addCallback(bypassChanged, this);
 	this->properties["use_thread"] = new moProperty(false, "Run this module in its own worker thread so heavy modules (trackers, detectors) work in parallel with the rest. Takes effect at the next Start; leave off for light filters");
 
 	// create the default properties used for gui
@@ -118,6 +361,9 @@ moModule::moModule(unsigned int capabilities) {
 
 moModule::~moModule() {
 	this->stop();
+
+	for ( std::map<int, void*>::iterator it = this->bypass_bufs.begin(); it != this->bypass_bufs.end(); it++ )
+		delete static_cast<cv::Mat*>(it->second);
 
 	if ( this->output_infos.size() > 0 ) {
 		std::map<int, moDataStreamInfo*>::iterator it;
@@ -188,9 +434,9 @@ void _thread_process(moThread *thread) {
 		if ( !module->needUpdate(true) )
 			continue;
 
-		stats_wait(&module->stats);
-		module->update();
-		stats_process(&module->stats);
+		if ( module->isBypassed() )
+			continue;   // e.g. a property change asked for a refresh
+		module->runUpdate(true);
 	}
 }
 
@@ -356,11 +602,8 @@ std::string moModule::getLastError() {
 void moModule::poll() {
 	if ( this->use_thread )
 		return;
-	if ( this->needUpdate() ) {
-		stats_wait(&this->stats);
-		this->update();
-		stats_process(&this->stats);
-	}
+	if ( this->needUpdate() && !this->isBypassed() )
+		this->runUpdate(false);
 }
 
 void moModule::notifyUpdate() {
