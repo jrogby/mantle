@@ -12,20 +12,13 @@
 
 ---
 
-## Why MANTLE?
+## About
 
-* **Neural inference in real time:** face detection, iris landmarks, face
-  swapping and face restoration run through ONNX Runtime with Apple's
-  **CoreML execution provider** (Neural Engine / GPU), with automatic
-  fallback to OpenCV dnn.
-* **Composable node pipelines:** chain cameras, video files, ML nodes and
-  visual effects like Unix pipes, and control them live over HTTP from any
-  browser.
-* **Hardware encoding without dropped frames:** record to **H.264, HEVC or
-  ProRes** through VideoToolbox or AVFoundation. When the source is a video
-  file, every frame is processed and its sound is copied into the recording.
-* **Built for modern macOS:** C++17, OpenCV 5 and libevent 2, tuned for
-  M-series chips.
+* **Neural inference in real time:** face detection, iris landmarks, face swapping and face restoration run through ONNX Runtime with Apple's
+  **CoreML execution provider** (Neural Engine / GPU), with automatic fallback to OpenCV dnn.
+* **Composable node pipelines:** chain cameras, video files, ML nodes and visual effects like Unix pipes, and control them live over HTTP from any browser.
+* **Hardware encoding without dropped frames:** record to **H.264, HEVC or ProRes** through VideoToolbox or AVFoundation. When the source is a video file, every frame is processed and its sound is copied into the recording.
+* **Built for modern macOS:** C++17, OpenCV 5 and libevent 2, tuned for M-series chips.
 
 ---
 
@@ -160,7 +153,7 @@ Open <http://127.0.0.1:7500/> and load a preset, for example
 Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 
 ```bash
-./run.sh run -l presets/tracking-eyes.txt
+./run.sh start -l presets/tracking-eyes.txt
 ./build/mantle -l presets/tracking-eyes.txt -n    # same, without the web server
 ```
 
@@ -168,16 +161,16 @@ Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 
 `./run.sh [command] [args]` is the everyday entry point:
 
-| Command | What it does |
-|---|---|
-| `run` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle` |
-| `build` | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through) |
-| `rebuild` | Clean, then build |
-| `test` | Build if needed, install Python deps with uv, run the integration tests |
-| `sync` | Install Python deps only (`uv sync`) |
-| `format` | clang-format all sources in `src/` |
-| `lint` | clang-tidy over `src/` (uses `build/compile_commands.json`) |
-| `help` | Show the command list |
+| Command           | What it does                                                            |
+|-------------------|-------------------------------------------------------------------------|
+| `start` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle`   |
+| `build`           | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through)   |
+| `rebuild`         | Clean, then build                                                       |
+| `test`            | Build if needed, install Python deps with uv, run the integration tests |
+| `sync`            | Install Python deps only (`uv sync`)                                    |
+| `format`          | clang-format all sources in `src/`                                      |
+| `lint`            | clang-tidy over `src/` (uses `build/compile_commands.json`)             |
+| `help`            | Show the command list                                                   |
 
 `MANTLE_PORT` sets the HTTP port (default 7500), e.g.
 `MANTLE_PORT=7600 ./run.sh`.
@@ -205,11 +198,11 @@ do the same through the runner.
 `./build.sh` calls SCons. Release builds target every Apple silicon Mac
 (`-mcpu=apple-m1`); tune for your own machine with `scons mcpu=apple-m3`.
 
-| Optional package | Used for |
-|---|---|
-| `onnxruntime` | Runs the face models on CoreML (Neural Engine / GPU). Without it they run on OpenCV dnn, on the CPU. |
-| `ffmpeg` | `VideoWriter` with the VideoToolbox encoders, and copying sound into recordings. |
-| `uv` | Python integration tests. |
+| Optional package | Used for                                                                                             |
+|------------------|------------------------------------------------------------------------------------------------------|
+| `onnxruntime`    | Runs the face models on CoreML (Neural Engine / GPU). Without it they run on OpenCV dnn, on the CPU. |
+| `ffmpeg`         | `VideoWriter` with the VideoToolbox encoders, and copying sound into recordings.                     |
+| `uv`             | Python integration tests.                                                                            |
 
 OpenCV must be found by `pkg-config opencv5`. The Homebrew build includes the
 contrib modules (`xobjdetect` is needed by the eye trackers).
@@ -343,7 +336,7 @@ releasing it.
 
 The face swap and restore models come from third parties and carry their own
 licences, several of them non-commercial only; see
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Only swap the faces of
+[LICENSES.md](LICENSES.md). Only swap the faces of
 people who have agreed to it.
 
 ---
@@ -393,7 +386,5 @@ syntax, but the build, the GUI and several modules have changed.
 
 ## License
 
-MANTLE is a modified version of Movid and is distributed under the
-[Q Public License 1.0](LICENSE), like the original; see [AUTHORS](AUTHORS).
-Third-party components keep their own licenses, see
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+MANTLE is a modified version of Movid and is distributed under the [Q Public License 1.0](LICENSE), like the original; see [AUTHORS](AUTHORS).
+Third-party components keep their own licenses, see [LICENSES.md](LICENSES.md).

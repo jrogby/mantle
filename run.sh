@@ -10,7 +10,7 @@ usage() {
     cat <<USAGE
 Usage: ./run.sh [command]
 
-  run       Build if needed, then start MANTLE (default)
+  start     Build if needed, then start MANTLE (default)
   build     Build with SCons (pass --clean / --debug through)
   rebuild   Clean + build
   test      Build if needed, run Python integration tests via uv
@@ -37,9 +37,9 @@ sync_py() {
     uv sync --quiet
 }
 
-cmd="${1:-run}"; shift || true
+cmd="${1:-start}"; shift || true
 case "$cmd" in
-    run)
+    start)
         ensure_built
         echo "▶ MANTLE starting — GUI: http://127.0.0.1:${PORT}/"
         exec "$BIN" -P "$PORT" "$@"
