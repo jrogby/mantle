@@ -1,5 +1,4 @@
-#ifndef MO_PARTICLEMIRROR_MODULE_H
-#define MO_PARTICLEMIRROR_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -20,5 +19,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

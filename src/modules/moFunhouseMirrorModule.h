@@ -1,5 +1,4 @@
-#ifndef MO_FUNHOUSEMIRROR_MODULE_H
-#define MO_FUNHOUSEMIRROR_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -28,5 +27,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

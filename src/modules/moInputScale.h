@@ -1,5 +1,4 @@
-#ifndef MO_INPUT_SCALE_H
-#define MO_INPUT_SCALE_H
+#pragma once
 
 /*
  * Shared "scale" property for source modules (Camera, Video, Image):
@@ -32,5 +31,3 @@ static inline void moInputScale(const cv::Mat &src, cv::Mat &dst, double f) {
 	}
 	cv::resize(src, dst, cv::Size(), f, f, cv::INTER_AREA);
 }
-
-#endif

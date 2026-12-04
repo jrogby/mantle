@@ -1,6 +1,5 @@
 
-#ifndef MO_ABSTRACTBLOBTRACKER_MODULE_H
-#define MO_ABSTRACTBLOBTRACKER_MODULE_H
+#pragma once
 
 #include "../moModule.h"
 #include "../moDataStream.h"
@@ -31,6 +30,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

@@ -1,6 +1,5 @@
 
-#ifndef MO_IMAGE_FILTER_MODULE_H
-#define MO_IMAGE_FILTER_MODULE_H
+#pragma once
 
 #include <string>
 #include "moOpenCVCompat.h" // OpenCV 5.x headers
@@ -55,5 +54,3 @@ public:
 protected:
 	moDataStream* output8;
 };
-
-#endif

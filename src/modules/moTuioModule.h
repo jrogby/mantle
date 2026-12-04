@@ -1,6 +1,5 @@
 
-#ifndef MO_TUIO_MODULE_H
-#define MO_TUIO_MODULE_H
+#pragma once
 
 #include <string>
 #include "../moModule.h"
@@ -27,7 +26,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-
-

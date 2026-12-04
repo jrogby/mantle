@@ -1,6 +1,5 @@
 
-#ifndef MO_GREEDYBLOBTRACKER_MODULE_H
-#define MO_GREEDYBLOBTRACKER_MODULE_H
+#pragma once
 
 #include "moAbstractBlobTrackerModule.h"
 
@@ -13,6 +12,3 @@ protected:
 	virtual void trackBlobs();
 	MODULE_INTERNALS();
 };
-
-#endif
-

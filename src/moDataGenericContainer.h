@@ -1,6 +1,5 @@
 
-#ifndef MO_DATASTRUCT_H
-#define MO_DATASTRUCT_H
+#pragma once
 
 #include <string>
 #include <map>
@@ -22,6 +21,3 @@ public:
 };
 
 typedef std::vector<moDataGenericContainer *> moDataGenericList;
-
-#endif
-

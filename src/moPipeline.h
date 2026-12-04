@@ -1,6 +1,5 @@
 
-#ifndef MO_PIPELINE_H
-#define MO_PIPELINE_H
+#pragma once
 
 #include <vector>
 #include <string>
@@ -65,6 +64,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

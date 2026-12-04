@@ -1,5 +1,4 @@
-#ifndef MO_EYETRACKER_MODULE_H
-#define MO_EYETRACKER_MODULE_H
+#pragma once
 
 #include "moFaceTrackerBase.h"
 
@@ -19,5 +18,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

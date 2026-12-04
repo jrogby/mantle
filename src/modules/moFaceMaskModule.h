@@ -1,5 +1,4 @@
-#ifndef MO_FACEMASK_MODULE_H
-#define MO_FACEMASK_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -30,5 +29,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

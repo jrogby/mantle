@@ -1,6 +1,5 @@
 
-#ifndef MO_HUOBJECTFINDER_MODULE_H
-#define MO_HUOBJECTFINDER_MODULE_H
+#pragma once
 
 #include <assert.h>
 #include <math.h>
@@ -37,5 +36,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

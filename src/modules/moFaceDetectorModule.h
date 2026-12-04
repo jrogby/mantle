@@ -1,5 +1,4 @@
-#ifndef MO_FACEDETECTOR_MODULE_H
-#define MO_FACEDETECTOR_MODULE_H
+#pragma once
 
 #include <vector>
 #include "../moDataGenericContainer.h"
@@ -60,5 +59,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

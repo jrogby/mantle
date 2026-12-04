@@ -1,6 +1,5 @@
 
-#ifndef MO_THREAD_H
-#define MO_THREAD_H
+#pragma once
 
 #include "pasync.h"
 
@@ -23,5 +22,3 @@ private:
 	void *userdata;
 	bool want_quit;
 };
-
-#endif

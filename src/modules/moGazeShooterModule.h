@@ -1,5 +1,4 @@
-#ifndef MO_GAZESHOOTER_MODULE_H
-#define MO_GAZESHOOTER_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -39,5 +38,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

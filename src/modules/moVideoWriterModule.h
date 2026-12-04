@@ -1,5 +1,4 @@
-#ifndef MO_VIDEO_WRITER_MODULE_H
-#define MO_VIDEO_WRITER_MODULE_H
+#pragma once
 
 #include <atomic>
 #include <condition_variable>
@@ -87,5 +86,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif

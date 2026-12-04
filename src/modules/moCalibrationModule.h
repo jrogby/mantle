@@ -1,6 +1,5 @@
 
-#ifndef MO_Calibration_MODULE_H
-#define MO_Calibration_MODULE_H
+#pragma once
 
 #include <vector>
 #include "../moDataStream.h"
@@ -45,5 +44,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif

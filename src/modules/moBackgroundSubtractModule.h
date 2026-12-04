@@ -1,6 +1,5 @@
 
-#ifndef MO_BG_SUB__MODULE_H
-#define MO_BG_SUB__MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 
@@ -20,6 +19,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

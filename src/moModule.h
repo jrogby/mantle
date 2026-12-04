@@ -1,6 +1,5 @@
 
-#ifndef MO_MODULE_H
-#define MO_MODULE_H
+#pragma once
 
 #include <string>
 #include <map>
@@ -459,6 +458,3 @@ protected:
 	friend class moPipeline;
 	friend void _thread_process(moThread *thread);
 };
-
-#endif
-

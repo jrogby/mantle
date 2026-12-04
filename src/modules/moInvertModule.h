@@ -1,6 +1,5 @@
 
-#ifndef MO_INVERT_MODULE_H
-#define MO_INVERT_MODULE_H
+#pragma once
 
 #include <string>
 #include "moImageFilterModule.h"
@@ -15,6 +14,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

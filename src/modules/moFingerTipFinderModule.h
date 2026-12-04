@@ -1,6 +1,5 @@
 
-#ifndef UMO_FINGERTIPFINDER_MODULE_H
-#define UMO_FINGERTIPFINDER_MODULE_H
+#pragma once
 
 #include "../moDataGenericContainer.h"
 #include "moImageFilterModule.h"
@@ -23,5 +22,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

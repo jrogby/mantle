@@ -1,5 +1,4 @@
-#ifndef MO_FACEFX_BASE_H
-#define MO_FACEFX_BASE_H
+#pragma once
 
 #include <vector>
 #include <map>
@@ -88,5 +87,3 @@ private:
 	int64 last_tick;
 	double time_s;
 };
-
-#endif

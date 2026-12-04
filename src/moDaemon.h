@@ -1,6 +1,5 @@
 
-#ifndef MO_DAEMON_H
-#define MO_DAEMON_H
+#pragma once
 
 class moDaemon {
 public:
@@ -8,5 +7,3 @@ public:
 	static bool detach(std::string pidfilename);
 	static void cleanup();
 };
-
-#endif

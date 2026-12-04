@@ -6,8 +6,7 @@
  *   - CascadeClassifier -> opencv_contrib xobjdetect (included where needed)
  */
 
-#ifndef _MOVID_OPENCV_COMPAT_H_
-#define _MOVID_OPENCV_COMPAT_H_
+#pragma once
 
 #include <opencv2/opencv.hpp>
 
@@ -23,5 +22,3 @@
 #include <opencv2/videoio.hpp>
 
 using namespace cv;
-
-#endif // _MOVID_OPENCV_COMPAT_H_

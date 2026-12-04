@@ -1,5 +1,4 @@
-#ifndef MO_WINDOW_SIZE_H
-#define MO_WINDOW_SIZE_H
+#pragma once
 
 #include <string>
 
@@ -11,5 +10,3 @@ void moSetDockIcon(bool visible);
 
 /* Number of ImageDisplay windows currently open (moImageDisplayModule.cpp). */
 int moImageDisplayWindowCount();
-
-#endif

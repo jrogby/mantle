@@ -1,6 +1,5 @@
 
-#ifndef MO_BLOBFINDER_MODULE_H
-#define MO_BLOBFINDER_MODULE_H
+#pragma once
 
 #include <vector>
 #include "moImageFilterModule.h"
@@ -20,7 +19,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-
-

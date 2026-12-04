@@ -1,6 +1,5 @@
 
-#ifndef MO_DUMP_MODULE_H
-#define MO_DUMP_MODULE_H
+#pragma once
 
 #include "../moModule.h"
 
@@ -18,7 +17,3 @@ private:
 	moDataStream *stream;
 	MODULE_INTERNALS();
 };
-
-
-#endif
-

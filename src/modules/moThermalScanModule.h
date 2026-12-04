@@ -1,5 +1,4 @@
-#ifndef MO_THERMALSCAN_MODULE_H
-#define MO_THERMALSCAN_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -21,5 +20,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

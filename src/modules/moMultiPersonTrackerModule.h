@@ -1,5 +1,4 @@
-#ifndef MO_MULTIPERSONTRACKER_MODULE_H
-#define MO_MULTIPERSONTRACKER_MODULE_H
+#pragma once
 
 #include "moFaceTrackerBase.h"
 
@@ -20,5 +19,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

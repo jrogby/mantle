@@ -1,6 +1,5 @@
 
-#ifndef MO_PROPERTY_H
-#define MO_PROPERTY_H
+#pragma once
 
 #include <ostream>
 #include <string>
@@ -97,6 +96,3 @@ private:
 	void init(const std::string& description);
 	void fireCallback();
 };
-
-#endif
-

@@ -1,6 +1,5 @@
 
-#ifndef MO_CANNY_MODULE_H
-#define MO_CANNY_MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 
@@ -14,6 +13,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

@@ -1,6 +1,5 @@
 
-#ifndef MO_PeakFinder_MODULE_H
-#define MO_PeakFinder_MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 #include "../moDataGenericContainer.h"
@@ -24,6 +23,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

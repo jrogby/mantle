@@ -1,6 +1,5 @@
 
-#ifndef MO_OSC_H
-#define MO_OSC_H
+#pragma once
 
 #include <lo/lo.h>
 #include <string>
@@ -21,6 +20,3 @@ private:
 	std::string ip;
 	unsigned short port;
 };
-
-#endif
-

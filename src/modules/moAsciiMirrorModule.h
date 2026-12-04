@@ -1,5 +1,4 @@
-#ifndef MO_ASCIIMIRROR_MODULE_H
-#define MO_ASCIIMIRROR_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -23,5 +22,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

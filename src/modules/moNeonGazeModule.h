@@ -1,5 +1,4 @@
-#ifndef MO_NEONGAZE_MODULE_H
-#define MO_NEONGAZE_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -31,5 +30,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

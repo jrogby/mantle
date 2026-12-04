@@ -1,5 +1,4 @@
-#ifndef MO_ONNX_MODEL_H
-#define MO_ONNX_MODEL_H
+#pragma once
 
 /*
  * moOnnxModel: one ONNX network behind one API, run by ONNX Runtime
@@ -60,5 +59,3 @@ private:
 	std::string err;
 	std::string engine_name;
 };
-
-#endif

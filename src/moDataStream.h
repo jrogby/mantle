@@ -1,6 +1,5 @@
 
-#ifndef MO_DATA_STREAM_H
-#define MO_DATA_STREAM_H
+#pragma once
 
 #include <atomic>
 #include <map>
@@ -97,6 +96,3 @@ protected:
 
 	void notifyObservers();
 };
-
-#endif
-

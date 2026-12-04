@@ -1,6 +1,5 @@
 
-#ifndef MO_JUSTIFY_MODULE_H
-#define MO_JUSTIFY_MODULE_H
+#pragma once
 
 #include "../moModule.h"
 
@@ -20,6 +19,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

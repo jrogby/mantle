@@ -1,6 +1,5 @@
 
-#ifndef MO_IMAGE_DISPLAY_MODULE_H
-#define MO_IMAGE_DISPLAY_MODULE_H
+#pragma once
 
 #include <string>
 #include "../moModule.h"
@@ -28,6 +27,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

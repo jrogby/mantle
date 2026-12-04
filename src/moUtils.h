@@ -1,6 +1,5 @@
 
-#ifndef MO_UTILS_H
-#define MO_UTILS_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -15,5 +14,3 @@ public:
 	static double degToRad(double deg);
 	static double radToDeg(double rad);
 };
-
-#endif

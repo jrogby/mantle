@@ -1,6 +1,5 @@
 
-#ifndef MO_LOG_H
-#define MO_LOG_H
+#pragma once
 
 #include <sstream>
 #include <iostream>
@@ -86,6 +85,3 @@ private:
 	std::ostringstream os;
 	int level;
 };
-
-#endif
-

@@ -1,6 +1,5 @@
 
-#ifndef MO_IMAGE_H
-#define MO_IMAGE_H
+#pragma once
 
 #include "moOpenCVCompat.h" // OpenCV 5.x headers
 #include "../moModule.h"
@@ -25,7 +24,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-
-

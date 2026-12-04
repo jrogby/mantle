@@ -1,6 +1,5 @@
 
-#ifndef MO_GRAY_SCALE_MODULE_H
-#define MO_GRAY_SCALE_MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 
@@ -14,6 +13,3 @@ protected:
 	void allocateBuffers();
 	MODULE_INTERNALS();
 };
-
-#endif
-

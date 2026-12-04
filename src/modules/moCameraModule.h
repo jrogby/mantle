@@ -1,6 +1,5 @@
 
-#ifndef MO_CAMERA_H
-#define MO_CAMERA_H
+#pragma once
 
 #include "../moModule.h"
 #include "moOpenCVCompat.h"
@@ -26,6 +25,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

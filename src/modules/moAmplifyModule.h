@@ -1,6 +1,5 @@
 
-#ifndef MO_AMPLIFY_MODULE_H
-#define MO_AMPLIFY_MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 
@@ -13,6 +12,3 @@ protected:
 	void applyFilter(cv::Mat &image);
 	MODULE_INTERNALS();
 };
-
-#endif
-

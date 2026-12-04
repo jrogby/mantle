@@ -1,5 +1,4 @@
-#ifndef MO_DISGUISE_MODULE_H
-#define MO_DISGUISE_MODULE_H
+#pragma once
 
 #include "moFaceFxBase.h"
 
@@ -18,5 +17,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

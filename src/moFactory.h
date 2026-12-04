@@ -1,6 +1,5 @@
 
-#ifndef MO_FACTORY_H
-#define MO_FACTORY_H
+#pragma once
 
 #include <vector>
 #include <map>
@@ -28,6 +27,3 @@ protected:
 
 	std::map<std::string, moFactoryCreateCallback> database;
 };
-
-#endif
-

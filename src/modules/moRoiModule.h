@@ -1,6 +1,5 @@
 
-#ifndef MO_ROI_MODULE_H
-#define MO_ROI_MODULE_H
+#pragma once
 
 #include "moImageFilterModule.h"
 
@@ -14,6 +13,3 @@ protected:
 	int size;
 	MODULE_INTERNALS();
 };
-
-#endif
-

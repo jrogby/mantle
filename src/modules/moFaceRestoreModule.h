@@ -1,5 +1,4 @@
-#ifndef MO_FACERESTORE_MODULE_H
-#define MO_FACERESTORE_MODULE_H
+#pragma once
 
 #include <map>
 #include "moFaceFxBase.h"
@@ -44,5 +43,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif

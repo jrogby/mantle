@@ -1,6 +1,5 @@
 
-#ifndef MO_FIDUCIAL_FINDER_MODULE_H
-#define MO_FIDUCIAL_FINDER_MODULE_H
+#pragma once
 
 #include "../moDataGenericContainer.h"
 #include "../moUtils.h"
@@ -25,6 +24,3 @@ protected:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

@@ -1,5 +1,4 @@
-#ifndef MO_FACETRACKER_BASE_H
-#define MO_FACETRACKER_BASE_H
+#pragma once
 
 #include "../moDataGenericContainer.h"
 #include "moImageFilterModule.h"
@@ -53,5 +52,3 @@ protected:
 	int in_faces_age;              // frames since the last face data arrived
 	cv::Mat source;
 };
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef MO_VIDEO_MODULE_H
-#define MO_VIDEO_MODULE_H
+#pragma once
 
 #include <atomic>
 #include <string>
@@ -53,6 +52,3 @@ private:
 
 	MODULE_INTERNALS();
 };
-
-#endif
-

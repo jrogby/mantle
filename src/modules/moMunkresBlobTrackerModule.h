@@ -1,6 +1,5 @@
 
-#ifndef MO_MUNKRESBLOBTRACKER_MODULE_H
-#define MO_MUNKRESBLOBTRACKER_MODULE_H
+#pragma once
 
 #include "moAbstractBlobTrackerModule.h"
 extern "C" {
@@ -16,6 +15,3 @@ protected:
 	virtual void trackBlobs();
 	MODULE_INTERNALS();
 };
-
-#endif
-

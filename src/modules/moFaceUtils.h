@@ -1,5 +1,4 @@
-#ifndef MO_FACE_UTILS_H
-#define MO_FACE_UTILS_H
+#pragma once
 
 /*
  * Shared face / eye / iris / gaze tracking and marker rendering used by the
@@ -141,5 +140,3 @@ void drawMarkers(cv::Mat &out, const std::vector<TrackedFace> &people,
 cv::Scalar idColor(int id);
 
 } // namespace moFace
-
-#endif
