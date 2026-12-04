@@ -1,16 +1,15 @@
+# title: Fiducials (image)
+# category: Tracking
+# description: Finds fiducials in media/fidtest1.jpg and dumps them to the log.
 pipeline create Image image
 pipeline set image filename media/fidtest1.jpg
 pipeline create GrayScale gray
 pipeline create Threshold threshold
-pipeline create FiducialTracker tracker
+pipeline create FiducialFinder tracker
 
-# do connections
 pipeline connect image 0 gray 0
 pipeline connect gray 0 threshold 0
 pipeline connect threshold 0 tracker 0
 
-# debug
-#pipeline create ImageDisplay display
-#pipeline connect threshold 0 display 0
 pipeline create Dump dump
 pipeline connect tracker 1 dump 0

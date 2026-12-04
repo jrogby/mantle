@@ -1,3 +1,6 @@
+# title: Video file
+# category: Basic filters
+# description: Plays media/blob.avi.
 pipeline create Video video
 pipeline set video filename media/blob.avi
 pipeline create ImageDisplay window

@@ -31,7 +31,7 @@ files don't end up half one style and half another.
    `CMakeLists.txt`.
 4. Add a one-liner and a group for it in `gui/html/js/modulegroups.js` so it
    shows up in the right place in the GUI.
-5. Add a preset in `presets/camera/` if it is useful on its own.
+5. Add a preset in `presets/` (name it `<topic>-<name>.txt`) if it is useful on its own.
 
 Modules that use their own thread (`use_thread = true`) read input streams
 from that thread. Always take the stream lock while reading, and copy what you

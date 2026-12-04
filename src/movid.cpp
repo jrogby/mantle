@@ -1013,10 +1013,10 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 }
 
 //
-// Named presets (presets/camera/*.txt). First lines may contain
+// Named presets (presets/*.txt). First lines may contain
 // "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
 //
-#define MO_PRESETDIR	"presets/camera/"
+#define MO_PRESETDIR	"presets/"
 
 static bool preset_name_valid(const std::string &name) {
 	if ( name.empty() || name.size() > 64 )

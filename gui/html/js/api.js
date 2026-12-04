@@ -97,7 +97,7 @@ export class API {
         return await this.request(`/pipeline/slot/save?idx=${slotIdx}`);
     }
 
-    // Named camera presets (presets/camera/*.txt)
+    // Named presets (presets/*.txt)
     async getPresets() {
         const data = await this.request('/pipeline/preset/list');
         return (data && data.presets) ? data.presets : [];

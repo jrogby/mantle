@@ -629,7 +629,7 @@ export class UIManager {
             const list = this.elements.modalBody.querySelector('.preset-list');
             const bar = this.elements.modalBody.querySelector('.preset-categories');
             if (presets.length === 0) {
-                list.innerHTML = '<div class="slot-item">No presets found in presets/camera/</div>';
+                list.innerHTML = '<div class="slot-item">No presets found in presets/</div>';
             }
 
             // categories in preset order (presets are sorted by file name)

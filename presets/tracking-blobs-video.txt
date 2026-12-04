@@ -1,3 +1,6 @@
+# title: Blob tracking (video)
+# category: Tracking
+# description: media/blob.avi → threshold → blobs → tracker → TUIO on 127.0.0.1:3333.
 pipeline create Video v
 pipeline create GrayScale g
 pipeline create Threshold t
@@ -16,5 +19,3 @@ pipeline connect b 1 tr 0
 pipeline connect tr 0 tu 0
 
 pipeline set v filename media/blob.avi
-
-

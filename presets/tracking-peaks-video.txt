@@ -1,3 +1,6 @@
+# title: Peak finder (video)
+# category: Tracking
+# description: Distance transform peaks in media/blob.avi.
 pipeline create Video video
 pipeline create GrayScale gray
 pipeline create Threshold thresh

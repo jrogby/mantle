@@ -1,7 +1,6 @@
-#
-# Simple pipeline that show camera to a window
-#
-
+# title: Background difference
+# category: Basic filters
+# description: Camera minus a learned background image.
 pipeline create Camera camera
 pipeline create BackgroundSubtract bgsub
 pipeline set bgsub toggle true

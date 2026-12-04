@@ -1,8 +1,6 @@
-#
-# Fiducial test on camera
-#
-
-# create defaults objects
+# title: Fiducials (camera)
+# category: Tracking
+# description: Camera fiducial finder + tracker → TUIO, overlay shown in a window.
 pipeline create Camera camera
 pipeline create GrayScale gray
 pipeline create Threshold threshold
@@ -10,7 +8,6 @@ pipeline create Smooth smooth
 pipeline create FiducialFinder finder
 pipeline create GreedyBlobTracker tracker
 
-# do connections
 pipeline connect camera 0 smooth 0
 pipeline connect smooth 0 gray 0
 pipeline connect gray 0 threshold 0
@@ -19,12 +16,6 @@ pipeline connect finder 1 tracker 0
 
 pipeline set camera index 1
 
-# debug
-#pipeline create Dump dump
-#pipeline connect tracker 1 dump 0
-
-# combine image source with image from tracker
-# and show in a window
 pipeline create ImageDisplay display
 pipeline create Combine combine
 pipeline connect camera 0 combine 0

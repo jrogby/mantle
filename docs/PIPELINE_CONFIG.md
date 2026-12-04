@@ -1,7 +1,7 @@
 # Pipeline files
 
 A pipeline is a plain text file with one command per line. The presets in
-`presets/camera/` are all written this way, and the GUI's *Save* produces the
+`presets/` are all written this way, and the GUI's *Save* produces the
 same format, so the easiest way to learn it is to open a preset next to this
 page.
 
@@ -50,7 +50,7 @@ Run it with `./build/movid -l my-pipeline.txt`, or load it from the GUI.
 
 ## Preset header
 
-Files in `presets/camera/` start with a few special comments that the GUI
+Files in `presets/` start with a few special comments that the GUI
 reads for the preset dialog:
 
 ```

@@ -72,7 +72,7 @@ Then open <http://127.0.0.1:7500/> and load a preset (for example
 Run a pipeline file without the GUI:
 
 ```sh
-./build/movid -l presets/camera/12-eyetracker.txt
+./build/movid -l presets/tracking-eyes.txt
 ```
 
 ## Layout
@@ -81,7 +81,7 @@ Run a pipeline file without the GUI:
 src/              daemon, pipeline and module code
 src/modules/      all modules (one .cpp/.h pair each)
 gui/html/         browser GUI
-presets/camera/   ready-made pipelines, grouped by category
+presets/          ready-made pipelines (prefix = topic: basic, tracking, face, fx, swap, bench, record)
 data/             cascades and models (ONNX models are downloaded, not committed)
 media/            sample video and images
 tests/            Python integration tests

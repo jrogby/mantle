@@ -1,7 +1,6 @@
-#
-# Simple pipeline that show camera to a window
-#
-
+# title: Canny edges (gray)
+# category: Basic filters
+# description: Camera → grayscale → Canny edge detector.
 pipeline create Camera camera
 
 pipeline create GrayScale gray
