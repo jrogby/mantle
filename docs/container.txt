@@ -1,7 +1,7 @@
 Container
 =========
 
-moDataGenericContainer
+DataGenericContainer
 ----------------------
 
 Every generic container should have a property named "implements".

@@ -34,20 +34,20 @@
 #include <dirent.h>
 
 // opencv (for cvWaitKey)
-#include "moOpenCVCompat.h" // OpenCV 5.x headers
+#include "OpenCVCompat.h" // OpenCV 5.x headers
 
 // JSON - using system cJSON library
 #include <cjson/cJSON.h>
 
 // Movid
-#include "moLog.h"
-#include "moDaemon.h"
-#include "moPipeline.h"
-#include "moModule.h"
-#include "moFactory.h"
-#include "moProperty.h"
-#include "moDataStream.h"
-#include "modules/moWindowSize.h"
+#include "Log.h"
+#include "Daemon.h"
+#include "Pipeline.h"
+#include "Module.h"
+#include "Factory.h"
+#include "Property.h"
+#include "DataStream.h"
+#include "modules/WindowSize.h"
 
 // libevent
 #include "event.h"
@@ -56,6 +56,8 @@
 #include <event2/http.h>
 #include <climits>
 #include <strings.h>
+
+using namespace movid;
 
 #define MO_DAEMON	"movid"
 #define MO_GUIDIR	"gui/html"
@@ -66,7 +68,7 @@
 
 LOG_DECLARE("App");
 
-static moPipeline *pipeline = NULL;
+static Pipeline *pipeline = NULL;
 static bool want_quit = false;
 static struct event_base *base = NULL;
 static bool config_detach = false;
@@ -78,7 +80,7 @@ static std::string config_pipelinefn = "";
 static std::string config_guidir = MO_GUIDIR;
 static std::string config_pidfile = "/var/run/movid.pid";
 static struct evhttp *server = NULL;
-int g_config_delay = 5;
+namespace movid { int g_config_delay = 5; }
 
 char *strsep(char **stringp, const char *delim) {
 	char *s = *stringp;
@@ -92,15 +94,15 @@ char *strsep(char **stringp, const char *delim) {
 	return s;
 }
 
-class otStreamModule : public moModule {
+class otStreamModule : public Module {
 public:
-	otStreamModule() : moModule(MO_MODULE_INPUT) {
+	otStreamModule() : Module(MO_MODULE_INPUT) {
 		this->is_internal = true;
-		this->input = new moDataStream("stream");
+		this->input = new DataStream("stream");
 		this->output_buffer = NULL;
-	this->properties["id"] = new moProperty(moModule::createId("WebStream"));
-	this->properties["scale"] = new moProperty(1);
-	this->declareInput(0, &this->input, new moDataStreamInfo(
+	this->properties["id"] = new Property(Module::createId("WebStream"));
+	this->properties["scale"] = new Property(1);
+	this->declareInput(0, &this->input, new DataStreamInfo(
 		"stream", "cv::Mat", "Image to stream on webbrowser"));
 	// FIXME: silence error message that's printed when a module in the web gui
 //		  is clicked that doesn't output cv::Mat images
@@ -109,8 +111,8 @@ public:
 		delete this->output_buffer;
 		this->output_buffer = NULL;
 	}
-	moModule::stop();
-}	void notifyData(moDataStream *source) {
+	Module::stop();
+}	void notifyData(DataStream *source) {
 		// buffer is (re)allocated in copy() on the web thread, under the stream lock
 	}
 
@@ -143,7 +145,7 @@ public:
 	virtual std::string getDescription() { return ""; }
 	virtual std::string getAuthor() { return ""; }
 
-	moDataStream *input;
+	DataStream *input;
 	cv::Mat* output_buffer;
 };
 
@@ -156,12 +158,12 @@ struct chunk_req_state {
 	std::string module_id;
 	int idx;
 	bool from_input;      // sink module (e.g. ImageDisplay): stream what it receives
-	moDataStream *source;
+	DataStream *source;
 };
 
 // the watched module may have been deleted (preset load, pipeline clear...)
 static bool stream_source_alive(struct chunk_req_state *state) {
-	moModule *m = pipeline->getModuleById(state->module_id);
+	Module *m = pipeline->getModuleById(state->module_id);
 	if ( m == NULL )
 		return false;
 	if ( state->from_input )
@@ -305,7 +307,7 @@ stream_trickle_end:;
 void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 	const char *uri;
 	int	idx = 0;
-	moModule *module = NULL;
+	Module *module = NULL;
 	struct chunk_req_state *state = NULL;
 	struct evkeyvalq headers;
 	struct timeval when = { 0, 20 };
@@ -377,7 +379,7 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_create(struct evhttp_request *req, void *arg) {
-	moModule *module;
+	Module *module;
 	struct evkeyvalq headers;
 	const char *uri;
 
@@ -394,7 +396,7 @@ void web_pipeline_create(struct evhttp_request *req, void *arg) {
 		return web_error(req, "missing objectname");
 	}
 
-	module = moFactory::getInstance()->create(evhttp_find_header(&headers, "objectname"));
+	module = Factory::getInstance()->create(evhttp_find_header(&headers, "objectname"));
 	if ( module == NULL ) {
 		evhttp_clear_headers(&headers);
 		return web_error(req, "invalid objectname");
@@ -407,7 +409,7 @@ void web_pipeline_create(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_stats(struct evhttp_request *req, void *arg) {
-	moModule *module;
+	Module *module;
 	cJSON *root, *data, *mod;
 
 	root = cJSON_CreateObject();
@@ -444,12 +446,12 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_status(struct evhttp_request *req, void *arg) {
-	std::map<std::string, moProperty*>::iterator it;
+	std::map<std::string, Property*>::iterator it;
 	unsigned int i, j;
 	int k;
 	char buffer[64];
 	cJSON *root, *data, *modules, *mod, *properties, *io, *observers, *array, *property;
-	moDataStream *ds;
+	DataStream *ds;
 
 	root = cJSON_CreateObject();
 	cJSON_AddNumberToObject(root, "success", 1);
@@ -461,7 +463,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 	cJSON_AddItemToObject(data, "modules", modules=cJSON_CreateObject());
 
 	for ( i = 0; i < pipeline->size(); i++ ) {
-		moModule *module = pipeline->getModule(i);
+		Module *module = pipeline->getModule(i);
 		assert( module != NULL );
 
 		cJSON_AddItemToObject(modules,
@@ -483,9 +485,9 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 		cJSON_AddItemToObject(mod, "propertiesInfos", properties=cJSON_CreateObject());
 
 		for ( it = module->getProperties().begin(); it != module->getProperties().end(); it++ ) {
-			moProperty *p = it->second;
+			Property *p = it->second;
 			cJSON_AddItemToObject(properties, it->first.c_str(), property=cJSON_CreateObject());
-			cJSON_AddStringToObject(property, "type", moProperty::getPropertyTypeName(p->getType()).c_str());
+			cJSON_AddStringToObject(property, "type", Property::getPropertyTypeName(p->getType()).c_str());
 			cJSON_AddNumberToObject(property, "readonly", p->isReadOnly() ? 1 : 0);
 			cJSON_AddStringToObject(property, "description", p->getDescription().c_str());
 			if ( p->haveMax() )
@@ -533,7 +535,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 				cJSON_AddItemToObject(io, "links", links);
 				if ( ds != NULL ) {
 					for ( j = 0; j < ds->getObserverCount(); j++ ) {
-						moModule *obs = ds->getObserver(j);
+						Module *obs = ds->getObserver(j);
 						if ( obs->isInternal() )
 							continue;
 						cJSON *link = cJSON_CreateObject();
@@ -551,11 +553,11 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
 
 void web_factory_list(struct evhttp_request *req, void *arg) {
 	std::vector<std::string>::iterator it;
-	std::vector<std::string> list = moFactory::getInstance()->list();
+	std::vector<std::string> list = Factory::getInstance()->list();
 	int i;
 	cJSON *root, *data, *mod, *io, *array, *details;
-	moModule *module;
-	moDataStream *ds;
+	Module *module;
+	DataStream *ds;
 
 	root = cJSON_CreateObject();
 	cJSON_AddNumberToObject(root, "success", 1);
@@ -567,7 +569,7 @@ void web_factory_list(struct evhttp_request *req, void *arg) {
 
 	cJSON_AddItemToObject(root, "details", details=cJSON_CreateObject());
 	for ( it = list.begin(); it != list.end(); it++ ) {
-		module = moFactory::getInstance()->create(*it);
+		module = Factory::getInstance()->create(*it);
 
 		cJSON_AddItemToObject(details, module->getName().c_str(), mod=cJSON_CreateObject());
 		cJSON_AddStringToObject(mod, "name", module->getName().c_str());
@@ -606,10 +608,10 @@ void web_factory_list(struct evhttp_request *req, void *arg) {
 }
 
 void web_factory_describe(struct evhttp_request *req, void *arg) {
-	std::map<std::string, moProperty*>::iterator it;
+	std::map<std::string, Property*>::iterator it;
 	cJSON *root, *mod, *properties, *io, *array;
-	moDataStream *ds;
-	moModule *module;
+	DataStream *ds;
+	Module *module;
 	struct evkeyvalq headers;
 	const char *uri;
 	int i;
@@ -627,7 +629,7 @@ void web_factory_describe(struct evhttp_request *req, void *arg) {
 		return web_error(req, "missing name");
 	}
 
-	module = moFactory::getInstance()->create(evhttp_find_header(&headers, "name"));
+	module = Factory::getInstance()->create(evhttp_find_header(&headers, "name"));
 	if ( module == NULL ) {
 		evhttp_clear_headers(&headers);
 		return web_error(req, "invalid name");
@@ -681,7 +683,7 @@ void web_factory_describe(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_connect(struct evhttp_request *req, void *arg) {
-	moModule *in, *out;
+	Module *in, *out;
 	int inidx = 0, outidx = 0;
 	struct evkeyvalq headers;
 	const char *uri;
@@ -732,7 +734,7 @@ void web_pipeline_connect(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_get(struct evhttp_request *req, void *arg) {
-	moModule *module;
+	Module *module;
 	struct evkeyvalq headers;
 	const char *uri;
 
@@ -765,7 +767,7 @@ void web_pipeline_get(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_set(struct evhttp_request *req, void *arg) {
-	moModule *module;
+	Module *module;
 	struct evkeyvalq headers;
 	const char *uri;
 
@@ -808,8 +810,8 @@ void web_pipeline_set(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_remove(struct evhttp_request *req, void *arg) {
-	moModule *module;
-	moDataStream *ds;
+	Module *module;
+	DataStream *ds;
 	struct evkeyvalq headers;
 	const char *uri;
 
@@ -865,7 +867,7 @@ void web_pipeline_remove(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_gui(struct evhttp_request *req, void *arg) {
-	moModule *module;
+	Module *module;
 	struct evkeyvalq headers;
 	const char *uri;
 
@@ -1505,8 +1507,8 @@ void usage(void) {
 }
 
 void describe(const char *name) {
-	moModule *module;
-	module = moFactory::getInstance()->create(name);
+	Module *module;
+	module = Factory::getInstance()->create(name);
 	if ( module == NULL ) {
 		LOG(MO_ERROR, "error: unable to found object named <" << name << ">");
 		return;
@@ -1544,7 +1546,7 @@ int parse_options(int *argc, char ***argv) {
 		switch ( ch ) {
 			case 's':
 				config_syslog = true;
-				moLog::init(config_syslog);
+				Log::init(config_syslog);
 				break;
 			case 'd':
 				config_detach = true;
@@ -1562,7 +1564,7 @@ int parse_options(int *argc, char ***argv) {
 				config_pipelinefn = std::string(optarg);
 				break;
 			case 'i':
-				moDaemon::init();
+				Daemon::init();
 				describe(optarg);
 				return 0; /* leave properly */
 			case 't':
@@ -1594,7 +1596,7 @@ int main(int argc, char **argv) {
 
 #ifdef __APPLE__
 	// no Dock icon until an ImageDisplay window is open
-	moSetDockIcon(false);
+	setDockIcon(false);
 #endif
 
 	// initialize all signals
@@ -1605,26 +1607,26 @@ int main(int argc, char **argv) {
 	signal(SIGINT, signal_term);
 
 	// initialize log
-	moLog::init(config_syslog);
+	Log::init(config_syslog);
 
 	// parse options
 	ret = parse_options(&argc, &argv);
 	if ( ret >= 0 ) {
-		moDaemon::cleanup();
+		Daemon::cleanup();
 		return ret;
 	}
 
 	// initialize daemon (factory, network...)
-	moDaemon::init();
+	Daemon::init();
 
 	// detach from console
 	if (config_detach)
-		if (! moDaemon::detach(config_pidfile))
+		if (! Daemon::detach(config_pidfile))
 			return exit_ret;
 
 	// parse pipeline passed in parameters
 	if ( config_pipelinefn != "" ) {
-		pipeline = new moPipeline();
+		pipeline = new Pipeline();
 		if ( pipeline == NULL )
 			goto exit_critical;
 		if ( pipeline->parse(config_pipelinefn) == false )
@@ -1637,7 +1639,7 @@ int main(int argc, char **argv) {
 
 	// no default pipeline ? create one !
 	if ( pipeline == NULL )
-		pipeline = new moPipeline();
+		pipeline = new Pipeline();
 	if ( pipeline == NULL ) {
 		LOG(MO_CRITICAL, "unable to create default pipeline");
 		goto exit_critical;
@@ -1707,7 +1709,7 @@ int main(int argc, char **argv) {
 while ( want_quit == false ) {
 	// FIXME remove this hack !!!
 	// waitKey initializes Cocoa (and a dock icon): only pump it while a window is open
-	if ( moImageDisplayWindowCount() > 0 )
+	if ( imageDisplayWindowCount() > 0 )
 		cv::waitKey(g_config_delay);
 	else
 		usleep(g_config_delay * 1000);
@@ -1737,7 +1739,7 @@ exit_standard:
 
 	if ( pipeline != NULL )
 		delete pipeline;
-	moDaemon::cleanup();
+	Daemon::cleanup();
 
 	return 0;
 

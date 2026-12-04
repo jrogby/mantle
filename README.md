@@ -28,7 +28,7 @@ same syntax, but the build, the GUI and several modules have changed.
 - Faces: `FaceDetector` (YuNet / SCRFD), `EyeTracker`, `EyeTracker2`
   (MediaPipe iris landmarks), `MultiPersonTracker`.
 - Face models: `FaceMask`, `FaceSwap`, `FaceRestore` (GFPGAN, CodeFormer,
-  GPEN-256), sharing one ONNX wrapper (`moOnnxModel`).
+  GPEN-256), sharing one ONNX wrapper (`OnnxModel`).
 - Effects: `LaserEyes`, `ThermalScan`, `NeonGaze`, `FunhouseMirror`,
   `AsciiMirror`, `Disguise`, `GazeShooter`, `ParticleMirror`.
 - Output: `VideoWriter` — H.264 / HEVC / ProRes through the VideoToolbox

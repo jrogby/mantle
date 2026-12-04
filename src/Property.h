@@ -1,0 +1,102 @@
+
+#pragma once
+
+#include <ostream>
+#include <string>
+#include <vector>
+#include <map>
+
+namespace movid {
+
+typedef struct _moPoint {
+	double x;
+	double y;
+} Point;
+
+typedef std::vector<Point> PointList;
+
+typedef enum _moPropertyType {
+	MO_PROPERTY_NONE,
+	MO_PROPERTY_BOOL, 
+	MO_PROPERTY_STRING, 
+	MO_PROPERTY_INTEGER,
+	MO_PROPERTY_DOUBLE,
+	MO_PROPERTY_POINTLIST,
+} PropertyType;
+
+class Property;
+
+typedef void (*PropertyCallback)(Property *property, void *userdata);
+
+class Property {
+public:
+	Property(bool value, const std::string &description = "");
+	Property(const char *value, const std::string &description = "");
+	Property(std::string value, const std::string &description = "");
+	Property(int value, const std::string &description = "");
+	Property(double value, const std::string &description = "");
+	Property(PointList, const std::string &description = "");
+	~Property();
+	
+	PropertyType getType();
+
+	void setDescription(const std::string& desc);
+	std::string getDescription();
+
+	void setReadOnly(bool);
+	bool isReadOnly();
+	
+	bool asBool();
+	std::string asString();
+	double asDouble();
+	int asInteger();
+	PointList asPointList();
+
+	void set(bool value);
+	void set(std::string value);
+	void set(const char* value);
+	void set(int value);
+	void set(double value);
+	void set(PointList value);
+
+	bool haveMin();
+	bool haveMax();
+	bool haveChoices();
+	int getMin();
+	int getMax();
+	std::string getChoices();
+	void setMin(int val);
+	void setMax(int val);
+	void setChoices(const std::string &val);
+
+	void setText(bool is_text);
+	bool isText();
+
+	void addCallback(PropertyCallback callback, void *userdata);
+	void removeCallback(PropertyCallback callback);
+	
+	friend std::ostream& operator<< (std::ostream& o, const Property& f);
+
+	static std::string getPropertyTypeName(PropertyType type);
+	
+private:
+	Property(const Property& property);
+	PropertyType type;
+	std::map<PropertyCallback, void*> callbacks;
+	std::string description;
+	void* val;
+	bool readonly;
+	bool have_min;
+	bool have_max;
+	bool have_choices;
+	bool is_text;
+	int val_min;
+	int val_max;
+	std::string val_choices;
+	
+	void free();
+	void init(const std::string& description);
+	void fireCallback();
+};
+
+}  // namespace movid

@@ -12,16 +12,16 @@ Maintain and improve Movid's C++ core: modules, pipeline, data streaming.
 
 ### 1. Module Development (src/modules/)
 - Video, image processing, blob tracking, ML inference
-- All modules inherit from `moModule`
+- All modules inherit from `Module`
 - Use Metal Performance Shaders for GPU ops
 - Memory: heap allocate cv::Mat (never stack!)
 
-### 2. Pipeline Management (src/moPipeline.cpp)
+### 2. Pipeline Management (src/Pipeline.cpp)
 - Module connections via data streams
 - Thread management per module
 - Start/stop lifecycle
 
-### 3. Data Streaming (src/moDataStream.cpp)
+### 3. Data Streaming (src/DataStream.cpp)
 - IplImage format for OpenCV compatibility
 - Pointer management critical (heap only!)
 
@@ -40,7 +40,7 @@ stream->push(&frame);  // NEVER DO THIS!
 
 ### Module Pattern
 ```cpp
-class moYourModule : public moModule {
+class moYourModule : public Module {
     void update() {
         // Process data
         cv::Mat *output = new cv::Mat();
@@ -70,10 +70,10 @@ cd tests && make integration
 
 ## Files You Own
 - `src/modules/*` - All modules
-- `src/moModule.*` - Base class
-- `src/moPipeline.*` - Pipeline
-- `src/moDataStream.*` - Streaming
-- `src/moFactory.*` - Module factory
+- `src/Module.*` - Base class
+- `src/Pipeline.*` - Pipeline
+- `src/DataStream.*` - Streaming
+- `src/Factory.*` - Module factory
 
 ## Dependencies
 - OpenCV 4.x
@@ -81,7 +81,7 @@ cd tests && make integration
 - ptypes (threading)
 
 ## Common Tasks
-- Add new module: Inherit moModule, implement update()
+- Add new module: Inherit Module, implement update()
 - Fix crash: Check cv::Mat heap allocation
 - Optimize: Use Metal Performance Shaders
 - Add ML: Use Core ML models

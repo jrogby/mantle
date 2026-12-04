@@ -23,11 +23,11 @@ files don't end up half one style and half another.
 
 ## Writing a module
 
-1. Add `src/modules/moYourModule.{h,cpp}`, deriving from `moModule` (or
-   `moImageFilterModule` for a simple image in → image out filter).
+1. Add `src/modules/moYourModule.{h,cpp}`, deriving from `Module` (or
+   `ImageFilterModule` for a simple image in → image out filter).
 2. Use `MODULE_DECLARE(Name, "native", "One-line description")` and declare
    inputs, outputs and properties in the constructor.
-3. Register it in `src/moFactory.cpp` and add the source to `SConstruct` and
+3. Register it in `src/Factory.cpp` and add the source to `SConstruct` and
    `CMakeLists.txt`.
 4. Add a one-liner and a group for it in `gui/html/js/modulegroups.js` so it
    shows up in the right place in the GUI.

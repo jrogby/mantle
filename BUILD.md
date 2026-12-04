@@ -38,7 +38,7 @@ cmake -S . -B build/cmake && cmake --build build/cmake
 ```
 
 When you add a module, add its `.cpp` to both `SConstruct` and
-`CMakeLists.txt`, and register it in `src/moFactory.cpp`.
+`CMakeLists.txt`, and register it in `src/Factory.cpp`.
 
 ## Models
 

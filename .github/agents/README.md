@@ -8,17 +8,17 @@
 **Focus**: C++ core, modules, pipeline
 **Responsibilities**:
 - src/modules/* - All module implementations
-- src/moModule.* - Module base class
-- src/moPipeline.* - Pipeline management
-- src/moDataStream.* - Data streaming
+- src/Module.* - Module base class
+- src/Pipeline.* - Pipeline management
+- src/DataStream.* - Data streaming
 - Performance optimization
 - Memory management
 - Bug fixes in core
 
 **Key Files**:
-- `src/modules/moVideoModule.cpp`
-- `src/moPipeline.cpp`
-- `src/moFactory.cpp`
+- `src/modules/VideoModule.cpp`
+- `src/Pipeline.cpp`
+- `src/Factory.cpp`
 
 #### Agent 2: Frontend Developer
 **Focus**: GUI, web interface, user experience

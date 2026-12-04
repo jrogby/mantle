@@ -1,0 +1,93 @@
+#pragma once
+
+#include <vector>
+#include <map>
+#include "../DataGenericContainer.h"
+#include "ImageFilterModule.h"
+#include <opencv2/dnn.hpp>
+#include "OnnxModel.h"
+
+namespace movid {
+
+/*
+ * Base for the visual effect modules (LaserEyes, ThermalScan, NeonGaze).
+ * Input 0: camera image. Input 1: face or gaze data (FaceDetector 'faces',
+ * MultiPersonTracker 'faces', EyeTracker/EyeTracker2 'gaze').
+ * The data list is copied in notifyData (producer thread) and handed to
+ * render() as pixel coordinates, together with the frame time step.
+ */
+class FaceFxBase : public ImageFilterModule {
+public:
+	FaceFxBase();
+	virtual ~FaceFxBase();
+	virtual void notifyData(DataStream *input);
+	virtual void stop();
+
+	struct Person {
+		int id = 0;
+		cv::Rect2f box;                 // face box, px
+		bool has_eyes = false;
+		cv::Point2f eye[2];             // image-left, image-right (iris when available), px
+		bool has_nose = false;
+		cv::Point2f nose;               // px
+		bool has_mouth = false;
+		cv::Point2f mouth[2];           // mouth corners, image-left / image-right, px
+		bool has_gaze = false;
+		cv::Point2f gaze;               // gaze point on the screen, 0..1 (viewer's screen)
+		double yaw = 0, pitch = 0;      // deg, image-right / up positive
+		bool blink = false;
+		double openness = 1;            // eyelid opening (0 closed .. ~0.3 open), 1 if unknown
+	};
+
+	struct Particle {
+		cv::Point2f p, v;
+		float life, max_life, size;
+		cv::Vec3f color;                // BGR 0..1
+		float drag;
+		float gravity;
+	};
+
+protected:
+	void applyFilter(cv::Mat &image);
+	virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) = 0;
+
+	// helpers for subclasses
+	void updateParticles(double dt);
+	void drawParticles(cv::Mat &light, float streak = 1.f);   // additive, CV_32FC3 light layer
+	void emit(cv::Point2f p, cv::Point2f v, float life, float size, cv::Vec3f color, float drag = 1.5f, float gravity = 0.f);
+	static void addGlow(cv::Mat &frame, const cv::Mat &light, double glow, double gain = 1.0);   // frame 8UC3, light 32FC3
+	static cv::Vec3f hsv(float h, float s, float v);   // h 0..1 -> BGR 0..1
+	static void glowLine(cv::Mat &light, cv::Point2f a, cv::Point2f b, cv::Vec3f c, float width, float core = 1.f);
+	static void glowDot(cv::Mat &light, cv::Point2f p, cv::Vec3f c, float radius);
+	// eye axis of a person: center between the eyes, unit = eye distance, angle of the axis (rad)
+	static void eyeFrame(const Person &p, cv::Point2f &center, float &unit, float &angle);
+	// similarity transform frame -> aligned size x size face crop, 5-point template
+	// "ffhq" (GFPGAN, CodeFormer, GPEN-512) or "arcface_128" (GPEN-256, tighter crop);
+	// false without eye/nose/mouth landmarks
+	static bool alignFace(const Person &p, const std::string &tmpl, int size, cv::Mat &M);
+	static const char *templateChoices() { return "ffhq;arcface_128;arcface_112"; }
+	// Blend an aligned NxN face (8UC3) back into the frame through the inverse of M.
+	// soft: NxN 32FC1 mask in aligned space (0..1); frame_mask: optional 8UC1
+	// frame-size mask (e.g. FaceMask) multiplied in; blend: overall 0..1.
+	static void pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, const cv::Mat &soft,
+	                         double blend, const cv::Mat &frame_mask = cv::Mat());
+	// NxN 32FC1 box mask with a blurred border of 'feather' * N
+	static cv::Mat featherMask(int N, double feather);
+	// Parse a face/gaze list stream (FaceDetector 'faces' ...) into people with
+	// NORMALIZED coordinates (0..1); scale with toPixels(). Locks the stream.
+	static void readPeople(DataStream *input, std::vector<Person> &people);
+	static void toPixels(Person &p, float W, float H);
+	static cv::Scalar sc(const cv::Vec3f &c, float k = 1.f) { return cv::Scalar(c[0] * k, c[1] * k, c[2] * k); }
+
+	std::vector<Particle> particles;
+	cv::RNG rng;
+
+private:
+	DataStream *input_data;
+	std::vector<Person> in_people;
+	int in_age;
+	int64 last_tick;
+	double time_s;
+};
+
+}  // namespace movid
