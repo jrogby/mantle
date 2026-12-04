@@ -1,4 +1,4 @@
-// API Module - Handles all communication with Movid backend
+// API Module - Handles all communication with MANTLE backend
 
 export class API {
     constructor() {

@@ -17,7 +17,7 @@
 #include "Factory.h"
 #include "Log.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("Pipeline");
 
@@ -26,7 +26,7 @@ MODULE_DECLARE_EX(Pipeline, , "native", "Handle object list");
 // TODO: move to another file
 extern int g_config_delay;
 
-Pipeline::Pipeline() : Module(MO_MODULE_NONE) { MODULE_INIT(); }
+Pipeline::Pipeline() : Module(MANTLE_MODULE_NONE) { MODULE_INIT(); }
 
 Pipeline::~Pipeline() { this->clear(); }
 
@@ -51,14 +51,14 @@ Module *Pipeline::lastModule() {
 
 void Pipeline::addElement(Module *module) {
   assert(module != nullptr);
-  LOG(MO_TRACE, "add <" << module->property("id").asString() << "> to <" << this->property("id").asString() << ">");
+  LOG(MANTLE_TRACE, "add <" << module->property("id").asString() << "> to <" << this->property("id").asString() << ">");
   module->owner = this;
   this->modules.push_back(module);
 }
 
 void Pipeline::removeElement(Module *module) {
   std::vector<Module *>::iterator it;
-  LOG(MO_TRACE, "remove <" << module->property("id").asString() << "> from <" << this->property("id").asString() << ">");
+  LOG(MANTLE_TRACE, "remove <" << module->property("id").asString() << "> from <" << this->property("id").asString() << ">");
   for(it = this->modules.begin(); it != this->modules.end(); it++) {
     if(*it == module) {
       this->modules.erase(it);
@@ -84,27 +84,27 @@ DataStreamInfo *Pipeline::getOutputInfos(int n) { return this->lastModule()->get
 void Pipeline::start() {
   std::vector<Module *>::iterator it;
 
-  LOG(MO_INFO, "Starting pipeline with " << this->modules.size() << " modules");
+  LOG(MANTLE_INFO, "Starting pipeline with " << this->modules.size() << " modules");
   Module::start();
 
   for(it = this->modules.begin(); it != this->modules.end(); it++) {
-    LOG(MO_DEBUG, "Starting module: " << (*it)->property("id").asString());
+    LOG(MANTLE_DEBUG, "Starting module: " << (*it)->property("id").asString());
     (*it)->start();
   }
-  LOG(MO_INFO, "Pipeline started");
+  LOG(MANTLE_INFO, "Pipeline started");
 }
 
 void Pipeline::stop() {
   std::vector<Module *>::iterator it;
 
-  LOG(MO_INFO, "Stopping pipeline");
+  LOG(MANTLE_INFO, "Stopping pipeline");
   Module::stop();
 
   for(it = this->modules.begin(); it != this->modules.end(); it++) {
-    LOG(MO_DEBUG, "Stopping module: " << (*it)->property("id").asString());
+    LOG(MANTLE_DEBUG, "Stopping module: " << (*it)->property("id").asString());
     (*it)->stop();
   }
-  LOG(MO_INFO, "Pipeline stopped");
+  LOG(MANTLE_INFO, "Pipeline stopped");
 }
 
 void Pipeline::update() {
@@ -115,7 +115,7 @@ void Pipeline::update() {
 void Pipeline::poll() {
   std::vector<Module *>::iterator it;
 
-  LOGM(MO_TRACE, "poll");
+  LOGM(MANTLE_TRACE, "poll");
 
   for(it = this->modules.begin(); it != this->modules.end(); it++) { (*it)->poll(); }
 }
@@ -168,7 +168,7 @@ std::string Pipeline::getLastError() {
 
 #define PIPELINE_PARSE_ERROR(x)                                             \
   do {                                                                      \
-    LOG(MO_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
+    LOG(MANTLE_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
     this->clear();                                                          \
     return false;                                                           \
   } while(0);
@@ -182,7 +182,7 @@ bool Pipeline::parse(const std::string &filename) {
 
   // ensure that the file is open
   if(!f.is_open()) {
-    LOG(MO_ERROR, "unable to open file <" << filename << ">");
+    LOG(MANTLE_ERROR, "unable to open file <" << filename << ">");
     this->last_internal_error = "unable to open file";
     return false;
   }
@@ -358,4 +358,4 @@ std::string Pipeline::serializeCreation() {
   return oss.str();
 }
 
-}  // namespace movid
+}  // namespace mantle

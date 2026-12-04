@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Hsv, "native",
                "Color filter: converts a 3-channel BGR image to HSV and outputs a 1-channel binary image where pixels inside the H/S/V "
@@ -42,7 +42,7 @@ void HsvModule::allocateBuffers() {
   cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
   if(src == nullptr) return;
   this->output_buffer = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));  //only one channel
-  LOG(MO_DEBUG, "allocated output buffer for Hsv module.");
+  LOG(MANTLE_DEBUG, "allocated output buffer for Hsv module.");
 }
 
 void HsvModule::applyFilter(cv::Mat& image) {
@@ -54,4 +54,4 @@ void HsvModule::applyFilter(cv::Mat& image) {
   cv::inRange(hsv, cv::Scalar(hmin, smin, vmin), cv::Scalar(hmax, smax, vmax), *this->output_buffer);
 }
 
-}  // namespace movid
+}  // namespace mantle

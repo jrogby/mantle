@@ -6,9 +6,9 @@
 #include "../DataStream.h"
 #include "ImageModule.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
-#include "inputScale.h"
+#include "InputScale.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Image, "native",
                "Loads a static image file and outputs it repeatedly as a source, useful for testing a pipeline without a camera. Output is "
@@ -24,7 +24,7 @@ static void scaleChangedCallback(Property *prop, void *_inst) {
   if(inst->isStarted()) inst->reloadImage();
 }
 
-ImageModule::ImageModule() : Module(MO_MODULE_OUTPUT) {
+ImageModule::ImageModule() : Module(MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->image = nullptr;
@@ -52,7 +52,7 @@ void ImageModule::reloadImage() {
   inputScale(loaded, loaded, inputScaleFactor(this->property("scale").asString()));
   this->image = new cv::Mat(loaded);
   if(this->image->empty()) {
-    LOGM(MO_ERROR, "could not load image: " << this->property("filename").asString());
+    LOGM(MANTLE_ERROR, "could not load image: " << this->property("filename").asString());
     this->setError("unable to load image");
   } else {
     this->notifyUpdate();
@@ -69,7 +69,7 @@ void ImageModule::start() {
 void ImageModule::stop() {
   Module::stop();
   if(this->image != nullptr) {
-    LOGM(MO_TRACE, "release Image");
+    LOGM(MANTLE_TRACE, "release Image");
     this->stream->clear(this->image);
     delete this->image;
     this->image = nullptr;
@@ -79,9 +79,9 @@ void ImageModule::stop() {
 void ImageModule::update() {
   if(this->image != nullptr) {
     // push a new image on the stream
-    LOGM(MO_TRACE, "push a new image on the stream");
+    LOGM(MANTLE_TRACE, "push a new image on the stream");
     this->stream->push(this->image);
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

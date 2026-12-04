@@ -4,11 +4,11 @@
 #include "Log.h"
 #include "Factory.h"
 
-namespace movid {
+namespace mantle {
 
 #define REGISTER_MODULE(name)                   \
   extern Module *factory_create_##name();       \
-  LOG(MO_DEBUG, "register <" #name "> module"); \
+  LOG(MANTLE_DEBUG, "register <" #name "> module"); \
   Factory::getInstance()->registerModule(#name, factory_create_##name);
 
 LOG_DECLARE("Factory");
@@ -69,7 +69,7 @@ void Factory::init() {
   REGISTER_MODULE(Video);
   REGISTER_MODULE(YCrCbThreshold);
   //DoNotRemoveThisComment
-  LOG(MO_INFO, "registered " << Factory::getInstance()->list().size() << " modules");
+  LOG(MANTLE_INFO, "registered " << Factory::getInstance()->list().size() << " modules");
 }
 
 void Factory::cleanup() { delete instance; }
@@ -103,4 +103,4 @@ std::vector<std::string> Factory::list() {
   return l;
 }
 
-}  // namespace movid
+}  // namespace mantle

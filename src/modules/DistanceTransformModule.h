@@ -3,7 +3,7 @@
 
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 class DistanceTransformModule : public ImageFilterModule {
  public:
@@ -22,4 +22,4 @@ class DistanceTransformModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

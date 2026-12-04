@@ -39,7 +39,7 @@
 #include "FaceSwapModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(FaceSwap, "native",
                "Face swap (inswapper_128 / moderno-faceswap-core ONNX + ArcFace): gives every detected face the identity from a source "
@@ -211,7 +211,7 @@ void FaceSwapModule::loadModels() {
   } catch(std::exception &e) {
     this->emap.release();
     this->swapper.release();
-    LOGM(MO_ERROR, "no emap in " << model << ": " << e.what());
+    LOGM(MANTLE_ERROR, "no emap in " << model << ": " << e.what());
     this->setError("Face swap model has no emap (not an inswapper model?)");
     return;
   }
@@ -280,7 +280,7 @@ void FaceSwapModule::loadSourceImage() {
     cv::Ptr<cv::FaceDetectorYN> yn =
         cv::FaceDetectorYN::create(this->property("source_detector").asString(), "", img.size(), 0.6f, 0.3f, 50);
     yn->detect(img, det);
-  } catch(cv::Exception &e) { LOGM(MO_ERROR, "source face detection failed: " << e.what()); }
+  } catch(cv::Exception &e) { LOGM(MANTLE_ERROR, "source face detection failed: " << e.what()); }
   int best = -1;
   float best_area = 0;
   for(int i = 0; i < det.rows; i++) {
@@ -309,7 +309,7 @@ void FaceSwapModule::loadSourceImage() {
   if(this->source_latent.empty())
     this->setError("Unable to compute the source identity");
   else
-    LOGM(MO_INFO, "source identity loaded from " << file);
+    LOGM(MANTLE_INFO, "source identity loaded from " << file);
 }
 
 void FaceSwapModule::updateLiveSource() {
@@ -378,7 +378,7 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       this->property("capture").set(false);
       if(!order.empty()) {
         this->source_latent = this->toLatent(this->embed(frame, *order[0]));
-        LOGM(MO_INFO, "captured source identity from face " << order[0]->id);
+        LOGM(MANTLE_INFO, "captured source identity from face " << order[0]->id);
       }
     }
 
@@ -430,7 +430,7 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       pasteAligned(frame, tg.face, M, this->paste_mask, blend, frame_mask);
     }
   } catch(std::exception &e) {
-    LOGM(MO_ERROR, "face swap failed: " << e.what());
+    LOGM(MANTLE_ERROR, "face swap failed: " << e.what());
     this->setError("Face swap inference failed");
     this->swapper.release();
     return;
@@ -444,4 +444,4 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

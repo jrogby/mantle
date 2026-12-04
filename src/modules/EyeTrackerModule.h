@@ -2,7 +2,7 @@
 
 #include "FaceTrackerBase.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * Webcam eye/gaze tracker (single person).
@@ -21,4 +21,4 @@ class EyeTrackerModule : public FaceTrackerBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

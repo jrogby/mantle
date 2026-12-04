@@ -1,8 +1,8 @@
-# CMakeLists.txt for Movid
-# Modern CMake build system for Movid
+# CMakeLists.txt for MANTLE
+# Modern CMake build system for MANTLE
 
 cmake_minimum_required(VERSION 3.20)
-project(Movid VERSION 1.0 LANGUAGES CXX C OBJCXX)
+project(MANTLE VERSION 1.0 LANGUAGES CXX C OBJCXX)
 
 # Enforce out-of-source builds
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -58,8 +58,8 @@ include_directories(
     ${LIBLO_INCLUDE_DIRS}
 )
 
-# Source files for libmovid
-set(LIBMOVID_SOURCES
+# Source files for libmantle
+set(LIBMANTLE_SOURCES
     src/Daemon.cpp
     src/DataGenericContainer.cpp
     src/DataStream.cpp
@@ -132,9 +132,9 @@ set(LIBMOVID_SOURCES
     contrib/bitmap_munkres/match.c
 )
 
-# Source files for movid daemon
+# Source files for mantle daemon
 set(DAEMON_SOURCES
-    src/movid.cpp
+    src/mantle.cpp
 )
 
 # Platform-specific sources
@@ -143,24 +143,24 @@ if(WIN32)
     add_definitions(-DWIN32)
 endif()
 
-# Build libmovid library
-add_library(libmovid STATIC ${LIBMOVID_SOURCES})
-target_link_libraries(libmovid ${OpenCV_LIBS} ${CMAKE_THREAD_LIBS_INIT} ${LIBLO_LIBRARIES}
+# Build libmantle library
+add_library(libmantle STATIC ${LIBMANTLE_SOURCES})
+target_link_libraries(libmantle ${OpenCV_LIBS} ${CMAKE_THREAD_LIBS_INIT} ${LIBLO_LIBRARIES}
     ${CMAKE_SOURCE_DIR}/contrib/ptypes-2.1.1/lib/libptypes.a)
-target_link_directories(libmovid PUBLIC ${LIBLO_LIBRARY_DIRS})
+target_link_directories(libmantle PUBLIC ${LIBLO_LIBRARY_DIRS})
 
-# Build movid executable
-add_executable(movid ${DAEMON_SOURCES})
-target_link_libraries(movid libmovid "-framework Cocoa" ${OpenCV_LIBS} ${CJSON_LIBRARIES} ${LIBEVENT_LIBRARIES})
-target_link_directories(movid PRIVATE ${CJSON_LIBRARY_DIRS} ${LIBEVENT_LIBRARY_DIRS})
+# Build mantle executable
+add_executable(mantle ${DAEMON_SOURCES})
+target_link_libraries(mantle libmantle "-framework Cocoa" ${OpenCV_LIBS} ${CJSON_LIBRARIES} ${LIBEVENT_LIBRARIES})
+target_link_directories(mantle PRIVATE ${CJSON_LIBRARY_DIRS} ${LIBEVENT_LIBRARY_DIRS})
 
 # Platform-specific linking
 if(WIN32)
-    target_link_libraries(movid ws2_32 user32)
+    target_link_libraries(mantle ws2_32 user32)
 endif()
 
 # Installation rules
-install(TARGETS movid DESTINATION bin)
+install(TARGETS mantle DESTINATION bin)
 
 # Print build configuration
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
@@ -169,7 +169,7 @@ message(STATUS "OpenCV libs: ${OpenCV_LIBS}")
 
 if(ONNXRUNTIME_FOUND)
     message(STATUS "onnxruntime found: CoreML backend enabled")
-    target_compile_definitions(libmovid PUBLIC HAVE_ONNXRUNTIME)
-    target_link_libraries(libmovid PkgConfig::ONNXRUNTIME)
-    set_target_properties(movid PROPERTIES BUILD_RPATH "${ONNXRUNTIME_LIBDIR}")
+    target_compile_definitions(libmantle PUBLIC HAVE_ONNXRUNTIME)
+    target_link_libraries(libmantle PkgConfig::ONNXRUNTIME)
+    set_target_properties(mantle PROPERTIES BUILD_RPATH "${ONNXRUNTIME_LIBDIR}")
 endif()

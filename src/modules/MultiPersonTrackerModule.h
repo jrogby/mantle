@@ -2,7 +2,7 @@
 
 #include "FaceTrackerBase.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * Tracks multiple people (faces) with persistent IDs, and estimates each
@@ -22,4 +22,4 @@ class MultiPersonTrackerModule : public FaceTrackerBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

@@ -1,4 +1,4 @@
-# Movid – instructions for Claude
+# MANTLE – instructions for Claude
 
 ## Git
 - Commit after each completed step of a multi-step task.
@@ -7,10 +7,10 @@
 
 ## Build / test
 - Build: `scons` from repo root (serial; `-j8` can race in `ar`).
-- Run headless: `./build/movid -l pipeline.txt -P <port>`, stats at `/pipeline/stats`.
+- Run headless: `./build/mantle -l pipeline.txt -P <port>`, stats at `/pipeline/stats`.
 
 ## Code style
-- C++ code lives in `namespace movid`, no `mo` prefix on files/classes; headers use `#pragma once`.
+- C++ code lives in `namespace mantle`, no `mo` prefix on files/classes; headers use `#pragma once`.
 - Format: `./run.sh format` (clang-format, `.clang-format`). Lint: `./run.sh lint` (clang-tidy, `.clang-tidy`, uses `build/compile_commands.json` written by scons).
 - Never format or lint `contrib/`.
 

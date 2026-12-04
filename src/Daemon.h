@@ -1,7 +1,7 @@
 
 #pragma once
 
-namespace movid {
+namespace mantle {
 
 class Daemon {
  public:
@@ -10,4 +10,4 @@ class Daemon {
   static void cleanup();
 };
 
-}  // namespace movid
+}  // namespace mantle

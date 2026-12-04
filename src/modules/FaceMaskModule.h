@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * FaceMask: per-face soft masks (box and/or ONNX occlusion model) in frame
@@ -32,4 +32,4 @@ class FaceMaskModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

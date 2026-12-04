@@ -1,6 +1,6 @@
 # title: Record camera (H.264, hardware)
 # category: Recording
-# description: Records the camera to recordings/movid-<date>-<time>.mp4 with the VideoToolbox H.264 encoder. Stop the pipeline to close the file.
+# description: Records the camera to recordings/mantle-<date>-<time>.mp4 with the VideoToolbox H.264 encoder. Stop the pipeline to close the file.
 pipeline create Camera cam
 pipeline create VideoWriter rec
 pipeline create ImageDisplay out

@@ -17,7 +17,7 @@
 #include "GazeShooterModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     GazeShooter, "native",
@@ -332,4 +332,4 @@ void GazeShooterModule::render(cv::Mat &frame, const std::vector<Person> &people
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

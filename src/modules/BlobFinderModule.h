@@ -5,7 +5,7 @@
 #include "ImageFilterModule.h"
 #include "../DataGenericContainer.h"
 
-namespace movid {
+namespace mantle {
 
 class BlobFinderModule : public ImageFilterModule {
  public:
@@ -22,4 +22,4 @@ class BlobFinderModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

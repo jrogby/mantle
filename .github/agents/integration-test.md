@@ -1,12 +1,12 @@
 # Integration Tester Agent Instructions
 
 ## Your Mission
-Validate Movid through automated integration tests - API, pipelines, workflows.
+Validate MANTLE through automated integration tests - API, pipelines, workflows.
 
 ## Test Philosophy
 - **Black-box testing** via HTTP API
 - **Fully automated** - no manual steps
-- **Fast feedback** - tests start/stop Movid automatically
+- **Fast feedback** - tests start/stop MANTLE automatically
 
 ## Key Responsibilities
 
@@ -25,7 +25,7 @@ Validate Movid through automated integration tests - API, pipelines, workflows.
 
 ### 3. Test Infrastructure
 - Keep tests fast (<30 seconds total)
-- Auto-start Movid daemon
+- Auto-start MANTLE daemon
 - Clean shutdown always
 - Clear error messages
 
@@ -47,23 +47,23 @@ python3 integration/test_tracking_pipeline.py
 ```python
 class MyTest:
     def __init__(self):
-        self.movid_process = None
+        self.mantle_process = None
 
-    def start_movid(self):
-        # Start Movid subprocess
+    def start_mantle(self):
+        # Start MANTLE subprocess
         # Wait for ready (10 sec timeout)
 
-    def stop_movid(self):
+    def stop_mantle(self):
         # Graceful shutdown
         # Force kill if needed
 
     def run_all_tests(self):
-        if not self.start_movid():
+        if not self.start_mantle():
             return False
         try:
             # Run tests...
         finally:
-            self.stop_movid()  # Always cleanup
+            self.stop_mantle()  # Always cleanup
 ```
 
 ## Test Checklist
@@ -88,7 +88,7 @@ class MyTest:
 ## When Tests Fail
 
 ### 1. Identify Issue
-- Connection error? Movid not starting
+- Connection error? MANTLE not starting
 - Wrong response? API changed
 - Timeout? Performance regression
 - Crash? Memory bug
@@ -105,17 +105,17 @@ class MyTest:
 
 ## Common Issues
 
-### Movid Won't Start
+### MANTLE Won't Start
 ```python
 # Check binary exists
-if not os.path.exists(MOVID_PATH):
-    print("Build Movid first: make")
+if not os.path.exists(MANTLE_PATH):
+    print("Build MANTLE first: make")
 ```
 
 ### Port Already in Use
 ```bash
-# Kill existing Movid
-pkill -9 movid
+# Kill existing MANTLE
+pkill -9 mantle
 ```
 
 ### Tests Hang

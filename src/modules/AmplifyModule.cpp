@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Amplify, "native",
                "Multiplies every pixel value by 'amplification' (p = p * amp, clipped to the valid range). Works on images of any channel "
@@ -22,4 +22,4 @@ void AmplifyModule::applyFilter(cv::Mat &image) {
   image.convertTo(*this->output_buffer, -1, amp, 0);
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -1,4 +1,4 @@
-# Movid Agent Team Structure
+# MANTLE Agent Team Structure
 
 ## Agent Roles
 
@@ -79,14 +79,14 @@
 
 ### Build & Run
 ```bash
-make                    # Build Movid
-./movid                 # Run daemon
+make                    # Build MANTLE
+./mantle                 # Run daemon
 ```
 
 ### Test
 ```bash
 cd tests
-./run.sh test           # Automated tests (starts Movid)
+./run.sh test           # Automated tests (starts MANTLE)
 ```
 
 ### GUI

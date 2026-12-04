@@ -5,7 +5,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(PeakFinder, "native",
                "Finds the brightest pixels whose value lies between min_value and max_value and draws a box around up to max_peaks of "
@@ -89,4 +89,4 @@ void PeakFinderModule::applyFilter(cv::Mat &image) {
   this->drawPeaks();
 }
 
-}  // namespace movid
+}  // namespace mantle

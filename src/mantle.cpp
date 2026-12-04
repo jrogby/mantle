@@ -38,7 +38,7 @@
 // JSON - using system cJSON library
 #include <cjson/cJSON.h>
 
-// Movid
+// MANTLE
 #include "Log.h"
 #include "Daemon.h"
 #include "Pipeline.h"
@@ -56,14 +56,14 @@
 #include <climits>
 #include <strings.h>
 
-using namespace movid;
+using namespace mantle;
 
-#define MO_DAEMON "movid"
-#define MO_GUIDIR "gui/html"
-#define MO_VERSION "0.2"
-#define MO_SLOTMAX 10
-#define MO_SLOTDIR "presets/slots/slot-"
-#define MO_SLOTEXT ".txt"
+#define MANTLE_DAEMON "mantle"
+#define MANTLE_GUIDIR "gui/html"
+#define MANTLE_VERSION "0.2"
+#define MANTLE_SLOTMAX 10
+#define MANTLE_SLOTDIR "presets/slots/slot-"
+#define MANTLE_SLOTEXT ".txt"
 
 LOG_DECLARE("App");
 
@@ -76,10 +76,10 @@ static bool config_httpserver = true;
 static int config_port = 7500;
 static bool test_mode = false;
 static std::string config_pipelinefn = "";
-static std::string config_guidir = MO_GUIDIR;
-static std::string config_pidfile = "/var/run/movid.pid";
+static std::string config_guidir = MANTLE_GUIDIR;
+static std::string config_pidfile = "/var/run/mantle.pid";
 static struct evhttp *server = nullptr;
-namespace movid {
+namespace mantle {
 int g_config_delay = 5;
 }
 
@@ -95,7 +95,7 @@ char *strsep(char **stringp, const char *delim) {
 
 class otStreamModule : public Module {
  public:
-  otStreamModule() : Module(MO_MODULE_INPUT) {
+  otStreamModule() : Module(MANTLE_MODULE_INPUT) {
     this->is_internal = true;
     this->input = new DataStream("stream");
     this->output_buffer = nullptr;
@@ -246,7 +246,7 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
   // convert the image from BRG to RGB
   img = state->stream->output_buffer;
   if(img == nullptr) {
-    LOG(MO_ERROR, "stream: output_buffer is null !");
+    LOG(MANTLE_ERROR, "stream: output_buffer is null !");
     goto stream_trickle_end;
   }
 
@@ -256,7 +256,7 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
     convert = true;
     cv::Mat *temp_img = new cv::Mat(img->size(), CV_8UC(img->channels()));
     if(temp_img == nullptr) {
-      LOG(MO_ERROR, "stream: unable to create a new image");
+      LOG(MANTLE_ERROR, "stream: unable to create a new image");
       goto stream_trickle_end;
     }
     state->stream->output_buffer->convertTo(*temp_img, CV_8U, 255, 0);
@@ -275,7 +275,7 @@ static void web_pipeline_stream_trickle(int fd, short events, void *arg) {
   // create and send the buffer
   evb = evbuffer_new();
   if(evb == nullptr) {
-    LOG(MO_ERROR, "stream: unable to create a libevent buffer");
+    LOG(MANTLE_ERROR, "stream: unable to create a libevent buffer");
     goto stream_trickle_end;
   }
   evbuffer_add_printf(evb, "--mjpegstream\r\n");
@@ -439,7 +439,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
   cJSON_AddNumberToObject(root, "success", 1);
   cJSON_AddStringToObject(root, "message", "ok");
   cJSON_AddItemToObject(root, "status", data = cJSON_CreateObject());
-  cJSON_AddStringToObject(data, "version", MO_VERSION);
+  cJSON_AddStringToObject(data, "version", MANTLE_VERSION);
   cJSON_AddNumberToObject(data, "size", pipeline->size());
   cJSON_AddNumberToObject(data, "running", pipeline->isStarted() ? 1 : 0);
   cJSON_AddItemToObject(data, "modules", modules = cJSON_CreateObject());
@@ -454,7 +454,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
     cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
     cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
     cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
-    cJSON_AddNumberToObject(mod, "gui", module->getCapabilities() & MO_MODULE_GUI ? 1 : 0);
+    cJSON_AddNumberToObject(mod, "gui", module->getCapabilities() & MANTLE_MODULE_GUI ? 1 : 0);
     cJSON_AddItemToObject(mod, "properties", properties = cJSON_CreateObject());
 
     for(it = module->getProperties().begin(); it != module->getProperties().end(); it++) {
@@ -548,7 +548,7 @@ void web_factory_list(struct evhttp_request *req, void *arg) {
     cJSON_AddStringToObject(mod, "name", module->getName().c_str());
     cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
     cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
-    cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
+    cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MANTLE_MODULE_GUI) ? 1 : 0);
 
     if(module->getInputCount()) {
       cJSON_AddItemToObject(mod, "inputs", array = cJSON_CreateArray());
@@ -617,7 +617,7 @@ void web_factory_describe(struct evhttp_request *req, void *arg) {
   cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
   cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
   cJSON_AddNumberToObject(mod, "running", module->isStarted() ? 1 : 0);
-  cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MO_MODULE_GUI) ? 1 : 0);
+  cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MANTLE_MODULE_GUI) ? 1 : 0);
   cJSON_AddItemToObject(mod, "properties", properties = cJSON_CreateObject());
 
   for(it = module->getProperties().begin(); it != module->getProperties().end(); it++) {
@@ -861,16 +861,16 @@ void web_pipeline_gui(struct evhttp_request *req, void *arg) {
 }
 
 void web_pipeline_start(struct evhttp_request *req, void *arg) {
-  LOG(MO_INFO, "Pipeline start requested via API");
+  LOG(MANTLE_INFO, "Pipeline start requested via API");
   pipeline->start();
-  LOG(MO_INFO, "Pipeline started successfully");
+  LOG(MANTLE_INFO, "Pipeline started successfully");
   web_message(req, "ok");
 }
 
 void web_pipeline_stop(struct evhttp_request *req, void *arg) {
-  LOG(MO_INFO, "Pipeline stop requested via API");
+  LOG(MANTLE_INFO, "Pipeline stop requested via API");
   pipeline->stop();
-  LOG(MO_INFO, "Pipeline stopped successfully");
+  LOG(MANTLE_INFO, "Pipeline stopped successfully");
   web_message(req, "ok");
 }
 
@@ -884,9 +884,9 @@ void web_pipeline_slot_refresh(struct evhttp_request *req, void *arg) {
   cJSON_AddStringToObject(root, "message", "ok");
   cJSON_AddItemToObject(root, "slots", slots = cJSON_CreateArray());
 
-  for(int i = 1; i <= MO_SLOTMAX; i++) {
+  for(int i = 1; i <= MANTLE_SLOTMAX; i++) {
     oss.str("");
-    oss << MO_SLOTDIR << i << MO_SLOTEXT;
+    oss << MANTLE_SLOTDIR << i << MANTLE_SLOTEXT;
     cJSON_AddItemToArray(slots, slot = cJSON_CreateObject());
     if(stat(oss.str().c_str(), &st) == 0) {
       cJSON_AddNumberToObject(slot, "lastmod", st.st_mtime);
@@ -921,9 +921,9 @@ void web_pipeline_slot_load(struct evhttp_request *req, void *arg) {
   slotidx = atoi(s_idx);
   evhttp_clear_headers(&headers);
 
-  if(slotidx < 1 || slotidx > MO_SLOTMAX) return web_error(req, "invalid idx");
+  if(slotidx < 1 || slotidx > MANTLE_SLOTMAX) return web_error(req, "invalid idx");
 
-  oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
+  oss << MANTLE_SLOTDIR << slotidx << MANTLE_SLOTEXT;
 
   pipeline->clear();
   if(pipeline->parse(oss.str()) == false) return web_error(req, "unable to parse slot");
@@ -958,9 +958,9 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
   slotidx = atoi(s_idx);
   evhttp_clear_headers(&headers);
 
-  if(slotidx < 1 || slotidx > MO_SLOTMAX) return web_error(req, "invalid idx");
+  if(slotidx < 1 || slotidx > MANTLE_SLOTMAX) return web_error(req, "invalid idx");
 
-  oss << MO_SLOTDIR << slotidx << MO_SLOTEXT;
+  oss << MANTLE_SLOTDIR << slotidx << MANTLE_SLOTEXT;
 
   fd = fopen(oss.str().c_str(), "w");
   if(fd == nullptr) return web_error(req, "unable to open slot for writing");
@@ -975,7 +975,7 @@ void web_pipeline_slot_save(struct evhttp_request *req, void *arg) {
 // Named presets (presets/*.txt). First lines may contain
 // "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
 //
-#define MO_PRESETDIR "presets/"
+#define MANTLE_PRESETDIR "presets/"
 
 static bool preset_name_valid(const std::string &name) {
   if(name.empty() || name.size() > 64) return false;
@@ -990,7 +990,7 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
   cJSON *root = nullptr, *presets = nullptr, *preset = nullptr;
   std::vector<std::string> names;
 
-  DIR *dir = opendir(MO_PRESETDIR);
+  DIR *dir = opendir(MANTLE_PRESETDIR);
   if(dir != nullptr) {
     struct dirent *ent = nullptr;
     while((ent = readdir(dir)) != nullptr) {
@@ -1011,7 +1011,7 @@ void web_pipeline_preset_list(struct evhttp_request *req, void *arg) {
 
   for(size_t i = 0; i < names.size(); i++) {
     std::string title = names[i], description, category = "Other";
-    std::ifstream f((std::string(MO_PRESETDIR) + names[i] + ".txt").c_str());
+    std::ifstream f((std::string(MANTLE_PRESETDIR) + names[i] + ".txt").c_str());
     std::string line;
     while(std::getline(f, line) && !line.empty() && line[0] == '#') {
       if(line.compare(0, 9, "# title: ") == 0)
@@ -1046,7 +1046,7 @@ void web_pipeline_preset_load(struct evhttp_request *req, void *arg) {
 
   if(!preset_name_valid(name)) return web_error(req, "invalid preset name");
 
-  std::string path = std::string(MO_PRESETDIR) + name + ".txt";
+  std::string path = std::string(MANTLE_PRESETDIR) + name + ".txt";
   struct stat st{};
   if(stat(path.c_str(), &st) != 0) return web_error(req, "preset not found");
 
@@ -1072,8 +1072,8 @@ void web_pipeline_dump(struct evhttp_request *req, void *arg) {
   evhttp_parse_query(uri, &headers);
 
   if(evhttp_find_header(&headers, "download") != nullptr) {
-    evhttp_add_header(req->output_headers, "Content-Type", "application/force-download; name=\"movid-pipeline.txt\"");
-    evhttp_add_header(req->output_headers, "Content-Disposition", "attachment; filename=\"movid-pipeline.txt\"");
+    evhttp_add_header(req->output_headers, "Content-Type", "application/force-download; name=\"mantle-pipeline.txt\"");
+    evhttp_add_header(req->output_headers, "Content-Disposition", "attachment; filename=\"mantle-pipeline.txt\"");
   } else
     evhttp_add_header(req->output_headers, "Content-Type", "text/plain");
 
@@ -1265,7 +1265,7 @@ void web_fs_upload(struct evhttp_request *req, void *arg) {
   if(evhttp_request_get_command(req) != EVHTTP_REQ_POST) return web_error(req, "POST required");
   // custom header: a cross-site page cannot send it without a CORS preflight,
   // which this server never grants
-  const char *h = evhttp_find_header(evhttp_request_get_input_headers(req), "X-Movid-Upload");
+  const char *h = evhttp_find_header(evhttp_request_get_input_headers(req), "X-MANTLE-Upload");
   if(h == nullptr) return web_error(req, "missing upload header");
 
   // keep only a safe base name
@@ -1283,7 +1283,7 @@ void web_fs_upload(struct evhttp_request *req, void *arg) {
 
   // last resort for drops that could not be located: a cache outside the
   // project, so media/ and data/ only hold files the user put there
-  std::string dir = getenv("HOME") ? std::string(getenv("HOME")) + "/Library/Caches/movid/uploads" : "/tmp/movid-uploads";
+  std::string dir = getenv("HOME") ? std::string(getenv("HOME")) + "/Library/Caches/mantle/uploads" : "/tmp/mantle-uploads";
   makedirs_p(dir);
 
   struct evbuffer *body = evhttp_request_get_input_buffer(req);
@@ -1323,7 +1323,7 @@ void web_fs_upload(struct evhttp_request *req, void *arg) {
     unlink(path.c_str());
     return web_error(req, "write failed");
   }
-  LOG(MO_INFO, "web: uploaded " << path << " (" << len << " bytes)");
+  LOG(MANTLE_INFO, "web: uploaded " << path << " (" << len << " bytes)");
 
   cJSON *root = cJSON_CreateObject();
   cJSON_AddNumberToObject(root, "success", 1);
@@ -1363,7 +1363,7 @@ void web_file(struct evhttp_request *req, void *arg) {
 
   uri = strdup(req->uri);
   if(uri == nullptr) {
-    LOG(MO_ERROR, "unable to duplicate uri, memory missing ?");
+    LOG(MANTLE_ERROR, "unable to duplicate uri, memory missing ?");
     evhttp_send_error(req, 500, "Memory error");
     return;
   }
@@ -1374,7 +1374,7 @@ void web_file(struct evhttp_request *req, void *arg) {
 
   free(baseuri);
 
-  LOG(MO_INFO, "web: GET " << filename);
+  LOG(MANTLE_INFO, "web: GET " << filename);
   fd = fopen(filename, "rb");
   if(fd == nullptr) {
     evhttp_send_error(req, 404, "Not found");
@@ -1432,14 +1432,14 @@ void usage() {
       "  -g  --guidir <filename>     Directory for GUI                 \n"
       "  -l  --pipeline <filename>   Read a pipeline from filename     \n"
       "  -P  --port <port>           HTTP port (default 7500)          \n",
-      MO_DAEMON);
+      MANTLE_DAEMON);
 }
 
 void describe(const char *name) {
   Module *module = nullptr;
   module = Factory::getInstance()->create(name);
   if(module == nullptr) {
-    LOG(MO_ERROR, "error: unable to found object named <" << name << ">");
+    LOG(MANTLE_ERROR, "error: unable to found object named <" << name << ">");
     return;
   }
   module->describe();
@@ -1549,14 +1549,14 @@ int main(int argc, char **argv) {
     if(pipeline->parse(config_pipelinefn) == false) goto exit_critical;
     pipeline->start();
   } else if(config_httpserver == false) {
-    LOG(MO_CRITICAL, "no pipeline or webserver to start !");
+    LOG(MANTLE_CRITICAL, "no pipeline or webserver to start !");
     goto exit_critical;
   }
 
   // no default pipeline ? create one !
   if(pipeline == nullptr) pipeline = new Pipeline();
   if(pipeline == nullptr) {
-    LOG(MO_CRITICAL, "unable to create default pipeline");
+    LOG(MANTLE_CRITICAL, "unable to create default pipeline");
     goto exit_critical;
   }
 
@@ -1566,7 +1566,7 @@ int main(int argc, char **argv) {
     server = evhttp_new(nullptr);
 
     if(server == nullptr) {
-      LOG(MO_CRITICAL, "unable to create http server");
+      LOG(MANTLE_CRITICAL, "unable to create http server");
       goto exit_critical;
     }
 
@@ -1574,7 +1574,7 @@ int main(int argc, char **argv) {
       ret = evhttp_bind_socket(server, "127.0.0.1", config_port);
       if(ret == -1) {
         perror("HTTP server");
-        LOG(MO_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
+        LOG(MANTLE_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
 
 #ifdef WIN32
         Sleep(3);
@@ -1588,7 +1588,7 @@ int main(int argc, char **argv) {
       }
     } while(ret == -1);
 
-    LOG(MO_INFO, "Http server running at http://127.0.0.1:" << config_port << "/");
+    LOG(MANTLE_INFO, "Http server running at http://127.0.0.1:" << config_port << "/");
 
     evhttp_set_cb(server, "/", web_index, nullptr);
     evhttp_set_cb(server, "/factory/list", web_factory_list, nullptr);
@@ -1631,7 +1631,7 @@ int main(int argc, char **argv) {
 
       // check for error in pipeline
       while(pipeline->haveError()) {
-        LOG(MO_ERROR, "Pipeline error: " << pipeline->getLastError());
+        LOG(MANTLE_ERROR, "Pipeline error: " << pipeline->getLastError());
         if(test_mode) want_quit = true;
       }
     }

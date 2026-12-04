@@ -1,7 +1,7 @@
 # Backend Developer Agent Instructions
 
 ## Your Mission
-Maintain and improve Movid's C++ core: modules, pipeline, data streaming.
+Maintain and improve MANTLE's C++ core: modules, pipeline, data streaming.
 
 ## Platform
 - **ONLY**: Apple Silicon M3+ Macs, macOS 13+
@@ -57,7 +57,7 @@ class moYourModule : public Module {
 make
 
 # Run
-./movid
+./mantle
 
 # Test (automated)
 ./run.sh test

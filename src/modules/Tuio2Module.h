@@ -6,7 +6,7 @@
 #include "../Module.h"
 #include "../OSC.h"
 
-namespace movid {
+namespace mantle {
 
 class DataStream;
 
@@ -34,4 +34,4 @@ class Tuio2Module : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

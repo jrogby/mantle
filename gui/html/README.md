@@ -1,6 +1,6 @@
 # GUI
 
-The browser interface for movid. It is served by movid itself at
+The browser interface for mantle. It is served by mantle itself at
 <http://127.0.0.1:7500/> and talks to the same HTTP API you can use from
 scripts.
 

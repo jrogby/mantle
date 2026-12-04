@@ -7,7 +7,7 @@
 #include "FaceTrackerBase.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("FaceTracker");
 
@@ -197,16 +197,16 @@ void FaceTrackerBase::applyFilter(cv::Mat &image) {
     std::string err;
     bool ok = this->tracker.loadCascades(this->property("face_cascade").asString(), this->property("eye_cascade").asString(), err);
     if(!ok) {
-      LOGM(MO_ERROR, err);
+      LOGM(MANTLE_ERROR, err);
       this->setError("Unable to load face cascade");
     } else if(!err.empty())
-      LOGM(MO_WARNING, err);
+      LOGM(MANTLE_WARNING, err);
   }
   if(this->reset_requested) {
     this->reset_requested = false;
     this->tracker.reset();
     this->property("reset").set(false);
-    LOGM(MO_INFO, "tracked people reset");
+    LOGM(MANTLE_INFO, "tracked people reset");
   }
 
   cv::Mat color, gray;
@@ -248,7 +248,7 @@ void FaceTrackerBase::applyFilter(cv::Mat &image) {
   if(calibrate) {
     this->calibrate_requested = false;
     this->property("calibrate").set(false);
-    LOGM(MO_INFO, "eye spheres calibrated");
+    LOGM(MANTLE_INFO, "eye spheres calibrated");
   }
 
   // publish confirmed, currently visible people
@@ -283,4 +283,4 @@ void FaceTrackerBase::applyFilter(cv::Mat &image) {
   *this->output_buffer = out;
 }
 
-}  // namespace movid
+}  // namespace mantle

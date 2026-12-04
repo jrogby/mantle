@@ -4,7 +4,7 @@
 #include <string>
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 class InvertModule : public ImageFilterModule8 {
  public:
@@ -17,4 +17,4 @@ class InvertModule : public ImageFilterModule8 {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

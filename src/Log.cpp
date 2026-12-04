@@ -9,11 +9,11 @@
 #include <syslog.h>
 #endif
 
-namespace movid {
+namespace mantle {
 
 static pt::mutex(logmtx);
 
-int g_loglevel = MO_INFO;
+int g_loglevel = MANTLE_INFO;
 bool g_use_syslog = false;
 
 LogMessage::LogMessage(std::string name, std::string filename, int line, int level) {
@@ -53,9 +53,9 @@ void Log::init(bool use_syslog) {
 #ifndef WIN32
   g_use_syslog = use_syslog;
 #endif
-  g_loglevel = MO_INFO;
-  if(getenv("MO_DEBUG")) g_loglevel = MO_DEBUG;
-  if(getenv("MO_TRACE")) g_loglevel = MO_TRACE;
+  g_loglevel = MANTLE_INFO;
+  if(getenv("MANTLE_DEBUG")) g_loglevel = MANTLE_DEBUG;
+  if(getenv("MANTLE_TRACE")) g_loglevel = MANTLE_TRACE;
 }
 
 void Log::cleanup() {}
@@ -63,15 +63,15 @@ void Log::cleanup() {}
 int Log::getSysLogLevel(int n) {
 #ifndef WIN32
   switch(n) {
-    case MO_CRITICAL:
+    case MANTLE_CRITICAL:
       return LOG_CRIT;
-    case MO_ERROR:
+    case MANTLE_ERROR:
       return LOG_ERR;
-    case MO_WARNING:
+    case MANTLE_WARNING:
       return LOG_WARNING;
-    case MO_INFO:
+    case MANTLE_INFO:
       return LOG_INFO;
-    case MO_DEBUG:
+    case MANTLE_DEBUG:
       return LOG_DEBUG;
     default:
       return 0;
@@ -83,20 +83,20 @@ int Log::getSysLogLevel(int n) {
 
 std::string Log::getLogLevelName(int n) {
   switch(n) {
-    case MO_CRITICAL:
+    case MANTLE_CRITICAL:
       return "Critical";
-    case MO_ERROR:
+    case MANTLE_ERROR:
       return "Error";
-    case MO_WARNING:
+    case MANTLE_WARNING:
       return "Warning";
-    case MO_INFO:
+    case MANTLE_INFO:
       return "Info";
-    case MO_DEBUG:
+    case MANTLE_DEBUG:
       return "Debug";
-    case MO_TRACE:
+    case MANTLE_TRACE:
       return "Trace";
   }
   return "Unknown";
 }
 
-}  // namespace movid
+}  // namespace mantle

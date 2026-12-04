@@ -5,7 +5,7 @@
 #include "../Utils.h"
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 #define MAX_FIDUCIALS 512
 
@@ -27,4 +27,4 @@ class FiducialFinderModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

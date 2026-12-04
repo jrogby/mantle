@@ -6,15 +6,15 @@
 #include "../DataStream.h"
 #include "CameraModule.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
-#include "inputScale.h"
+#include "InputScale.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Camera, "native",
                "Captures live frames from a camera (selected by 'index') and outputs them as a source for the pipeline. Color frames go to "
                "the 'image' port (3-channel BGR); mono cameras output on 'image8'.");
 
-CameraModule::CameraModule() : Module(MO_MODULE_OUTPUT) {
+CameraModule::CameraModule() : Module(MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->camera = nullptr;
@@ -37,11 +37,11 @@ CameraModule::~CameraModule() {}
 
 void CameraModule::start() {
   assert(this->camera == nullptr);
-  LOGM(MO_TRACE, "start camera");
+  LOGM(MANTLE_TRACE, "start camera");
 
   this->camera = new cv::VideoCapture(this->property("index").asInteger());
   if(this->camera == nullptr || !this->camera->isOpened()) {
-    LOGM(MO_ERROR, "could not load camera: " << this->property("index").asInteger());
+    LOGM(MANTLE_ERROR, "could not load camera: " << this->property("index").asInteger());
     this->setError("Unable to open camera");
     if(this->camera != nullptr) {
       delete this->camera;
@@ -54,7 +54,7 @@ void CameraModule::start() {
 void CameraModule::stop() {
   Module::stop();
   if(this->camera != nullptr) {
-    LOGM(MO_TRACE, "release camera");
+    LOGM(MANTLE_TRACE, "release camera");
     this->camera->release();
     delete this->camera;
     this->camera = nullptr;
@@ -64,7 +64,7 @@ void CameraModule::stop() {
 void CameraModule::update() {
   if(this->camera != nullptr) {
     // push a new image on the stream
-    LOGM(MO_TRACE, "push a new image on the stream");
+    LOGM(MANTLE_TRACE, "push a new image on the stream");
     cv::Mat captured;
     bool got = this->camera->read(captured);
     // read() blocks until the camera delivers a frame: that is waiting, not processing
@@ -94,4 +94,4 @@ void CameraModule::poll() {
   Module::poll();
 }
 
-}  // namespace movid
+}  // namespace mantle

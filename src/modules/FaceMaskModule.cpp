@@ -26,7 +26,7 @@
 #include "FaceMaskModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(FaceMask, "native",
                "Soft per-face masks: aligned box and/or an ONNX occlusion model (hands, hair, glasses in front of the face are left out). "
@@ -183,7 +183,7 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       try {
         occ = this->occlusionMask(crop);
       } catch(std::exception &e) {
-        LOGM(MO_ERROR, "face mask inference failed: " << e.what());
+        LOGM(MANTLE_ERROR, "face mask inference failed: " << e.what());
         this->setError("Face mask inference failed (check preset / model_size)");
         this->net.release();
         use_occ = false;
@@ -231,4 +231,4 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   f32.convertTo(frame, CV_8UC3);
 }
 
-}  // namespace movid
+}  // namespace mantle

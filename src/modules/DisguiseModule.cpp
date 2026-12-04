@@ -23,7 +23,7 @@
 #include <math.h>
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Disguise, "native",
                "Fun: drawn-on disguises that stick to your head and turn with it: sunglasses + moustache + top hat, clown, cat, pirate, "
@@ -241,4 +241,4 @@ void DisguiseModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   if(mirror) cv::flip(frame, frame, 1);
 }
 
-}  // namespace movid
+}  // namespace mantle

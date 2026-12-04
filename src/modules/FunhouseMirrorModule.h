@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: liquify warps attached to the face. See FunhouseMirrorModule.cpp. */
 class FunhouseMirrorModule : public FaceFxBase {
@@ -30,4 +30,4 @@ class FunhouseMirrorModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

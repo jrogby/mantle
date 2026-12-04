@@ -3,7 +3,7 @@
 
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 class RoiModule : public ImageFilterModule {
  public:
@@ -16,4 +16,4 @@ class RoiModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

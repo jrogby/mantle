@@ -6,7 +6,7 @@
 
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 class DataStream;
 
@@ -30,4 +30,4 @@ class ImageDisplayModule : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

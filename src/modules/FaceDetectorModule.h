@@ -6,7 +6,7 @@
 #include <opencv2/objdetect/face.hpp>
 #include "OnnxModel.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * Fast multi-face detector (YuNet or SCRFD CNN via ONNX Runtime/CoreML or OpenCV) with 5 facial
@@ -62,4 +62,4 @@ class FaceDetectorModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

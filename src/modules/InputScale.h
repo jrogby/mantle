@@ -9,13 +9,13 @@
 #include "OpenCVCompat.h"
 #include "../Property.h"
 
-namespace movid {
+namespace mantle {
 
-#define MO_INPUT_SCALE_CHOICES "100%;50%;25%"
+#define MANTLE_INPUT_SCALE_CHOICES "100%;50%;25%"
 
 static inline Property *inputScaleProperty() {
   Property *p = new Property("100%", "Downscale frames at the source for faster processing (100%, 50% or 25%)");
-  p->setChoices(MO_INPUT_SCALE_CHOICES);
+  p->setChoices(MANTLE_INPUT_SCALE_CHOICES);
   return p;
 }
 
@@ -34,4 +34,4 @@ static inline void inputScale(const cv::Mat &src, cv::Mat &dst, double f) {
   cv::resize(src, dst, cv::Size(), f, f, cv::INTER_AREA);
 }
 
-}  // namespace movid
+}  // namespace mantle

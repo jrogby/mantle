@@ -24,7 +24,7 @@
 #include "EyeTrackerModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(EyeTracker, "native",
                "Webcam eye tracker for one person: finds the face, eyes and irises and estimates where the person is looking (yaw/pitch "
@@ -57,4 +57,4 @@ void EyeTrackerModule::publish(const std::vector<const Face::TrackedFace *> &peo
   this->data.push_back(g);
 }
 
-}  // namespace movid
+}  // namespace mantle

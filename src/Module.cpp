@@ -18,7 +18,7 @@
 #include "Utils.h"
 #include "OpenCVCompat.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("Module");
 
@@ -200,7 +200,7 @@ bool Module::outputsConsumed(bool wait) {
     if(start == 0)
       start = now;
     else if(now - start > 60) {
-      if(!warned) LOGM(MO_WARNING, "downstream modules did not take the previous frame within 60 s, continuing");
+      if(!warned) LOGM(MANTLE_WARNING, "downstream modules did not take the previous frame within 60 s, continuing");
       return true;
     }
     usleep(200);
@@ -388,14 +388,14 @@ void Module::start() {
   stats_init(&this->stats);
   if(this->use_thread) {
     if(this->thread_trigger == nullptr) {
-      LOGM(MO_TRACE, "create trigger");
+      LOGM(MANTLE_TRACE, "create trigger");
       this->thread_trigger = new pt::trigger(true, false);
     }
 
-    LOGM(MO_TRACE, "start thread");
+    LOGM(MANTLE_TRACE, "start thread");
     this->thread = new Thread(_thread_process, this);
     if(this->thread == nullptr) {
-      LOGM(MO_ERROR, "unable to create thread");
+      LOGM(MANTLE_ERROR, "unable to create thread");
       this->setError("Error while creating thread");
       this->use_thread = false;
     } else {
@@ -404,7 +404,7 @@ void Module::start() {
   }
 
   this->is_started = true;
-  LOGM(MO_DEBUG, "start");
+  LOGM(MANTLE_DEBUG, "start");
 }
 
 void Module::stop() {
@@ -419,7 +419,7 @@ void Module::stop() {
 
   this->need_update = false;
   this->is_started = false;
-  LOG(MO_DEBUG, "stop <" << this->property("id").asString() << ">");
+  LOG(MANTLE_DEBUG, "stop <" << this->property("id").asString() << ">");
 }
 
 void Module::lock() { this->mtx->lock(); }
@@ -462,9 +462,9 @@ void Module::describe() {
   std::cout << "Description: " << this->getDescription() << std::endl;
 
   std::cout << "Capabilities: ";
-  if(this->getCapabilities() & MO_MODULE_INPUT) std::cout << "input,";
-  if(this->getCapabilities() & MO_MODULE_OUTPUT) std::cout << "output,";
-  if(this->getCapabilities() & MO_MODULE_GUI) std::cout << "gui,";
+  if(this->getCapabilities() & MANTLE_MODULE_INPUT) std::cout << "input,";
+  if(this->getCapabilities() & MANTLE_MODULE_OUTPUT) std::cout << "output,";
+  if(this->getCapabilities() & MANTLE_MODULE_GUI) std::cout << "gui,";
   std::cout << std::endl;
 
   if(!this->properties.empty()) {
@@ -479,7 +479,7 @@ void Module::describe() {
     }
   }
 
-  if(this->getCapabilities() & MO_MODULE_INPUT) {
+  if(this->getCapabilities() & MANTLE_MODULE_INPUT) {
     std::cout << std::endl;
     std::cout << "Input :" << std::endl;
     for(int i = 0; i < this->getInputCount(); i++) {
@@ -488,7 +488,7 @@ void Module::describe() {
     }
   }
 
-  if(this->getCapabilities() & MO_MODULE_OUTPUT) {
+  if(this->getCapabilities() & MANTLE_MODULE_OUTPUT) {
     std::cout << std::endl;
     std::cout << "Output :" << std::endl;
     for(int i = 0; i < this->getOutputCount(); i++) {
@@ -613,7 +613,7 @@ bool Module::serializeConnections(std::ostringstream &oss) {
 // Gui is transmit is information with mouse (down/move/up + position)
 // with the property gui_feedback.
 //
-// Module with MO_MODULE_GUI capability are able to send instruction on the GUI
+// Module with MANTLE_MODULE_GUI capability are able to send instruction on the GUI
 // Theses instructions are taken with the new /pipeline/gui command
 //
 // Here is a list of possible instructions:
@@ -637,7 +637,7 @@ void Module::guiBuild() {}
 void Module::notifyGui() { this->need_gui_build = true; }
 
 std::vector<std::string> &Module::getGui() {
-  assert(this->getCapabilities() & MO_MODULE_GUI);
+  assert(this->getCapabilities() & MANTLE_MODULE_GUI);
   if(this->need_gui_build) {
     this->need_gui_build = false;
     this->guiBuild();
@@ -717,7 +717,7 @@ void Module::setInput(DataStream *stream, int n) {
   if(stream != nullptr) {
     if(!info->isStreamValid(stream)) {
       oss << "Input " << n << " accepts <" << info->getType() << "> but got <" << stream->getFormat() << ">";
-      LOG(MO_ERROR, oss.str());
+      LOG(MANTLE_ERROR, oss.str());
       this->setError(oss.str());
       *input = nullptr;
       return;
@@ -726,4 +726,4 @@ void Module::setInput(DataStream *stream, int n) {
   if(*input != nullptr) (*input)->addObserver(this);
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -4,7 +4,7 @@
 #include "ImageFilterModule.h"
 #include "FaceUtils.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * Shared base for EyeTracker and MultiPersonTracker: tracking + gaze via
@@ -61,4 +61,4 @@ class FaceTrackerBase : public ImageFilterModule {
   cv::Mat source;
 };
 
-}  // namespace movid
+}  // namespace mantle

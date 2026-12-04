@@ -54,7 +54,7 @@
 #include "EyeTracker2Module.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(EyeTracker2, "native",
                "Landmark-based eye tracker (v2): YuNet faces + MediaPipe iris landmarks give precise iris centers and eyelids. Gaze = iris "
@@ -174,7 +174,7 @@ void EyeTracker2Module::loadModels() {
     this->iris_net = cv::dnn::readNet(im);
   } catch(cv::Exception &e) {
     this->iris_net = cv::dnn::Net();
-    LOGM(MO_ERROR, "unable to load iris model " << im << ": " << e.what());
+    LOGM(MANTLE_ERROR, "unable to load iris model " << im << ": " << e.what());
     this->setError("Unable to load iris landmark model");
   }
   std::string fm = this->property("face_model").asString();
@@ -184,7 +184,7 @@ void EyeTracker2Module::loadModels() {
     this->yunet = cv::FaceDetectorYN::create(fm, "", cv::Size(320, 320), 0.6f, 0.3f, 5000);
   } catch(cv::Exception &e) {
     this->yunet.release();
-    LOGM(MO_WARNING, "unable to load face model " << fm << ": " << e.what());
+    LOGM(MANTLE_WARNING, "unable to load face model " << fm << ": " << e.what());
   }
 }
 
@@ -243,7 +243,7 @@ bool EyeTracker2Module::runEye(const cv::Mat &color, cv::Point2f center, float a
     this->iris_net.setInput(blob);
     contour = this->iris_net.forward("output_eyes_contours_and_brows").reshape(1, 71).clone();
   } catch(cv::Exception &e) {
-    LOGM(MO_ERROR, "iris model failed: " << e.what());
+    LOGM(MANTLE_ERROR, "iris model failed: " << e.what());
     return false;
   }
 
@@ -541,4 +541,4 @@ void EyeTracker2Module::publish(const std::vector<const Face::TrackedFace *> &pe
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

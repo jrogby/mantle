@@ -13,7 +13,7 @@
 // Need to get MAX_FIDUCIALS from here:
 #include "FiducialFinderModule.h"
 
-namespace movid {
+namespace mantle {
 
 typedef std::pair<int, bool> match;
 
@@ -39,4 +39,4 @@ class HuObjectFinderModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

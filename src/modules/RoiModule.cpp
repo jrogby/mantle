@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Roi, "native",
                "Crops the image to a rectangular region of interest given by left, top, width and height (clamped to the image). Works on "
@@ -42,4 +42,4 @@ void RoiModule::applyFilter(cv::Mat &image) {
   roi_mat.copyTo(*this->output_buffer);
 }
 
-}  // namespace movid
+}  // namespace mantle

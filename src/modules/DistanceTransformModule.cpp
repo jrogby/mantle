@@ -6,7 +6,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     DistanceTransform, "native",
@@ -37,7 +37,7 @@ void DistanceTransformModule::allocateBuffers() {
   // The img that will contain the actual distances
   this->dist = new cv::Mat(src->size(), CV_32FC1);
   this->output_buffer = new cv::Mat(src->size(), CV_8UC1);
-  LOG(MO_DEBUG, "allocated output buffer for DistanceTransform module.");
+  LOG(MANTLE_DEBUG, "allocated output buffer for DistanceTransform module.");
 }
 
 int DistanceTransformModule::toCvType(const std::string &metric) {
@@ -74,4 +74,4 @@ void DistanceTransformModule::applyFilter(cv::Mat &image) {
   this->dist->convertTo(*this->output_buffer, CV_8U, this->property("scale").asInteger(), 0);
 }
 
-}  // namespace movid
+}  // namespace mantle

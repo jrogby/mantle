@@ -9,7 +9,7 @@
 #include <algorithm>
 #include "FaceUtils.h"
 
-namespace movid {
+namespace mantle {
 
 namespace Face {
 
@@ -587,4 +587,4 @@ void drawMarkers(cv::Mat &out, const std::vector<TrackedFace> &people, const Tra
 
 }  // namespace Face
 
-}  // namespace movid
+}  // namespace mantle

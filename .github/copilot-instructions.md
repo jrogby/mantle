@@ -1,8 +1,8 @@
-# GitHub Copilot Instructions for Movid
+# GitHub Copilot Instructions for MANTLE
 
 ## Project Overview
 
-Movid (Modular Open Vision Interaction Daemon) is a modern, high-performance computer vision framework designed for real-time image and video processing pipelines. The project is being actively modernized to leverage cutting-edge technologies and ML capabilities.
+MANTLE (Modular Open Vision Interaction Daemon) is a modern, high-performance computer vision framework designed for real-time image and video processing pipelines. The project is being actively modernized to leverage cutting-edge technologies and ML capabilities.
 
 ## Core Development Principles
 
@@ -29,7 +29,7 @@ Movid (Modular Open Vision Interaction Daemon) is a modern, high-performance com
 ## Platform-Specific Development
 
 ### Apple Metal Framework Integration
-- **Exclusive Focus**: Movid runs ONLY on Apple Silicon M3+ Macs
+- **Exclusive Focus**: MANTLE runs ONLY on Apple Silicon M3+ Macs
 - Use Metal 3 features exclusively (mesh shaders, ray tracing, etc.)
 - Leverage MetalFX for upscaling
 - Metal-accelerated ML inference is standard, not optional
@@ -267,4 +267,4 @@ When implementing new features, consider:
 
 ---
 
-**Remember**: Movid is being modernized into a high-performance, ML-capable computer vision framework. Every change should move toward this goal while maintaining the modular, flexible architecture that makes Movid powerful.
+**Remember**: MANTLE is being modernized into a high-performance, ML-capable computer vision framework. Every change should move toward this goal while maintaining the modular, flexible architecture that makes MANTLE powerful.

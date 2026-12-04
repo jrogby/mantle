@@ -53,7 +53,7 @@
 #include "../Utils.h"
 #include "VideoModule.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(VideoWriter, "native",
                "Records the incoming image to a video file (H.264, HEVC or ProRes). Uses the Apple VideoToolbox hardware encoders via "
@@ -61,7 +61,7 @@ MODULE_DECLARE(VideoWriter, "native",
 
 static void recordChangedCallback(Property *prop, void *inst) { static_cast<VideoWriterModule *>(inst)->recordChanged(); }
 
-VideoWriterModule::VideoWriterModule() : Module(MO_MODULE_INPUT) {
+VideoWriterModule::VideoWriterModule() : Module(MANTLE_MODULE_INPUT) {
   MODULE_INIT();
 
   this->input = nullptr;
@@ -79,7 +79,7 @@ VideoWriterModule::VideoWriterModule() : Module(MO_MODULE_INPUT) {
 
   this->declareInput(0, &this->input, new DataStreamInfo("image", "cv::Mat", "Image to record (color or grayscale)"));
 
-  this->properties["filename"] = new Property("recordings/movid-%Y%m%d-%H%M%S.mp4",
+  this->properties["filename"] = new Property("recordings/mantle-%Y%m%d-%H%M%S.mp4",
                                               "Output file; strftime codes (%Y%m%d-%H%M%S...) are expanded when a recording starts. The "
                                               "extension is changed when the codec needs another container");
   this->properties["record"] = new Property(true, "Record while the pipeline runs; toggling it while running starts a new file");
@@ -142,7 +142,7 @@ void VideoWriterModule::poll() {
   if(this->recording_flag && this->frames_received > 0) {
     VideoModule *v = this->sourceVideo();
     if(v != nullptr && v->ended() && v->allRecorded()) {
-      LOGM(MO_INFO, "source video ended, finishing " << this->path);
+      LOGM(MANTLE_INFO, "source video ended, finishing " << this->path);
       this->finishRecording();
     }
   }
@@ -263,7 +263,7 @@ void VideoWriterModule::notifyData(DataStream *input) {
     // frame numbers are the source video's frame index (1-based)
     this->start_frame = seq > 0 ? seq - 1 : video != nullptr ? std::max(0L, video->framePos() - 1) : 0;
     this->total_frames = video != nullptr && video->frameCount() > 0 ? std::max(1L, video->frameCount() - this->start_frame) : 0;
-    LOGM(MO_INFO, "recording starts at frame " << seq);
+    LOGM(MANTLE_INFO, "recording starts at frame " << seq);
   }
 
   cv::Mat frame;
@@ -272,7 +272,7 @@ void VideoWriterModule::notifyData(DataStream *input) {
   if(src != nullptr && !src->empty()) frame = src->clone();
   this->input->unlock();
   if(Module::export_mode && this->last_seq > 0 && seq != this->last_seq + 1)
-    LOGM(MO_WARNING,
+    LOGM(MANTLE_WARNING,
          "export: frame " << seq << " follows frame " << this->last_seq << (seq <= this->last_seq ? " (repeated)" : " (frames missing)"));
   if(seq > 0) this->last_seq = seq;
   if(frame.empty()) {
@@ -335,7 +335,7 @@ void VideoWriterModule::worker() {
     double prev = this->encode_time;
     this->encode_time = prev > 0 ? prev * 0.95 + dt * 0.05 : dt;
     if(!ok) {
-      LOGM(MO_ERROR, "write failed, recording stopped: " << this->path);
+      LOGM(MANTLE_ERROR, "write failed, recording stopped: " << this->path);
       this->setError("Video write failed");
       failed = true;
       this->failed_flag = true;
@@ -396,7 +396,7 @@ void VideoWriterModule::muxAudio() {
   if(this->audio_src.empty() || this->path.empty()) return;
   std::string ffmpeg = findFfmpeg();
   if(ffmpeg.empty()) {
-    LOGM(MO_WARNING, "recording has no sound: adding audio needs ffmpeg (brew install ffmpeg)");
+    LOGM(MANTLE_WARNING, "recording has no sound: adding audio needs ffmpeg (brew install ffmpeg)");
     return;
   }
   if(!hasAudio(ffmpeg, this->audio_src)) return;  // silent source
@@ -417,20 +417,20 @@ void VideoWriterModule::muxAudio() {
   int rc = system(cmd.str().c_str());
   if(rc != 0) {
     unlink(tmp.c_str());
-    LOGM(MO_WARNING, "unable to add sound from " << this->audio_src << " (ffmpeg status " << rc << ")");
+    LOGM(MANTLE_WARNING, "unable to add sound from " << this->audio_src << " (ffmpeg status " << rc << ")");
     return;
   }
   if(rename(tmp.c_str(), this->path.c_str()) != 0) {
     unlink(tmp.c_str());
-    LOGM(MO_WARNING, "unable to replace " << this->path << " with the version with sound");
+    LOGM(MANTLE_WARNING, "unable to replace " << this->path << " with the version with sound");
     return;
   }
-  LOGM(MO_INFO, "added sound from " << this->audio_src << " (from " << this->audio_offset << " s) to " << this->path);
+  LOGM(MANTLE_INFO, "added sound from " << this->audio_src << " (from " << this->audio_offset << " s) to " << this->path);
 }
 
 std::string VideoWriterModule::expandFilename() const {
   std::string fmt = const_cast<VideoWriterModule *>(this)->property("filename").asString();
-  if(fmt.empty()) fmt = "recordings/movid-%Y%m%d-%H%M%S.mp4";
+  if(fmt.empty()) fmt = "recordings/mantle-%Y%m%d-%H%M%S.mp4";
   char buf[1024];
   time_t now = time(nullptr);
   struct tm tmv{};
@@ -491,7 +491,7 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
   this->size = sz;
   std::string wanted = this->expandFilename();
   this->path = fixContainer(wanted, codec);
-  if(this->path != wanted) LOGM(MO_INFO, codec << " cannot be stored in " << wanted << ", writing " << this->path);
+  if(this->path != wanted) LOGM(MANTLE_INFO, codec << " cannot be stored in " << wanted << ", writing " << this->path);
   makeParentDirs(this->path);
   double fps = this->property("fps").asDouble();
   if(fps <= 0) fps = this->src_fps > 0 && this->src_fps <= 240 ? this->src_fps : 30;
@@ -510,7 +510,7 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
     if(e == "videotoolbox") {
       std::string ffmpeg = findFfmpeg();
       if(ffmpeg.empty()) {
-        LOGM(MO_WARNING, "videotoolbox encoder needs ffmpeg (brew install ffmpeg)");
+        LOGM(MANTLE_WARNING, "videotoolbox encoder needs ffmpeg (brew install ffmpeg)");
         continue;
       }
       std::ostringstream cmd;
@@ -545,7 +545,7 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
       signal(SIGPIPE, SIG_IGN);
       this->pipe = popen(cmd.str().c_str(), "w");
       if(this->pipe == nullptr) {
-        LOGM(MO_WARNING, "unable to start ffmpeg: " << cmd.str());
+        LOGM(MANTLE_WARNING, "unable to start ffmpeg: " << cmd.str());
         continue;
       }
       setvbuf(this->pipe, nullptr, _IOFBF, 1 << 20);  // fewer, larger writes to ffmpeg
@@ -562,7 +562,7 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
         bool ok = false;
         try {
           ok = w->open(this->path, api, cv::VideoWriter::fourcc(f[0], f[1], f[2], f[3]), fps, sz, true);
-        } catch(std::exception &ex) { LOGM(MO_WARNING, e << " writer: " << ex.what()); }
+        } catch(std::exception &ex) { LOGM(MANTLE_WARNING, e << " writer: " << ex.what()); }
         if(ok) {
           this->writer = w;
           this->engine = (e == "avfoundation" ? "AVFoundation " : "OpenCV FFmpeg ") + f;
@@ -571,16 +571,16 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
         delete w;
       }
       if(this->writer == nullptr) {
-        LOGM(MO_WARNING, "unable to open " << e << " writer for " << this->path);
+        LOGM(MANTLE_WARNING, "unable to open " << e << " writer for " << this->path);
         continue;
       }
     }
-    if(e != encoder) LOGM(MO_WARNING, encoder << " encoder unavailable, using " << this->engine);
-    LOGM(MO_INFO, "recording " << sz.width << "x" << sz.height << " @ " << fps << " fps to " << this->path << " (" << this->engine << ")");
+    if(e != encoder) LOGM(MANTLE_WARNING, encoder << " encoder unavailable, using " << this->engine);
+    LOGM(MANTLE_INFO, "recording " << sz.width << "x" << sz.height << " @ " << fps << " fps to " << this->path << " (" << this->engine << ")");
     return true;
   }
 
-  LOGM(MO_ERROR, "no video encoder could be opened for " << this->path);
+  LOGM(MANTLE_ERROR, "no video encoder could be opened for " << this->path);
   this->setError("Unable to open video writer");
   return false;
 }
@@ -616,7 +616,7 @@ void VideoWriterModule::closeWriter() {
   if(this->pipe != nullptr) {
     int rc = pclose(this->pipe);  // waits for ffmpeg to finish the file
     this->pipe = nullptr;
-    if(rc != 0) LOGM(MO_WARNING, "ffmpeg exited with status " << rc << " for " << this->path);
+    if(rc != 0) LOGM(MANTLE_WARNING, "ffmpeg exited with status " << rc << " for " << this->path);
   }
   if(this->writer != nullptr) {
     this->writer->release();
@@ -624,8 +624,8 @@ void VideoWriterModule::closeWriter() {
     this->writer = nullptr;
   }
   if(had)
-    LOGM(MO_INFO, "recording closed: " << this->path << " (last frame " << this->last_seq << ", " << this->frames_written << " frames, "
+    LOGM(MANTLE_INFO, "recording closed: " << this->path << " (last frame " << this->last_seq << ", " << this->frames_written << " frames, "
                                        << this->frames_dropped << " dropped)");
 }
 
-}  // namespace movid
+}  // namespace mantle

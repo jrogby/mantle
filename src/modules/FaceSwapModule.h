@@ -3,7 +3,7 @@
 #include <map>
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * FaceSwap: replaces each face given by FaceDetector with a source identity
@@ -65,4 +65,4 @@ class FaceSwapModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

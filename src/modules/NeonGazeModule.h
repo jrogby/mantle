@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: paint neon light trails with your gaze. See NeonGazeModule.cpp. */
 class NeonGazeModule : public FaceFxBase {
@@ -33,4 +33,4 @@ class NeonGazeModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

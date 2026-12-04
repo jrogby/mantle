@@ -13,11 +13,11 @@ AddOption( '--clean-contrib',
 
 #source files for the daemon ####################################
 daemon_src = [
-  'src/movid.cpp'
+  'src/mantle.cpp'
 ]
 
-#source files for libmovid, core+modules ########################
-libmovid_src = [
+#source files for libmantle, core+modules ########################
+libmantle_src = [
   'src/Daemon.cpp',
   'src/DataGenericContainer.cpp',
   'src/DataStream.cpp',
@@ -116,7 +116,7 @@ os.environ['PATH'] = '/opt/homebrew/bin:/usr/local/bin:' + os.environ.get('PATH'
 # Verify supported platform - macOS on Apple Silicon M3+ only
 if sys.platform != 'darwin':
   print('Error: Only macOS with Apple Silicon is supported.')
-  print('Movid requires macOS on Apple Silicon M3 or newer.')
+  print('MANTLE requires macOS on Apple Silicon M3 or newer.')
   print('Supported: Mac with M3, M3 Pro, M3 Max, M3 Ultra, M4 or newer')
   Exit(1)
 
@@ -126,7 +126,7 @@ try:
   if arch != 'arm64':
     print('Error: Apple Silicon (ARM64) required.')
     print('Intel Macs are not supported.')
-    print('Movid requires Apple Silicon M3 or newer.')
+    print('MANTLE requires Apple Silicon M3 or newer.')
     Exit(1)
 except:
   print('Warning: Could not detect architecture, proceeding anyway...')
@@ -185,7 +185,7 @@ if os.environ.get('CXX'): env.Replace(CXX=os.environ['CXX'])
 # Add Apple frameworks for Apple Silicon
 env.Append(
   FRAMEWORKS = ['Cocoa', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
-  CPPDEFINES = ['MOVID_APPLE_SILICON_ONLY', 'MOVID_M3_PLUS'],
+  CPPDEFINES = ['MANTLE_APPLE_SILICON_ONLY', 'MANTLE_M3_PLUS'],
   CCFLAGS = ['-target', 'arm64-apple-macos13'],
   CPPPATH = ['src']  # Add src directory for OpenCVCompat.h and other headers
 )
@@ -202,7 +202,7 @@ else:
 
 
 #################################################################
-# Build Rules for libmovid and movid daemon
+# Build Rules for libmantle and mantle daemon
 #################################################################
 
 # Use separate build directory
@@ -211,8 +211,8 @@ env.VariantDir(build_dir, 'src', duplicate=0)
 env.VariantDir(build_dir + '/contrib', 'contrib', duplicate=0)
 
 # Update source paths to use build directory
-libmovid_build_src = [src.replace('src/', build_dir + '/') for src in libmovid_src]
-libmovid_build_src = [src.replace('contrib/', build_dir + '/contrib/') for src in libmovid_build_src]
+libmantle_build_src = [src.replace('src/', build_dir + '/') for src in libmantle_src]
+libmantle_build_src = [src.replace('contrib/', build_dir + '/contrib/') for src in libmantle_build_src]
 daemon_build_src = [src.replace('src/', build_dir + '/') for src in daemon_src]
 
 # Build library and program in build directory ONLY
@@ -220,8 +220,8 @@ daemon_build_src = [src.replace('src/', build_dir + '/') for src in daemon_src]
 env.Tool('compilation_db')
 cdb = env.CompilationDatabase(build_dir + '/compile_commands.json')
 
-libmovid = env.Library(build_dir + '/libmovid', libmovid_build_src)
-movid = env.Program(build_dir + '/movid', daemon_build_src + [libmovid])
+libmantle = env.Library(build_dir + '/libmantle', libmantle_build_src)
+mantle = env.Program(build_dir + '/mantle', daemon_build_src + [libmantle])
 
-# Default target is the movid binary (no installation to root)
-Default(movid, cdb)
+# Default target is the mantle binary (no installation to root)
+Default(mantle, cdb)

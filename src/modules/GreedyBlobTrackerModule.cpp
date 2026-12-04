@@ -5,7 +5,7 @@
 #include "../Log.h"
 #include "../Utils.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(GreedyBlobTracker, "native",
                "Assigns persistent blob_id values by matching each new blob to the nearest blob from the previous frame (within "
@@ -102,4 +102,4 @@ void GreedyBlobTrackerModule::trackBlobs() {
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

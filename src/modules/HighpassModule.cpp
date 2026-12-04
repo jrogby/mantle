@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Highpass, "native",
                "High-pass filter: subtracts a blurred copy of the image to keep only fine detail, then blurs the result slightly to reduce "
@@ -27,4 +27,4 @@ void HighpassModule::applyFilter(cv::Mat &image) {
   cv::GaussianBlur(*this->output_buffer, *this->output_buffer, cv::Size(b2, b2), 0);
 }
 
-}  // namespace movid
+}  // namespace mantle

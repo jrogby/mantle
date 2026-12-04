@@ -8,7 +8,7 @@ import requests
 import time
 import sys
 import os
-from movid_proc import BASE_URL, ROOT, MovidProcess
+from mantle_proc import BASE_URL, ROOT, MANTLEProcess
 from typing import Dict, List, Optional
 
 TUIO_PORT = 3333
@@ -17,14 +17,14 @@ class TrackingPipelineTest:
     def __init__(self):
         self.base_url = BASE_URL
         self.test_results = []
-        self.movid = None
+        self.mantle = None
 
-    def start_movid(self):
-        self.movid = MovidProcess("test_tracking", ["-l", os.path.join(ROOT, "tests", "fixtures", "tracking.txt")])
-        return self.movid.start()
+    def start_mantle(self):
+        self.mantle = MANTLEProcess("test_tracking", ["-l", os.path.join(ROOT, "tests", "fixtures", "tracking.txt")])
+        return self.mantle.start()
 
-    def stop_movid(self):
-        self.movid.stop()
+    def stop_mantle(self):
+        self.mantle.stop()
 
     def log_test(self, name: str, passed: bool, message: str = ""):
         status = "✓ PASS" if passed else "✗ FAIL"
@@ -183,12 +183,12 @@ class TrackingPipelineTest:
     def run_all_tests(self):
         """Run all tracking pipeline tests"""
         print("=" * 60)
-        print("Movid Tracking Pipeline Integration Tests")
+        print("MANTLE Tracking Pipeline Integration Tests")
         print("=" * 60)
 
-        # Start Movid automatically
-        if not self.start_movid():
-            print("\n✗ Failed to start Movid daemon")
+        # Start MANTLE automatically
+        if not self.start_mantle():
+            print("\n✗ Failed to start MANTLE daemon")
             return False
 
         try:
@@ -217,8 +217,8 @@ class TrackingPipelineTest:
             return passed == total
 
         finally:
-            # Always stop Movid, even if tests fail
-            self.stop_movid()
+            # Always stop MANTLE, even if tests fail
+            self.stop_mantle()
 
 if __name__ == "__main__":
     tester = TrackingPipelineTest()

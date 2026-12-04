@@ -6,13 +6,13 @@
 #include "../DataStream.h"
 #include "CombineModule.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Combine, "native",
                "Overlays the second image on top of the first: wherever the second image's first channel is non-zero it replaces the first "
                "image, black is transparent. Both images must have the same size; useful for drawing debug output over the camera image.");
 
-CombineModule::CombineModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT) {
+CombineModule::CombineModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->input1 = nullptr;
@@ -39,7 +39,7 @@ void CombineModule::notifyData(DataStream* input) {
     this->split = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));
   } else {
     if(this->output_buffer->cols != src->cols || this->output_buffer->rows != src->rows) {
-      LOG(MO_CRITICAL, "cannot combine image with different size");
+      LOG(MANTLE_CRITICAL, "cannot combine image with different size");
     }
   }
 
@@ -88,4 +88,4 @@ void CombineModule::update() {
   this->output->push(this->output_buffer);
 }
 
-}  // namespace movid
+}  // namespace mantle

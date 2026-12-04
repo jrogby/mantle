@@ -6,7 +6,7 @@ extern "C" {
 #include "match.h"
 }
 
-namespace movid {
+namespace mantle {
 
 class MunkresBlobTrackerModule : public AbstractBlobTrackerModule {
  public:
@@ -17,4 +17,4 @@ class MunkresBlobTrackerModule : public AbstractBlobTrackerModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

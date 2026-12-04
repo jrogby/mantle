@@ -168,7 +168,7 @@ wheels = [
 ]
 
 [[package]]
-name = "movid-tests"
+name = "mantle-tests"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

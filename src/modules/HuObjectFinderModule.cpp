@@ -2,7 +2,7 @@
 
 #include <math.h>
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(HuObjectFinder, "native",
                "Recognizes previously registered object shapes in a binary image by comparing contours using Hu moments and bounding box "
@@ -297,4 +297,4 @@ void HuObjectFinderModule::applyFilter(cv::Mat &image) {
   this->output_data->push(&this->recognized_objects);
 }
 
-}  // namespace movid
+}  // namespace mantle

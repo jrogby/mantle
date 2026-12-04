@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     Threshold, "native",
@@ -59,7 +59,7 @@ int ThresholdModule::getCvType(const std::string &filter) {
   if(filter == "tozero") return cv::THRESH_TOZERO;
   if(filter == "tozero_inv") return cv::THRESH_TOZERO_INV;
 
-  LOGM(MO_ERROR, "Unsupported filter type: ");
+  LOGM(MANTLE_ERROR, "Unsupported filter type: ");
   this->setError("Unsupported filter type");
   return 0;
 }
@@ -68,7 +68,7 @@ int ThresholdModule::getCvAdaptativeType(const std::string &filter) {
   if(filter == "binary") return cv::THRESH_BINARY;
   if(filter == "binary_inv") return cv::THRESH_BINARY_INV;
 
-  LOGM(MO_ERROR, "Unsupported filter type: ");
+  LOGM(MANTLE_ERROR, "Unsupported filter type: ");
   this->setError("Unsupported filter type");
   return 0;
 }
@@ -77,7 +77,7 @@ int ThresholdModule::getCvMode(const std::string &filter) {
   if(filter == "mean") return cv::ADAPTIVE_THRESH_MEAN_C;
   if(filter == "gaussian") return cv::ADAPTIVE_THRESH_GAUSSIAN_C;
 
-  LOGM(MO_ERROR, "Unsupported filter type: ");
+  LOGM(MANTLE_ERROR, "Unsupported filter type: ");
   this->setError("Unsupported filter type");
   return 0;
 }
@@ -109,4 +109,4 @@ void ThresholdModule::applyFilter(cv::Mat &image) {
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

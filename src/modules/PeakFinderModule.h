@@ -4,7 +4,7 @@
 #include "ImageFilterModule.h"
 #include "../DataGenericContainer.h"
 
-namespace movid {
+namespace mantle {
 
 typedef std::pair<double, Point> doubleToPoint;
 
@@ -25,4 +25,4 @@ class PeakFinderModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

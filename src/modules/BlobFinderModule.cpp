@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     BlobFinder, "native",
@@ -68,4 +68,4 @@ void BlobFinderModule::applyFilter(cv::Mat &image) {
   this->output_data->push(this->blobs);
 }
 
-}  // namespace movid
+}  // namespace mantle

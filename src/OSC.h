@@ -4,7 +4,7 @@
 #include <lo/lo.h>
 #include <string>
 
-namespace movid {
+namespace mantle {
 
 class OSC {
  public:
@@ -23,4 +23,4 @@ class OSC {
   unsigned short port;
 };
 
-}  // namespace movid
+}  // namespace mantle

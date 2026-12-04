@@ -23,7 +23,7 @@
 #include <math.h>
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(FunhouseMirror, "native",
                "Fun: funhouse mirror warps that stick to your face: big head, alien eyes, swirl, squeeze, ripple, jelly wobble. Blink to "
@@ -235,4 +235,4 @@ void FunhouseMirrorModule::render(cv::Mat &frame, const std::vector<Person> &peo
               cv::LINE_AA);
 }
 
-}  // namespace movid
+}  // namespace mantle

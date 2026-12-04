@@ -3,7 +3,7 @@
 #include <map>
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * FaceRestore: runs an ONNX face restoration network (GFPGAN, CodeFormer,
@@ -46,4 +46,4 @@ class FaceRestoreModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

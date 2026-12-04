@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Invert, "native",
                "Inverts the image (each pixel becomes 255 - value), turning dark into bright and vice versa. Works on any 8-bit image; "
@@ -15,4 +15,4 @@ InvertModule::~InvertModule() {}
 
 void InvertModule::applyFilter(cv::Mat &image) { cv::bitwise_not(image, *this->output_buffer); }
 
-}  // namespace movid
+}  // namespace mantle

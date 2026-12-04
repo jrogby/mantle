@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(EqualizeHist, "native",
                "Equalizes the image histogram to spread brightness over the full 0-255 range, improving contrast. Expects a 1-channel "
@@ -20,4 +20,4 @@ EqualizeHistModule::~EqualizeHistModule() {}
 
 void EqualizeHistModule::applyFilter(cv::Mat &image) { cv::equalizeHist(image, *this->output_buffer); }
 
-}  // namespace movid
+}  // namespace mantle

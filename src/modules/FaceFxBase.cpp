@@ -7,7 +7,7 @@
 #include "FaceFxBase.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("FaceFx");
 
@@ -275,4 +275,4 @@ void FaceFxBase::toPixels(Person &p, float W, float H) {
   for(int k = 0; k < 2; k++) p.mouth[k] = cv::Point2f(p.mouth[k].x * W, p.mouth[k].y * H);
 }
 
-}  // namespace movid
+}  // namespace mantle

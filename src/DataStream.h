@@ -9,7 +9,7 @@
 
 #include "pasync.h"
 
-namespace movid {
+namespace mantle {
 
 class Module;
 class DataStream;
@@ -86,4 +86,4 @@ class DataStream {
   void notifyObservers();
 };
 
-}  // namespace movid
+}  // namespace mantle

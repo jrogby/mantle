@@ -16,7 +16,7 @@
 #include "NeonGazeModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(NeonGaze, "native",
                "Fun: paint glowing neon light trails with your gaze (or your nose with FaceDetector). Each person gets their own colour, "
@@ -163,4 +163,4 @@ void NeonGazeModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   addGlow(frame, light, this->property("glow").asDouble());
 }
 
-}  // namespace movid
+}  // namespace mantle

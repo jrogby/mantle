@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     BackgroundSubtract, "native",
@@ -45,7 +45,7 @@ void BackgroundSubtractModule::stop() {
 void BackgroundSubtractModule::allocateBuffers() {
   ImageFilterModule8::allocateBuffers();
   if(this->output_buffer == nullptr) return;
-  LOGM(MO_DEBUG, "Allocating background buffer for background substraction");
+  LOGM(MANTLE_DEBUG, "Allocating background buffer for background substraction");
   if(this->bg_buffer != nullptr) delete this->bg_buffer;
   this->bg_buffer = nullptr;
   this->bg_buffer = new cv::Mat(this->output_buffer->size(), this->output_buffer->type());
@@ -59,7 +59,7 @@ void BackgroundSubtractModule::applyFilter(cv::Mat &image) {
   if(this->property("recapture").asBool()) {
     image.copyTo(*this->bg_buffer);
     this->property("recapture").set(false);
-    LOGM(MO_TRACE, "recaptured background");
+    LOGM(MANTLE_TRACE, "recaptured background");
   } else {
     if(this->property("absolute").asBool()) {
       // do absolute difference
@@ -73,4 +73,4 @@ void BackgroundSubtractModule::applyFilter(cv::Mat &image) {
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

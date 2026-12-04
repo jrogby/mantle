@@ -7,7 +7,7 @@
 #include <opencv2/dnn.hpp>
 #include "OnnxModel.h"
 
-namespace movid {
+namespace mantle {
 
 /*
  * Base for the visual effect modules (LaserEyes, ThermalScan, NeonGaze).
@@ -90,4 +90,4 @@ class FaceFxBase : public ImageFilterModule {
   double time_s;
 };
 
-}  // namespace movid
+}  // namespace mantle

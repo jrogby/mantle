@@ -6,13 +6,13 @@
 #include "../DataStream.h"
 #include "BinaryMaskModule.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(BinaryMask, "native",
                "Masks the first image with the second: pixels are bitwise ANDed, so everything black in the mask becomes black in the "
                "output. Both images must have the same size and channel count; typically the mask is a binary (0/255) image.");
 
-BinaryMaskModule::BinaryMaskModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT) {
+BinaryMaskModule::BinaryMaskModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->input = nullptr;
@@ -38,7 +38,7 @@ void BinaryMaskModule::notifyData(DataStream* input) {
     this->split = new cv::Mat(src->size(), CV_MAKETYPE(src->depth(), 1));
   } else {
     if(this->output_buffer->cols != src->cols || this->output_buffer->rows != src->rows) {
-      LOG(MO_CRITICAL, "cannot mask images with different sizes");
+      LOG(MANTLE_CRITICAL, "cannot mask images with different sizes");
     }
   }
 
@@ -76,4 +76,4 @@ void BinaryMaskModule::update() {
   this->output->push(this->output_buffer);
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -3,7 +3,7 @@
 
 #include "AbstractBlobTrackerModule.h"
 
-namespace movid {
+namespace mantle {
 
 class GreedyBlobTrackerModule : public AbstractBlobTrackerModule {
  public:
@@ -15,4 +15,4 @@ class GreedyBlobTrackerModule : public AbstractBlobTrackerModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

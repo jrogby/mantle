@@ -1,7 +1,7 @@
 // File picking for path properties (video, image, model files).
 //
 // A browser never exposes the real path of a picked or dropped file, so:
-//   browse -> a dialog listing the movid server's filesystem (/fs/list); the
+//   browse -> a dialog listing the mantle server's filesystem (/fs/list); the
 //             chosen file is used in place, nothing is copied
 //   drop   -> the original file is located on disk by name + size
 //             (/fs/locate, Spotlight on macOS) and used in place; only if it
@@ -52,7 +52,7 @@ export class FilePicker {
     // Upload a dropped File; resolves to the server-side path.
     async upload(file) {
         const url = `${this.app.api.baseURL}/fs/upload?name=${encodeURIComponent(file.name)}`;
-        const res = await fetch(url, { method: 'POST', body: file, headers: { 'X-Movid-Upload': '1' } });
+        const res = await fetch(url, { method: 'POST', body: file, headers: { 'X-MANTLE-Upload': '1' } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data.success) throw new Error(data.message || 'upload failed');

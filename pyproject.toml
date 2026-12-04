@@ -1,7 +1,7 @@
 [project]
-name = "movid-tests"
+name = "mantle-tests"
 version = "0.1.0"
-description = "Python tooling and integration tests for Movid"
+description = "Python tooling and integration tests for MANTLE"
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.31",

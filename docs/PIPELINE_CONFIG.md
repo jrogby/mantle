@@ -15,12 +15,12 @@ config delay <ms>
 ```
 
 - **create** adds a module of type `<Module>` (as listed by the GUI or
-  `movid -i <Module>`) and gives it an id used by the other commands.
+  `mantle -i <Module>`) and gives it an id used by the other commands.
 - **set** sets a property. The value is the rest of the line; put it in
   double quotes if it has leading or trailing spaces, or to pass an empty
   string (`""`).
 - **connect** feeds output `<output-index>` of one module into input
-  `<input-index>` of another. Indices start at 0. `movid -i <Module>` lists
+  `<input-index>` of another. Indices start at 0. `mantle -i <Module>` lists
   a module's inputs and outputs with their indices.
 - **config delay** sets the main loop's sleep between updates, in
   milliseconds.
@@ -46,7 +46,7 @@ pipeline set thr threshold 120
 pipeline set out name "Threshold"
 ```
 
-Run it with `./build/movid -l my-pipeline.txt`, or load it from the GUI.
+Run it with `./build/mantle -l my-pipeline.txt`, or load it from the GUI.
 
 ## Preset header
 
@@ -73,7 +73,7 @@ end up under *Other*. The number in the file name only sets the order.
   and they use the newest frame when they are ready.
 - **Speed.** Setting `scale` to `50%` or `25%` on the input module is the
   cheapest way to make a slow pipeline faster.
-- **File paths** are relative to the directory movid was started from
+- **File paths** are relative to the directory mantle was started from
   (normally the project root).
 - **Recording.** Add a `VideoWriter` next to your `ImageDisplay`. With a video
   file as the source, the recording gets the source's sound and no frames

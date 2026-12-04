@@ -297,7 +297,7 @@ export class UIManager {
         groups.forEach(g => add(g, g, modules.filter(m => (m.group || 'Other') === g).length));
 
         let current = 'all';
-        try { current = localStorage.getItem('movid.moduleGroup') || 'all'; } catch (e) { /* storage unavailable */ }
+        try { current = localStorage.getItem('mantle.moduleGroup') || 'all'; } catch (e) { /* storage unavailable */ }
         if (current !== 'all' && !groups.includes(current)) current = 'all';
         this.currentGroup = current;
         this.moduleQuery = this.moduleQuery || '';
@@ -327,7 +327,7 @@ export class UIManager {
 
     selectCategory(category) {
         this.currentGroup = category;
-        try { localStorage.setItem('movid.moduleGroup', category); } catch (e) { /* storage unavailable */ }
+        try { localStorage.setItem('mantle.moduleGroup', category); } catch (e) { /* storage unavailable */ }
         this.updateGroupButtons();
         this.applyModuleFilter();
     }
@@ -356,7 +356,7 @@ export class UIManager {
             running: 'Pipeline is running',
             stopped: 'Pipeline is stopped - press Start',
             starting: 'Starting the pipeline…',
-            offline: 'Cannot reach the movid server - is it running?'
+            offline: 'Cannot reach the mantle server - is it running?'
         }[state];
 
         if (this.elements.statusIndicator) {
@@ -639,11 +639,11 @@ export class UIManager {
                 if (!categories.includes(p.category)) categories.push(p.category);
             });
             let current = null;
-            try { current = localStorage.getItem('movid.presetCategory'); } catch (e) { /* storage unavailable */ }
+            try { current = localStorage.getItem('mantle.presetCategory'); } catch (e) { /* storage unavailable */ }
             if (!categories.includes(current)) current = categories[0] || null;
             const showCategory = (cat) => {
                 current = cat;
-                try { localStorage.setItem('movid.presetCategory', cat); } catch (e) { /* storage unavailable */ }
+                try { localStorage.setItem('mantle.presetCategory', cat); } catch (e) { /* storage unavailable */ }
                 bar.querySelectorAll('.preset-category').forEach(b => b.classList.toggle('active', b.dataset.category === cat));
                 list.querySelectorAll('.preset-item').forEach(i => {
                     const show = i.dataset.category === cat;

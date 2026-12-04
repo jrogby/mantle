@@ -24,7 +24,7 @@
 #include <vector>
 #include <opencv2/core.hpp>
 
-namespace movid {
+namespace mantle {
 
 class OnnxModel {
  public:
@@ -62,4 +62,4 @@ class OnnxModel {
   std::string engine_name;
 };
 
-}  // namespace movid
+}  // namespace mantle

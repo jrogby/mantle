@@ -6,7 +6,7 @@
 #include <sys/time.h>
 #endif  // _WIN32
 
-namespace movid {
+namespace mantle {
 
 std::vector<std::string> Utils::tokenize(const std::string &str, const std::string &delimiters) {
   std::string client = str;
@@ -61,4 +61,4 @@ double Utils::radToDeg(double rad) { return rad * (180 / PI); }
 
 double Utils::degToRad(double deg) { return deg * (PI / 180); }
 
-}  // namespace movid
+}  // namespace mantle

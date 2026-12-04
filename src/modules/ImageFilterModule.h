@@ -6,7 +6,7 @@
 #include "../Module.h"
 #include "../DataStream.h"
 
-namespace movid {
+namespace mantle {
 
 // Thread-safe publish of an image to a stream: consumers copy the data under the
 // stream lock, so swapping the Mat header under that lock means they never see a
@@ -56,4 +56,4 @@ class ImageFilterModule8 : public ImageFilterModule {
   DataStream *output8;
 };
 
-}  // namespace movid
+}  // namespace mantle

@@ -12,7 +12,7 @@ static std::recursive_mutex g_property_mtx;
 #define PROP_LOCK std::lock_guard<std::recursive_mutex> _plk(g_property_mtx)
 #include "Utils.h"
 
-namespace movid {
+namespace mantle {
 
 #ifdef _WIN32
 #define snprintf _snprintf
@@ -22,19 +22,19 @@ namespace movid {
 
 #define AUTOCONVERT(typein, value)                                                 \
   switch(this->type) {                                                             \
-    case MO_PROPERTY_BOOL:                                                         \
+    case MANTLE_PROPERTY_BOOL:                                                         \
       *(static_cast<bool *>(this->val)) = convertToBool(typein, &value);           \
       break;                                                                       \
-    case MO_PROPERTY_STRING:                                                       \
+    case MANTLE_PROPERTY_STRING:                                                       \
       *(static_cast<std::string *>(this->val)) = convertToString(typein, &value);  \
       break;                                                                       \
-    case MO_PROPERTY_INTEGER:                                                      \
+    case MANTLE_PROPERTY_INTEGER:                                                      \
       *(static_cast<int *>(this->val)) = convertToInteger(typein, &value);         \
       break;                                                                       \
-    case MO_PROPERTY_DOUBLE:                                                       \
+    case MANTLE_PROPERTY_DOUBLE:                                                       \
       *(static_cast<double *>(this->val)) = convertToDouble(typein, &value);       \
       break;                                                                       \
-    case MO_PROPERTY_POINTLIST:                                                    \
+    case MANTLE_PROPERTY_POINTLIST:                                                    \
       *(static_cast<PointList *>(this->val)) = convertToPointList(typein, &value); \
       break;                                                                       \
     default:;                                                                      \
@@ -42,28 +42,28 @@ namespace movid {
 
 static bool convertToBool(PropertyType type, void *val) {
   switch(type) {
-    case MO_PROPERTY_BOOL: {
+    case MANTLE_PROPERTY_BOOL: {
       CASTEDGET(bool);
       return value;
     }
 
-    case MO_PROPERTY_STRING: {
+    case MANTLE_PROPERTY_STRING: {
       CASTEDGET(std::string);
       if(value == "True" || value == "true" || value == "TRUE" || value == "1") return true;
       return false;
     }
 
-    case MO_PROPERTY_INTEGER: {
+    case MANTLE_PROPERTY_INTEGER: {
       CASTEDGET(int);
       return value == 0 ? false : true;
     }
 
-    case MO_PROPERTY_DOUBLE: {
+    case MANTLE_PROPERTY_DOUBLE: {
       CASTEDGET(double);
       return value == 0 ? false : true;
     }
 
-    case MO_PROPERTY_POINTLIST: {
+    case MANTLE_PROPERTY_POINTLIST: {
       CASTEDGET(PointList);
       return !value.empty();
     }
@@ -78,31 +78,31 @@ static bool convertToBool(PropertyType type, void *val) {
 
 static std::string convertToString(PropertyType type, void *val) {
   switch(type) {
-    case MO_PROPERTY_STRING: {
+    case MANTLE_PROPERTY_STRING: {
       CASTEDGET(std::string);
       return value;
     }
 
-    case MO_PROPERTY_BOOL: {
+    case MANTLE_PROPERTY_BOOL: {
       CASTEDGET(bool);
       return value ? "true" : "false";
     }
 
-    case MO_PROPERTY_INTEGER: {
+    case MANTLE_PROPERTY_INTEGER: {
       char buffer[64];
       CASTEDGET(int);
       snprintf(buffer, sizeof(buffer), "%d", value);
       return buffer;
     }
 
-    case MO_PROPERTY_DOUBLE: {
+    case MANTLE_PROPERTY_DOUBLE: {
       char buffer[64];
       CASTEDGET(double);
       snprintf(buffer, sizeof(buffer), "%f", value);
       return buffer;
     }
 
-    case MO_PROPERTY_POINTLIST: {
+    case MANTLE_PROPERTY_POINTLIST: {
       std::ostringstream oss;
       PointList::iterator it;
       CASTEDGET(PointList);
@@ -120,22 +120,22 @@ static std::string convertToString(PropertyType type, void *val) {
 
 static double convertToDouble(PropertyType type, void *val) {
   switch(type) {
-    case MO_PROPERTY_STRING: {
+    case MANTLE_PROPERTY_STRING: {
       CASTEDGET(std::string);
       return atof(value.c_str());
     }
 
-    case MO_PROPERTY_BOOL: {
+    case MANTLE_PROPERTY_BOOL: {
       CASTEDGET(bool);
       return value ? 1.0 : 0.0;
     }
 
-    case MO_PROPERTY_INTEGER: {
+    case MANTLE_PROPERTY_INTEGER: {
       CASTEDGET(int);
       return (double)value;
     }
 
-    case MO_PROPERTY_DOUBLE: {
+    case MANTLE_PROPERTY_DOUBLE: {
       CASTEDGET(double);
       return value;
     }
@@ -150,27 +150,27 @@ static double convertToDouble(PropertyType type, void *val) {
 
 static int convertToInteger(PropertyType type, void *val) {
   switch(type) {
-    case MO_PROPERTY_STRING: {
+    case MANTLE_PROPERTY_STRING: {
       CASTEDGET(std::string);
       return atoi(value.c_str());
     }
 
-    case MO_PROPERTY_BOOL: {
+    case MANTLE_PROPERTY_BOOL: {
       CASTEDGET(bool);
       return value ? 1 : 0;
     }
 
-    case MO_PROPERTY_INTEGER: {
+    case MANTLE_PROPERTY_INTEGER: {
       CASTEDGET(int);
       return value;
     }
 
-    case MO_PROPERTY_DOUBLE: {
+    case MANTLE_PROPERTY_DOUBLE: {
       CASTEDGET(double);
       return (int)value;
     }
 
-    case MO_PROPERTY_POINTLIST: {
+    case MANTLE_PROPERTY_POINTLIST: {
       CASTEDGET(PointList);
       return value.size();
     }
@@ -186,7 +186,7 @@ static int convertToInteger(PropertyType type, void *val) {
 static PointList convertToPointList(PropertyType type, void *val) {
   PointList output = PointList();
   switch(type) {
-    case MO_PROPERTY_STRING: {
+    case MANTLE_PROPERTY_STRING: {
       CASTEDGET(std::string);
       std::vector<std::string> points = Utils::tokenize(value, ";");
       std::vector<std::string>::iterator it;
@@ -206,7 +206,7 @@ static PointList convertToPointList(PropertyType type, void *val) {
       return output;
     }
 
-    case MO_PROPERTY_POINTLIST: {
+    case MANTLE_PROPERTY_POINTLIST: {
       CASTEDGET(PointList);
       return value;
     }
@@ -221,42 +221,42 @@ static PointList convertToPointList(PropertyType type, void *val) {
 
 Property::Property(bool value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_BOOL;
+  this->type = MANTLE_PROPERTY_BOOL;
   this->val = new bool();
   this->set(value);
 }
 
 Property::Property(const char *value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_STRING;
+  this->type = MANTLE_PROPERTY_STRING;
   this->val = new std::string();
   this->set(value);
 }
 
 Property::Property(std::string value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_STRING;
+  this->type = MANTLE_PROPERTY_STRING;
   this->val = new std::string();
   this->set(value);
 }
 
 Property::Property(int value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_INTEGER;
+  this->type = MANTLE_PROPERTY_INTEGER;
   this->val = new int();
   this->set(value);
 }
 
 Property::Property(double value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_DOUBLE;
+  this->type = MANTLE_PROPERTY_DOUBLE;
   this->val = new double();
   this->set(value);
 }
 
 Property::Property(PointList value, const std::string &description) {
   this->init(description);
-  this->type = MO_PROPERTY_POINTLIST;
+  this->type = MANTLE_PROPERTY_POINTLIST;
   this->val = new PointList();
   this->set(value);
 }
@@ -279,7 +279,7 @@ void Property::set(bool value) {
   if(this->isReadOnly()) return;
   {
     PROP_LOCK;
-    AUTOCONVERT(MO_PROPERTY_BOOL, value);
+    AUTOCONVERT(MANTLE_PROPERTY_BOOL, value);
   }
   this->fireCallback();
 }
@@ -288,7 +288,7 @@ void Property::set(std::string value) {
   if(this->isReadOnly()) return;
   {
     PROP_LOCK;
-    AUTOCONVERT(MO_PROPERTY_STRING, value);
+    AUTOCONVERT(MANTLE_PROPERTY_STRING, value);
   }
   this->fireCallback();
 }
@@ -298,7 +298,7 @@ void Property::set(const char *value) {
   {
     PROP_LOCK;
     std::string s = std::string(value);
-    AUTOCONVERT(MO_PROPERTY_STRING, s);
+    AUTOCONVERT(MANTLE_PROPERTY_STRING, s);
   }
   this->fireCallback();
 }
@@ -307,7 +307,7 @@ void Property::set(int value) {
   if(this->isReadOnly()) return;
   {
     PROP_LOCK;
-    AUTOCONVERT(MO_PROPERTY_INTEGER, value);
+    AUTOCONVERT(MANTLE_PROPERTY_INTEGER, value);
   }
   this->fireCallback();
 }
@@ -316,7 +316,7 @@ void Property::set(double value) {
   if(this->isReadOnly()) return;
   {
     PROP_LOCK;
-    AUTOCONVERT(MO_PROPERTY_DOUBLE, value);
+    AUTOCONVERT(MANTLE_PROPERTY_DOUBLE, value);
   }
   this->fireCallback();
 }
@@ -325,7 +325,7 @@ void Property::set(PointList value) {
   if(this->isReadOnly()) return;
   {
     PROP_LOCK;
-    AUTOCONVERT(MO_PROPERTY_POINTLIST, value);
+    AUTOCONVERT(MANTLE_PROPERTY_POINTLIST, value);
   }
   this->fireCallback();
 }
@@ -363,16 +363,16 @@ void Property::free() {
   if(this->val == nullptr) return;
 
   switch(this->type) {
-    case MO_PROPERTY_STRING:
+    case MANTLE_PROPERTY_STRING:
       delete (std::string *)(this->val);
       break;
-    case MO_PROPERTY_BOOL:
+    case MANTLE_PROPERTY_BOOL:
       delete static_cast<bool *>(this->val);
       break;
-    case MO_PROPERTY_INTEGER:
+    case MANTLE_PROPERTY_INTEGER:
       delete static_cast<int *>(this->val);
       break;
-    case MO_PROPERTY_DOUBLE:
+    case MANTLE_PROPERTY_DOUBLE:
       delete static_cast<double *>(this->val);
       break;
     default:;
@@ -383,15 +383,15 @@ void Property::free() {
 
 std::string Property::getPropertyTypeName(PropertyType type) {
   switch(type) {
-    case MO_PROPERTY_DOUBLE:
+    case MANTLE_PROPERTY_DOUBLE:
       return "double";
-    case MO_PROPERTY_INTEGER:
+    case MANTLE_PROPERTY_INTEGER:
       return "integer";
-    case MO_PROPERTY_STRING:
+    case MANTLE_PROPERTY_STRING:
       return "string";
-    case MO_PROPERTY_BOOL:
+    case MANTLE_PROPERTY_BOOL:
       return "bool";
-    case MO_PROPERTY_POINTLIST:
+    case MANTLE_PROPERTY_POINTLIST:
       return "pointlist";
     default:;
   }
@@ -404,15 +404,15 @@ std::ostream &operator<<(std::ostream &o, const Property &p) {
   Property *f = (Property *)&p;
 
   switch(f->getType()) {
-    case MO_PROPERTY_STRING:
+    case MANTLE_PROPERTY_STRING:
       return o << f->asString();
-    case MO_PROPERTY_BOOL:
+    case MANTLE_PROPERTY_BOOL:
       return o << f->asBool();
-    case MO_PROPERTY_INTEGER:
+    case MANTLE_PROPERTY_INTEGER:
       return o << f->asInteger();
-    case MO_PROPERTY_DOUBLE:
+    case MANTLE_PROPERTY_DOUBLE:
       return o << f->asDouble();
-    case MO_PROPERTY_POINTLIST:
+    case MANTLE_PROPERTY_POINTLIST:
       return o << f->asPointList();
     default:;
   }
@@ -471,4 +471,4 @@ void Property::setText(bool is_text) { this->is_text = is_text; }
 
 bool Property::isText() { return this->is_text; }
 
-}  // namespace movid
+}  // namespace mantle

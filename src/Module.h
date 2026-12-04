@@ -10,7 +10,7 @@
 #include "Property.h"
 #include "pasync.h"
 
-namespace movid {
+namespace mantle {
 
 class Thread;
 class DataStream;
@@ -62,7 +62,7 @@ typedef struct {
  */
 #define MODULE_INIT()                                                   \
   this->properties["id"] = new Property(Module::createId(module_name)); \
-  LOG(MO_DEBUG, "create object <" << module_name << "> with id <" << this->property("id").asString() << ">");
+  LOG(MANTLE_DEBUG, "create object <" << module_name << "> with id <" << this->property("id").asString() << ">");
 
 /*! \brief Declare needed functions for a module (must be inserted at end of a module)
  */
@@ -73,10 +73,10 @@ typedef struct {
   virtual std::string getAuthor();
 
 enum {
-  MO_MODULE_NONE = 0x00000000,   /*< Module have no input/output */
-  MO_MODULE_INPUT = 0x00000001,  /*< Module have inputs */
-  MO_MODULE_OUTPUT = 0x00000002, /*< Module have outputs */
-  MO_MODULE_GUI = 0x00000004,    /*< Module have a GUI */
+  MANTLE_MODULE_NONE = 0x00000000,   /*< Module have no input/output */
+  MANTLE_MODULE_INPUT = 0x00000001,  /*< Module have inputs */
+  MANTLE_MODULE_OUTPUT = 0x00000002, /*< Module have outputs */
+  MANTLE_MODULE_GUI = 0x00000004,    /*< Module have a GUI */
 };
 
 /*! \brief Base class for all modules
@@ -85,7 +85,7 @@ class Module {
  public:
   /*! \brief Instance a module
 	 *
-	 * \param capabilities combine flags from MO_MODULE_*
+	 * \param capabilities combine flags from MANTLE_MODULE_*
 	 *
 	 * \return an instance of Module()
 	 */
@@ -396,7 +396,7 @@ class Module {
 	 */
   Module *owner;
 
-  /*! \brief Indicate if the module is internal to movid
+  /*! \brief Indicate if the module is internal to mantle
 	 *         and must not be exported.
 	 */
   bool is_internal;
@@ -456,4 +456,4 @@ class Module {
   friend void _thread_process(Thread *thread);
 };
 
-}  // namespace movid
+}  // namespace mantle

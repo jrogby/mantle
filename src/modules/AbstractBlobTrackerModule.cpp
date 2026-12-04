@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "../Utils.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(AbstractBlobTracker, "native",
                "Base class for blob trackers (not meant to be used directly). Takes a 'blob' list, assigns persistent blob_id values "
@@ -11,7 +11,7 @@ MODULE_DECLARE(AbstractBlobTracker, "native",
 
 int AbstractBlobTrackerModule::id_counter = 0;
 
-AbstractBlobTrackerModule::AbstractBlobTrackerModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT) {
+AbstractBlobTrackerModule::AbstractBlobTrackerModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   // initialize input/output
@@ -179,4 +179,4 @@ void AbstractBlobTrackerModule::notifyData(DataStream* input) {
   this->notifyUpdate();
 }
 
-}  // namespace movid
+}  // namespace mantle

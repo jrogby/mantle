@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: false-colour thermal view with target lock-on HUD. See ThermalScanModule.cpp. */
 class ThermalScanModule : public FaceFxBase {
@@ -23,4 +23,4 @@ class ThermalScanModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

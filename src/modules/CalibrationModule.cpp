@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include <stdio.h>
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Calibration, "native",
                "Maps tracked blob positions from camera coordinates to screen coordinates using a grid of calibration points and "
@@ -22,7 +22,7 @@ void mocalibrationmodule_update_size(Property *property, void *userdata) {
 void mocalibrationmodule_activate_calibration(Property *property, void *userdata) {
   CalibrationModule *module = static_cast<CalibrationModule *>(userdata);
   assert(userdata != nullptr);
-  LOG(MO_DEBUG, "Setting calibration prperty" << property->asBool() << "was: " << module->property("calibrate").asBool());
+  LOG(MANTLE_DEBUG, "Setting calibration prperty" << property->asBool() << "was: " << module->property("calibrate").asBool());
   if(property->asBool()) module->resetCalibration();
 }
 
@@ -38,7 +38,7 @@ void mocalibrationmodule_surfacepoints_changed(Property *property, void *userdat
   }
 }
 
-CalibrationModule::CalibrationModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT | MO_MODULE_GUI) {
+CalibrationModule::CalibrationModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT | MANTLE_MODULE_GUI) {
   MODULE_INIT();
 
   // declare input/output
@@ -276,14 +276,14 @@ void CalibrationModule::calibrate() {
   this->current_duration = 0;
   this->property("surfacePoints").set(surfacePoints);
 
-  LOG(MO_DEBUG, "calibrarting   # of screenPoints: " << screenPoints.size() << "# of surfacePoints: " << surfacePoints.size());
-  LOG(MO_DEBUG, "Processing point #" << this->active_point);
+  LOG(MANTLE_DEBUG, "calibrarting   # of screenPoints: " << screenPoints.size() << "# of surfacePoints: " << surfacePoints.size());
+  LOG(MANTLE_DEBUG, "Processing point #" << this->active_point);
 
   // TODO While calibrating, this list MUST NOT change!
   screenPoints = this->property("screenPoints").asPointList();
   if(this->active_point == screenPoints.size() - 1) {
     // We have calibrated all points, so we're done.
-    LOG(MO_DEBUG, "Calibration complete!");
+    LOG(MANTLE_DEBUG, "Calibration complete!");
     this->active_point = 0;
     this->property("calibrate").set(false);
     this->calibrated = true;
@@ -291,11 +291,11 @@ void CalibrationModule::calibrate() {
     return;
   }
 
-  LOG(MO_DEBUG, "# of screenPoints: " << screenPoints.size());
-  LOG(MO_DEBUG, "Processing point #" << this->active_point);
+  LOG(MANTLE_DEBUG, "# of screenPoints: " << screenPoints.size());
+  LOG(MANTLE_DEBUG, "Processing point #" << this->active_point);
 
   p = screenPoints[this->active_point];
-  LOG(MO_DEBUG, "(" << p.x << ", " << p.y << ") is mapped to (" << surfacePoint.x << ", " << surfacePoint.y << ").");
+  LOG(MANTLE_DEBUG, "(" << p.x << ", " << p.y << ") is mapped to (" << surfacePoint.x << ", " << surfacePoint.y << ").");
 
   // Proceed with the next grid point
   this->active_point++;
@@ -383,7 +383,7 @@ void CalibrationModule::transformPoints() {
     blob->properties["y"] = new Property(P_transformed.y);
     this->blobs.push_back(blob);
 
-    LOG(MO_DEBUG, "transformed Point |" << " in: " << P.x << "," << P.y << " out: " << P_transformed.x << "," << P_transformed.y);
+    LOG(MANTLE_DEBUG, "transformed Point |" << " in: " << P.x << "," << P.y << " out: " << P_transformed.x << "," << P_transformed.y);
   }
 
   this->output->push(&this->blobs);
@@ -420,4 +420,4 @@ void CalibrationModule::start() { Module::start(); }
 
 void CalibrationModule::stop() { Module::stop(); }
 
-}  // namespace movid
+}  // namespace mantle

@@ -6,7 +6,7 @@
 #include "../DataGenericContainer.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 // Needed for thread-safe increment of the static ID if we have more than
 // one tracker.
 
@@ -33,4 +33,4 @@ class AbstractBlobTrackerModule : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

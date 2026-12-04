@@ -7,7 +7,7 @@
 
 #include "Module.h"
 
-namespace movid {
+namespace mantle {
 
 typedef Module *(*FactoryCreateCallback)();
 
@@ -30,4 +30,4 @@ class Factory {
   std::map<std::string, FactoryCreateCallback> database;
 };
 
-}  // namespace movid
+}  // namespace mantle

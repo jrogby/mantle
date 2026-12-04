@@ -15,7 +15,7 @@
 #include "OpenCVCompat.h"
 #include <opencv2/xobjdetect.hpp>  // CascadeClassifier (opencv_contrib in 5.x)
 
-namespace movid {
+namespace mantle {
 
 namespace Face {
 
@@ -139,4 +139,4 @@ cv::Scalar idColor(int id);
 
 }  // namespace Face
 
-}  // namespace movid
+}  // namespace mantle

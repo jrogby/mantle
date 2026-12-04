@@ -15,8 +15,8 @@ build/
 build-*/
 
 # Build artifacts (symlinks from build/)
-movid
-libmovid.a
+mantle
+libmantle.a
 ptypes_test
 ptypesn_test
 
@@ -62,3 +62,4 @@ presets/slots/
 
 # Your own face image for presets/swap-video.txt
 media/source-face.jpg
+__pycache__/

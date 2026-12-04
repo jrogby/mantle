@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: shoot drifting rocks by looking at them. See GazeShooterModule.cpp. */
 class GazeShooterModule : public FaceFxBase {
@@ -44,4 +44,4 @@ class GazeShooterModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

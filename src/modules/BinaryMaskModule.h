@@ -4,7 +4,7 @@
 #include "../Module.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 class DataStream;
 
@@ -27,4 +27,4 @@ class BinaryMaskModule : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

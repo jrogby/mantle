@@ -5,7 +5,7 @@
 #include <opencv2/dnn.hpp>
 #include <opencv2/objdetect/face.hpp>
 
-namespace movid {
+namespace mantle {
 
 /*
  * EyeTracker v2: landmark-based eye tracking.
@@ -80,4 +80,4 @@ class EyeTracker2Module : public FaceTrackerBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

@@ -15,7 +15,7 @@
 #include <onnxruntime_cxx_api.h>
 #endif
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("OnnxModel");
 
@@ -30,7 +30,7 @@ struct OnnxModel::Impl {
 
 #ifdef HAVE_ONNXRUNTIME
 static Ort::Env &ortEnv() {
-  static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "movid");
+  static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "mantle");
   return env;
 }
 #endif
@@ -64,7 +64,7 @@ bool OnnxModel::load(const std::string &path, const std::string &backend_in) {
   bool use_ort = backend == "auto" || backend == "coreml" || backend == "ort_cpu";
 #else
   if(backend == "coreml" || backend == "ort_cpu")
-    LOG(MO_WARNING, "backend '" << backend << "' needs ONNX Runtime (not built in): using OpenCV dnn");
+    LOG(MANTLE_WARNING, "backend '" << backend << "' needs ONNX Runtime (not built in): using OpenCV dnn");
   bool use_ort = false;
 #endif
 
@@ -87,7 +87,7 @@ bool OnnxModel::load(const std::string &path, const std::string &backend_in) {
         try {
           so.AppendExecutionProvider("CoreML", opt);
           eng = "onnxruntime/coreml";
-        } catch(Ort::Exception &e) { LOG(MO_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
+        } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
       im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
       Ort::AllocatorWithDefaultOptions alloc;
@@ -99,16 +99,16 @@ bool OnnxModel::load(const std::string &path, const std::string &backend_in) {
         im->out_names.push_back(im->session->GetOutputNameAllocated(i, alloc).get());
       this->engine_name = eng;
       this->impl = std::move(im);
-      LOG(MO_INFO, "loaded " << path << " with " << this->engine_name);
+      LOG(MANTLE_INFO, "loaded " << path << " with " << this->engine_name);
       return true;
     } catch(Ort::Exception &e) {
       im->session.reset();
       if(backend == "ort_cpu") {
         this->err = e.what();
-        LOG(MO_ERROR, "unable to load " << path << " with ONNX Runtime: " << e.what());
+        LOG(MANTLE_ERROR, "unable to load " << path << " with ONNX Runtime: " << e.what());
         return false;
       }
-      LOG(MO_WARNING, "ONNX Runtime failed on " << path << " (" << e.what() << "): trying OpenCV dnn");
+      LOG(MANTLE_WARNING, "ONNX Runtime failed on " << path << " (" << e.what() << "): trying OpenCV dnn");
     }
   }
 #endif
@@ -132,11 +132,11 @@ bool OnnxModel::load(const std::string &path, const std::string &backend_in) {
     if(im->net.empty()) throw std::runtime_error("empty network");
     this->engine_name = eng;
     this->impl = std::move(im);
-    LOG(MO_INFO, "loaded " << path << " with " << this->engine_name);
+    LOG(MANTLE_INFO, "loaded " << path << " with " << this->engine_name);
     return true;
   } catch(std::exception &e) {
     this->err = e.what();
-    LOG(MO_ERROR, "unable to load " << path << ": " << e.what());
+    LOG(MANTLE_ERROR, "unable to load " << path << ": " << e.what());
   }
   return false;
 }
@@ -362,4 +362,4 @@ cv::Mat OnnxModel::readInitializer(const std::string &path, int index) {
   return out;
 }
 
-}  // namespace movid
+}  // namespace mantle

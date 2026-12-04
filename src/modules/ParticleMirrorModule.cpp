@@ -16,7 +16,7 @@
 #include "ParticleMirrorModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     ParticleMirror, "native",
@@ -169,4 +169,4 @@ void ParticleMirrorModule::render(cv::Mat &frame, const std::vector<Person> &peo
   frame = out;
 }
 
-}  // namespace movid
+}  // namespace mantle

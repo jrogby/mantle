@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: drawn AR disguises that follow the head. See DisguiseModule.cpp. */
 class DisguiseModule : public FaceFxBase {
@@ -23,4 +23,4 @@ class DisguiseModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

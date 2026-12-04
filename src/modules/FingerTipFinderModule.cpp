@@ -23,7 +23,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     FingerTipFinder, "native",
@@ -299,4 +299,4 @@ bool FingerTipFinderModule::searchFingerTips(cv::Mat &source, const std::vector<
   return true;
 }
 
-}  // namespace movid
+}  // namespace mantle

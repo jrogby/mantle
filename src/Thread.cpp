@@ -8,7 +8,7 @@
 
 #include "pasync.h"
 
-namespace movid {
+namespace mantle {
 
 Thread::Thread(thread_process_t _process, void *_userdata) : pt::thread(false) {
   this->process = _process;
@@ -28,4 +28,4 @@ bool Thread::wantQuit() { return this->want_quit; }
 
 bool Thread::relax(int m) { return pt::thread::relax(m); }
 
-}  // namespace movid
+}  // namespace mantle

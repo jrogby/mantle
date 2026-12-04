@@ -33,7 +33,7 @@
 #include "MultiPersonTrackerModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     MultiPersonTracker, "native",
@@ -73,4 +73,4 @@ void MultiPersonTrackerModule::publish(const std::vector<const Face::TrackedFace
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

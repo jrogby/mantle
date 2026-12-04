@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "../DataStream.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("ImageFilter");
 
@@ -15,7 +15,7 @@ static void imagefilter_property_changed(Property* property, void* userdata) {
   module->requestUpdate();
 }
 
-ImageFilterModule::ImageFilterModule() : Module(MO_MODULE_OUTPUT | MO_MODULE_INPUT) {
+ImageFilterModule::ImageFilterModule() : Module(MANTLE_MODULE_OUTPUT | MANTLE_MODULE_INPUT) {
   this->input = nullptr;
   this->output = new DataStream("cv::Mat");
   this->output_dispatcher = this->output;
@@ -67,7 +67,7 @@ bool ImageFilterModule::needBufferAllocation() { return (this->output_buffer == 
 void ImageFilterModule::allocateBuffers() {
   cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
   if(src == nullptr || src->empty()) return;
-  LOGM(MO_DEBUG, "Allocating output buffer for image filter");
+  LOGM(MANTLE_DEBUG, "Allocating output buffer for image filter");
   if(this->output_buffer != nullptr) {
     if(this->output_dispatcher != nullptr) this->output_dispatcher->clear(this->output_buffer);
     delete this->output_buffer;
@@ -168,4 +168,4 @@ bool ImageFilterModule8::needBufferAllocation() {
   return false;
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -5,7 +5,7 @@
 #include "../Module.h"
 #include "OpenCVCompat.h"
 
-namespace movid {
+namespace mantle {
 
 class VideoModule : public Module {
  public:
@@ -58,4 +58,4 @@ class VideoModule : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

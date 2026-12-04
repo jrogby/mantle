@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     Mask, "native",
@@ -44,7 +44,7 @@ void MaskModule::applyFilter(cv::Mat &image) {
   if(image.empty()) return;
 
   if(this->save_data) {
-    LOGM(MO_INFO, "saving current image as " << this->property("saveas").asString());
+    LOGM(MANTLE_INFO, "saving current image as " << this->property("saveas").asString());
     cv::imwrite(this->property("saveas").asString().c_str(), image);
     this->save_data = false;
   }
@@ -65,7 +65,7 @@ void MaskModule::reloadMask() {
 
   cv::Mat loaded = cv::imread(this->property("filename").asString().c_str());
   if(loaded.empty()) {
-    LOGM(MO_ERROR, "could not load mask file: " << this->property("filename").asString());
+    LOGM(MANTLE_ERROR, "could not load mask file: " << this->property("filename").asString());
     this->setError("unable to load mask file");
   } else {
     this->mask_buffer = new cv::Mat(loaded);
@@ -73,4 +73,4 @@ void MaskModule::reloadMask() {
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

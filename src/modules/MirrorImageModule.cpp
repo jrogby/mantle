@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     MirrorImage, "native",
@@ -22,7 +22,7 @@ int MirrorImageModule::toCvType(const std::string &axis) {
   if(axis == "y") return 1;
   if(axis == "both") return -1;
 
-  LOGM(MO_ERROR, "unsupported axis: " << axis);
+  LOGM(MANTLE_ERROR, "unsupported axis: " << axis);
   this->setError("Unsuported mirror axis");
   return 0;
 }
@@ -31,4 +31,4 @@ void MirrorImageModule::applyFilter(cv::Mat &image) {
   cv::flip(image, *this->output_buffer, this->toCvType(this->property("mirrorAxis").asString()));
 }
 
-}  // namespace movid
+}  // namespace mantle

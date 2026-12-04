@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Smooth, "native",
                "Smooths the image to reduce noise using a median, gaussian or box blur filter. Works on grayscale or color images; "
@@ -38,9 +38,9 @@ void SmoothModule::applyFilter(cv::Mat &image) {
   } else if(filter == "blur" || filter == "blur_no_scale") {
     cv::blur(image, *this->output_buffer, cv::Size(size, size));
   } else {
-    LOGM(MO_ERROR, "Unsupported filter type: " << filter);
+    LOGM(MANTLE_ERROR, "Unsupported filter type: " << filter);
     this->setError("Unsupported filter type");
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

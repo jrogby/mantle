@@ -1,6 +1,6 @@
 # Building
 
-movid-v2 builds on macOS on Apple silicon. Other platforms are not supported.
+MANTLE builds on macOS on Apple silicon. Other platforms are not supported.
 
 ## Dependencies
 
@@ -28,7 +28,7 @@ contrib modules (`xobjdetect` is needed by the eye trackers).
 ./build.sh --clean    # clean first
 ```
 
-The binary ends up in `build/movid`. `./run.sh` builds if needed and starts it.
+The binary ends up in `build/mantle`. `./run.sh` builds if needed and starts it.
 
 `./build.sh` calls SCons. There is also a `CMakeLists.txt` for those who prefer
 CMake or want IDE integration; it needs an out-of-source build directory:
@@ -56,7 +56,7 @@ copied into `data/models/` by hand.
 ## Running
 
 ```
-./build/movid [options]
+./build/mantle [options]
 
   -l, --pipeline <file>   load a pipeline file at start
   -P, --port <port>       HTTP port (default 7500)

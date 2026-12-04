@@ -5,14 +5,14 @@
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 #include "VideoModule.h"
-#include "inputScale.h"
+#include "InputScale.h"
 #include "../DataStream.h"
 #include "../Log.h"
 #include "../Pipeline.h"
 #include "../Utils.h"
 #include "VideoWriterModule.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Video, "native",
                "Plays a video file frame by frame as a pipeline source, optionally looping at the end. Output is a 3-channel BGR image.");
@@ -23,7 +23,7 @@ static void videoFileChanged(Property *prop, void *inst) {
   if(m->isStarted()) m->openVideo();
 }
 
-VideoModule::VideoModule() : Module(MO_MODULE_OUTPUT) {
+VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->video = nullptr;
@@ -58,14 +58,14 @@ bool VideoModule::openVideo() {
 
   std::string filename = this->property("filename").asString();
   if(filename.empty()) {
-    LOGM(MO_ERROR, "no filename specified for video module");
+    LOGM(MANTLE_ERROR, "no filename specified for video module");
     this->setError("No video file set");
     return false;
   }
 
   cv::VideoCapture *v = new cv::VideoCapture(filename.c_str());
   if(!v->isOpened()) {
-    LOGM(MO_ERROR, "could not load video: " << filename);
+    LOGM(MANTLE_ERROR, "could not load video: " << filename);
     this->setError("Unable to open video file");
     delete v;
     return false;
@@ -79,12 +79,12 @@ bool VideoModule::openVideo() {
   this->at_end = false;
   this->next_due = 0;
   this->playing = filename;
-  LOGM(MO_INFO, "playing " << filename);
+  LOGM(MANTLE_INFO, "playing " << filename);
   return true;
 }
 
 void VideoModule::start() {
-  LOGM(MO_TRACE, "start video");
+  LOGM(MANTLE_TRACE, "start video");
   this->openVideo();
   Module::start();
 }
@@ -96,7 +96,7 @@ void VideoModule::stop() {
   }
   Module::stop();
   if(this->video != nullptr) {
-    LOGM(MO_TRACE, "release video");
+    LOGM(MANTLE_TRACE, "release video");
     this->video->release();
     delete this->video;
     this->video = nullptr;
@@ -142,7 +142,7 @@ void VideoModule::update() {
         this->statsNoFrame();
         return;
       }
-      LOGM(MO_WARNING, "frame " << this->recorded_seq + 1 << " did not reach the VideoWriter within " << limit << " s, continuing");
+      LOGM(MANTLE_WARNING, "frame " << this->recorded_seq + 1 << " did not reach the VideoWriter within " << limit << " s, continuing");
       this->recorded_seq = this->pos_frame.load();
     }
   } else if(this->property("realtime").asBool() && this->src_fps > 0 && this->src_fps <= 1000) {
@@ -161,7 +161,7 @@ void VideoModule::update() {
     ok = this->video->read(captured) && !captured.empty();
   }
   if(!ok) {
-    LOGM(MO_INFO, "end of video " << this->playing << " (" << this->pos_frame << " frames)");
+    LOGM(MANTLE_INFO, "end of video " << this->playing << " (" << this->pos_frame << " frames)");
     this->at_end = true;
     this->statsNoFrame();
     return;
@@ -201,4 +201,4 @@ void VideoModule::poll() {
   Module::poll();
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -31,7 +31,7 @@
 #include "FaceRestoreModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(FaceRestore, "native",
                "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each "
@@ -246,7 +246,7 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
       try {
         face = this->restore(crop);
       } catch(std::exception &e) {
-        LOGM(MO_ERROR, "face restore inference failed: " << e.what());
+        LOGM(MANTLE_ERROR, "face restore inference failed: " << e.what());
         this->setError("Face restore inference failed (check preset / input names / input_size)");
         this->net.release();
         return;
@@ -267,4 +267,4 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -5,7 +5,7 @@
 #include "Module.h"
 #include "Utils.h"
 
-namespace movid {
+namespace mantle {
 
 bool DataStreamInfo::isStreamValid(DataStream *stream) {
   if(stream == nullptr) return false;
@@ -122,4 +122,4 @@ restartremove:;
   this->observers.clear();
 }
 
-}  // namespace movid
+}  // namespace mantle

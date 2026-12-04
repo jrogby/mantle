@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(YCrCbThreshold, "native",
                "Color filter: converts a 3-channel BGR image to YCrCb and outputs a 1-channel binary image where pixels inside all Y/Cr/Cb "
@@ -54,4 +54,4 @@ void YCrCbThresholdModule::applyFilter(cv::Mat& image) {
   cv::inRange(ycrcb, cv::Scalar(ymin, crmin, cbmin), cv::Scalar(ymax, crmax, cbmax), *this->output_buffer);
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -8,7 +8,7 @@
 #import <Cocoa/Cocoa.h>
 #include "WindowSize.h"
 
-namespace movid {
+namespace mantle {
 
 void setDockIcon(bool visible) {
   @autoreleasepool {
@@ -35,4 +35,4 @@ bool getWindowContentSize(const std::string &title, int &width, int &height) {
   return false;
 }
 
-}  // namespace movid
+}  // namespace mantle

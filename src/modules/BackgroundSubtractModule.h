@@ -3,7 +3,7 @@
 
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 class BackgroundSubtractModule : public ImageFilterModule8 {
  public:
@@ -22,4 +22,4 @@ class BackgroundSubtractModule : public ImageFilterModule8 {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

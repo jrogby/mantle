@@ -19,7 +19,7 @@
 #include "LaserEyesModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(LaserEyes, "native",
                "Fun: glowing laser beams shoot from the eyes in the direction the person looks. Beams charge while the eyes are open, a "
@@ -206,4 +206,4 @@ void LaserEyesModule::render(cv::Mat &frame, const std::vector<Person> &people, 
   addGlow(frame, light, this->property("glow").asDouble());
 }
 
-}  // namespace movid
+}  // namespace mantle

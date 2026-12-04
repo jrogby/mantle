@@ -2,7 +2,7 @@
 #include "DataGenericContainer.h"
 #include "Property.h"
 
-namespace movid {
+namespace mantle {
 
 DataGenericContainer::DataGenericContainer() {}
 
@@ -26,4 +26,4 @@ bool DataGenericContainer::hasProperty(const std::string& name) {
   return it == this->properties.end() ? false : true;
 }
 
-}  // namespace movid
+}  // namespace mantle

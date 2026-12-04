@@ -5,7 +5,7 @@
 #include <iostream>
 #include <string>
 
-namespace movid {
+namespace mantle {
 
 #ifdef NO_LOG
 
@@ -44,12 +44,12 @@ namespace movid {
 extern int g_loglevel;
 
 enum {
-  MO_CRITICAL = 0,
-  MO_ERROR = 1,
-  MO_WARNING = 2,
-  MO_INFO = 3,
-  MO_DEBUG = 4,
-  MO_TRACE = 5,
+  MANTLE_CRITICAL = 0,
+  MANTLE_ERROR = 1,
+  MANTLE_WARNING = 2,
+  MANTLE_INFO = 3,
+  MANTLE_DEBUG = 4,
+  MANTLE_TRACE = 5,
 };
 
 class Log {
@@ -84,4 +84,4 @@ class LogMessage {
   int level;
 };
 
-}  // namespace movid
+}  // namespace mantle

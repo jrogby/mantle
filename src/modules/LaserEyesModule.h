@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: laser beams from the eyes, aimed by the gaze. See LaserEyesModule.cpp. */
 class LaserEyesModule : public FaceFxBase {
@@ -26,4 +26,4 @@ class LaserEyesModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

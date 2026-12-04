@@ -2,7 +2,7 @@
 #include "OSC.h"
 #include "Log.h"
 
-namespace movid {
+namespace mantle {
 
 LOG_DECLARE("OSC");
 
@@ -15,7 +15,7 @@ OSC::OSC(const std::string &ip, unsigned short port) {
   snprintf(port_str, sizeof(port_str), "%u", port);
   this->address = lo_address_new(ip.c_str(), port_str);
 
-  if(!this->address) { LOG(MO_ERROR, "unable to create OSC address for " << ip << ":" << port); }
+  if(!this->address) { LOG(MANTLE_ERROR, "unable to create OSC address for " << ip << ":" << port); }
 }
 
 OSC::~OSC() {
@@ -24,12 +24,12 @@ OSC::~OSC() {
 
 void OSC::sendBundle(lo_bundle bundle) {
   if(!this->address || !bundle) {
-    LOG(MO_ERROR, "invalid address or bundle");
+    LOG(MANTLE_ERROR, "invalid address or bundle");
     return;
   }
 
   int ret = lo_send_bundle(this->address, bundle);
-  if(ret == -1) { LOG(MO_ERROR, "error sending OSC bundle: " << lo_address_errstr(this->address)); }
+  if(ret == -1) { LOG(MANTLE_ERROR, "error sending OSC bundle: " << lo_address_errstr(this->address)); }
 }
 
-}  // namespace movid
+}  // namespace mantle

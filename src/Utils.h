@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace movid {
+namespace mantle {
 
 #define PI 3.14159265
 
@@ -17,4 +17,4 @@ class Utils {
   static double radToDeg(double rad);
 };
 
-}  // namespace movid
+}  // namespace mantle

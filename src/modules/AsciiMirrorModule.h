@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: live ASCII art / Matrix glyph rain. See AsciiMirrorModule.cpp. */
 class AsciiMirrorModule : public FaceFxBase {
@@ -27,4 +27,4 @@ class AsciiMirrorModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

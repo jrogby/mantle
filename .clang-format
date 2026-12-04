@@ -1,4 +1,4 @@
-# Movid C++ style. Format: ./run.sh format (src/ only, never contrib/).
+# MANTLE C++ style. Format: ./run.sh format (src/ only, never contrib/).
 BasedOnStyle: Google
 IndentWidth: 2
 ColumnLimit: 140

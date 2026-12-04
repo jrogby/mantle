@@ -29,7 +29,7 @@
 #include "../OSC.h"
 #include "../Utils.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Tuio2, "native",
                "Sends tracked blobs as TUIO 2.0 messages over OSC/UDP to ip:port (pointers, tokens, bounds and hand/finger relations). "
@@ -41,7 +41,7 @@ enum {
   TUIO2_FIDUCIAL,
 };
 
-Tuio2Module::Tuio2Module() : Module(MO_MODULE_INPUT) {
+Tuio2Module::Tuio2Module() : Module(MANTLE_MODULE_INPUT) {
   MODULE_INIT();
 
   this->input = nullptr;
@@ -95,7 +95,7 @@ void Tuio2Module::notifyData(DataStream *input) {
   lo_message frm_msg = lo_message_new();
   lo_message_add_int32(frm_msg, this->frame++);
   lo_message_add_int32(frm_msg, (int)Utils::time());
-  lo_message_add_string(frm_msg, "movid");  // FIXME add a config.h, and use this value
+  lo_message_add_string(frm_msg, "mantle");  // FIXME add a config.h, and use this value
   lo_bundle_add_message(bundle, "/tuio2/frm", frm_msg);
 
   // append alive blob/object/...
@@ -247,4 +247,4 @@ int Tuio2Module::probe() {
 
 void Tuio2Module::update() {}
 
-}  // namespace movid
+}  // namespace mantle

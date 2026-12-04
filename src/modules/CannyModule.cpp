@@ -4,7 +4,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Canny, "native",
                "Detects edges with the Canny edge detector and outputs a binary edge image (white edges on black). Expects a 1-channel "
@@ -35,4 +35,4 @@ void CannyModule::applyFilter(cv::Mat &image) {
   cv::Canny(image, *this->output_buffer, this->property("lower_threshold").asInteger(), this->property("upper_threshold").asInteger(), 3);
 }
 
-}  // namespace movid
+}  // namespace mantle

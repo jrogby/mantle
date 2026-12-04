@@ -20,7 +20,7 @@
 #include "AsciiMirrorModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(AsciiMirror, "native",
                "Fun: the camera as live ASCII art or Matrix-style glyph rain in which your face appears; the spot you look at lights up "
@@ -211,4 +211,4 @@ void AsciiMirrorModule::render(cv::Mat &frame, const std::vector<Person> &people
   frame = out;
 }
 
-}  // namespace movid
+}  // namespace mantle

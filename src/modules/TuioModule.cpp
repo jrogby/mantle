@@ -34,7 +34,7 @@
 #include "../OSC.h"
 #include "../Utils.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Tuio, "native",
                "Sends tracked blobs as TUIO 1.1 messages over OSC/UDP to ip:port: /tuio/2Dcur for touches, /tuio/2Dobj for fiducials and "
@@ -46,7 +46,7 @@ enum {
   TUIO_2DOBJ,
 };
 
-TuioModule::TuioModule() : Module(MO_MODULE_INPUT) {
+TuioModule::TuioModule() : Module(MANTLE_MODULE_INPUT) {
   MODULE_INIT();
 
   this->input = nullptr;
@@ -86,7 +86,7 @@ void TuioModule::notifyData(DataStream *input) {
   assert(input == this->input);
 
   // out input have been updated !
-  LOGM(MO_TRACE, "Updating Tuio stream");
+  LOGM(MANTLE_TRACE, "Updating Tuio stream");
   this->input->lock();
 
   list = static_cast<DataGenericList *>(this->input->getData());
@@ -177,15 +177,15 @@ void TuioModule::notifyData(DataStream *input) {
   lo_message_add_int32(fseq_msg, this->fseq++);
   lo_bundle_add_message(bundle, osc_path.c_str(), fseq_msg);
 
-  LOGM(MO_TRACE, "Sending OSC bundle");
+  LOGM(MANTLE_TRACE, "Sending OSC bundle");
   this->osc->sendBundle(bundle);
 
   lo_bundle_free_messages(bundle);
 
   this->input->unlock();
-  LOGM(MO_TRACE, "TUIO done");
+  LOGM(MANTLE_TRACE, "TUIO done");
 }
 
 void TuioModule::update() {}
 
-}  // namespace movid
+}  // namespace mantle

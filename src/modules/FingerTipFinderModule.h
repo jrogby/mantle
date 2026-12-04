@@ -4,7 +4,7 @@
 #include "../DataGenericContainer.h"
 #include "ImageFilterModule.h"
 
-namespace movid {
+namespace mantle {
 
 class FingerTipFinderModule : public ImageFilterModule {
  public:
@@ -24,4 +24,4 @@ class FingerTipFinderModule : public ImageFilterModule {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

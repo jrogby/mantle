@@ -3,7 +3,7 @@
 #include "../Log.h"
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Erode, "native",
                "Morphological erosion: shrinks bright regions and removes small white specks. Works on any image, typically a binary image "
@@ -25,4 +25,4 @@ void ErodeModule::applyFilter(cv::Mat &image) {
   cv::erode(image, *this->output_buffer, cv::Mat(), cv::Point(-1, -1), iter);
 }
 
-}  // namespace movid
+}  // namespace mantle

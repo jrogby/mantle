@@ -32,7 +32,7 @@
 #include <opencv2/dnn.hpp>
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(FaceDetector, "native",
                "Fast CNN face detector (YuNet): finds multiple faces, including turned or tilted heads, with 5 landmarks each (eyes, nose, "
@@ -173,16 +173,16 @@ void FaceDetectorModule::loadModel() {
   }
   if(backend != "opencv" && backend.compare(0, 6, "opencl") != 0 && backend.compare(0, 4, "cuda") != 0) {
     if(this->net.load(model, backend)) return;
-    LOGM(MO_WARNING, "YuNet with backend " << backend << " failed (" << this->net.error() << "): using OpenCV");
+    LOGM(MANTLE_WARNING, "YuNet with backend " << backend << " failed (" << this->net.error() << "): using OpenCV");
   }
   try {
     this->detector = cv::FaceDetectorYN::create(model, "", cv::Size(320, 320), (float)this->property("score_threshold").asDouble(),
                                                 (float)this->property("nms_threshold").asDouble(), 5000);
     if(backend.compare(0, 6, "opencl") == 0 || backend.compare(0, 4, "cuda") == 0)
-      LOGM(MO_WARNING, "backend " << backend << " not applied to cv::FaceDetectorYN: running on CPU");
+      LOGM(MANTLE_WARNING, "backend " << backend << " not applied to cv::FaceDetectorYN: running on CPU");
   } catch(cv::Exception &e) {
     this->detector.release();
-    LOGM(MO_ERROR, "unable to load face model " << model << ": " << e.what());
+    LOGM(MANTLE_ERROR, "unable to load face model " << model << ": " << e.what());
   }
   if(this->detector.empty()) this->setError("Unable to load face detection model");
 }
@@ -317,7 +317,7 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
   std::vector<Pair> pairs;
   for(size_t t = 0; t < this->tracked.size(); t++)
     for(size_t d = 0; d < det.size(); d++) {
-      double o = movid::Face::iou(this->tracked[t].box, det[d].box);
+      double o = mantle::Face::iou(this->tracked[t].box, det[d].box);
       if(o > 0.2) pairs.push_back({o, t, d});
     }
   std::sort(pairs.begin(), pairs.end(), [](const Pair &a, const Pair &b) { return a.o > b.o; });
@@ -389,7 +389,7 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
         }
         this->detector->detect(small, out);
       }
-    } catch(std::exception &e) { LOGM(MO_ERROR, "face detection failed: " << e.what()); }
+    } catch(std::exception &e) { LOGM(MANTLE_ERROR, "face detection failed: " << e.what()); }
     float inv = (float)(1.0 / scale);
     int maxf = this->property("max_faces").asInteger();
     for(int i = 0; i < out.rows && (int)det.size() < maxf; i++) {
@@ -467,7 +467,7 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
     for(size_t i = 0; i < this->tracked.size(); i++) {
       const Face &f = this->tracked[i];
       if(f.missed > 0) continue;
-      cv::Scalar col = movid::Face::idColor(f.id);
+      cv::Scalar col = mantle::Face::idColor(f.id);
       // corner brackets
       float L = std::min(f.box.width, f.box.height) * 0.2f;
       int th = std::max(2, (int)std::lround(2.5f * k));
@@ -507,4 +507,4 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
   *this->output_buffer = out;
 }
 
-}  // namespace movid
+}  // namespace mantle

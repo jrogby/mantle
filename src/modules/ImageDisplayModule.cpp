@@ -9,11 +9,11 @@
 #include "../Log.h"
 #include "WindowSize.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(ImageDisplay, "native",
                "Shows the incoming image in a native desktop window named by 'name'. Accepts any image; intended for local debugging on "
-               "the machine running Movid.");
+               "the machine running MANTLE.");
 
 static unsigned int _count = 0;
 static int _open_windows = 0;
@@ -29,7 +29,7 @@ static void closeDisplayWindow(const std::string &name) {
   }
 }
 
-ImageDisplayModule::ImageDisplayModule() : Module(MO_MODULE_INPUT) {
+ImageDisplayModule::ImageDisplayModule() : Module(MANTLE_MODULE_INPUT) {
   MODULE_INIT();
 
   this->input = nullptr;
@@ -40,7 +40,7 @@ ImageDisplayModule::ImageDisplayModule() : Module(MO_MODULE_INPUT) {
 
   // declare properties
   std::ostringstream oss;
-  oss << "Movid" << (_count++);
+  oss << "MANTLE" << (_count++);
   this->properties["name"] = new Property(oss.str(), "Title of the display window");
 }
 
@@ -96,7 +96,7 @@ void ImageDisplayModule::update() {
       closeDisplayWindow(name);
       this->window_name.clear();
       this->closed_name = name;
-      LOGM(MO_INFO, "window '" << name << "' closed; restart the pipeline to show it again");
+      LOGM(MANTLE_INFO, "window '" << name << "' closed; restart the pipeline to show it again");
       return;
     }
   }
@@ -142,4 +142,4 @@ void ImageDisplayModule::update() {
   cv::imshow(name, out);
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -6,7 +6,7 @@
 #include <vector>
 #include <map>
 
-namespace movid {
+namespace mantle {
 
 typedef struct _moPoint {
   double x;
@@ -16,12 +16,12 @@ typedef struct _moPoint {
 typedef std::vector<Point> PointList;
 
 typedef enum _moPropertyType {
-  MO_PROPERTY_NONE,
-  MO_PROPERTY_BOOL,
-  MO_PROPERTY_STRING,
-  MO_PROPERTY_INTEGER,
-  MO_PROPERTY_DOUBLE,
-  MO_PROPERTY_POINTLIST,
+  MANTLE_PROPERTY_NONE,
+  MANTLE_PROPERTY_BOOL,
+  MANTLE_PROPERTY_STRING,
+  MANTLE_PROPERTY_INTEGER,
+  MANTLE_PROPERTY_DOUBLE,
+  MANTLE_PROPERTY_POINTLIST,
 } PropertyType;
 
 class Property;
@@ -98,4 +98,4 @@ class Property {
   void fireCallback();
 };
 
-}  // namespace movid
+}  // namespace mantle

@@ -1,4 +1,4 @@
-// Movid GUI 2.0 - Main Application
+// MANTLE GUI 2.0 - Main Application
 // Modern ES6+ with canvas-based node rendering
 
 import { PipelineCanvas, isBypassed } from './canvas.js';
@@ -7,7 +7,7 @@ import { UIManager } from './ui.js';
 import { PropertyEditor } from './properties.js';
 import { MODULE_GROUPS, MODULE_SUMMARIES } from './modulegroups.js';
 
-class MovidApp {
+class MantleApp {
     constructor() {
         this.canvas = null;
         this.api = new API();
@@ -21,7 +21,7 @@ class MovidApp {
     }
 
     async init() {
-        console.log('Initializing Movid GUI 2.0...');
+        console.log('Initializing MANTLE GUI 2.0...');
 
         // Initialize canvas
         this.canvas = new PipelineCanvas(document.getElementById('pipeline-canvas'), this);
@@ -38,7 +38,7 @@ class MovidApp {
         // Start update loop
         this.startUpdateLoop();
 
-        console.log('Movid GUI 2.0 initialized successfully');
+        console.log('MANTLE GUI 2.0 initialized successfully');
     }
 
     async loadModules() {
@@ -557,7 +557,7 @@ class MovidApp {
 
 // Initialize app when DOM is ready
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { window.movidApp = new MovidApp(); });
+    document.addEventListener('DOMContentLoaded', () => { window.mantleApp = new MantleApp(); });
 } else {
-    window.movidApp = new MovidApp();   // handy from the devtools console
+    window.mantleApp = new MantleApp();   // handy from the devtools console
 }

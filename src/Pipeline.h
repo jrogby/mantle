@@ -5,7 +5,7 @@
 #include <string>
 #include "Module.h"
 
-namespace movid {
+namespace mantle {
 
 #define PIPELINE_BOUNDARY "=============================="
 
@@ -66,4 +66,4 @@ class Pipeline : public Module {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

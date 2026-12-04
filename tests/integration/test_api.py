@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Integration tests for Movid API endpoints
+Integration tests for MANTLE API endpoints
 """
 
 import requests
@@ -8,22 +8,22 @@ import json
 import time
 import sys
 import os
-from movid_proc import BASE_URL, ROOT, MovidProcess
+from mantle_proc import BASE_URL, ROOT, MANTLEProcess
 from typing import Dict, List, Optional
 
 
-class MovidAPITest:
+class MANTLEAPITest:
     def __init__(self, base_url: str = BASE_URL):
         self.base_url = base_url
         self.test_results = []
-        self.movid = None
+        self.mantle = None
 
-    def start_movid(self):
-        self.movid = MovidProcess("test_api", [])
-        return self.movid.start()
+    def start_mantle(self):
+        self.mantle = MANTLEProcess("test_api", [])
+        return self.mantle.start()
 
-    def stop_movid(self):
-        self.movid.stop()
+    def stop_mantle(self):
+        self.mantle.stop()
 
     def log_test(self, name: str, passed: bool, message: str = ""):
         status = "✓ PASS" if passed else "✗ FAIL"
@@ -34,7 +34,7 @@ class MovidAPITest:
         self.test_results.append((name, passed, message))
 
     def test_server_running(self) -> bool:
-        """Test if Movid server is responding"""
+        """Test if MANTLE server is responding"""
         try:
             response = requests.get(f"{self.base_url}/factory/list", timeout=2)
             passed = response.status_code == 200
@@ -196,12 +196,12 @@ class MovidAPITest:
     def run_all_tests(self):
         """Run all API tests"""
         print("=" * 60)
-        print("Movid API Integration Tests")
+        print("MANTLE API Integration Tests")
         print("=" * 60)
 
-        # Start Movid automatically
-        if not self.start_movid():
-            print("\n✗ Failed to start Movid daemon")
+        # Start MANTLE automatically
+        if not self.start_mantle():
+            print("\n✗ Failed to start MANTLE daemon")
             return False
 
         try:
@@ -224,10 +224,10 @@ class MovidAPITest:
             return passed == total
 
         finally:
-            # Always stop Movid, even if tests fail
-            self.stop_movid()
+            # Always stop MANTLE, even if tests fail
+            self.stop_mantle()
 
 if __name__ == "__main__":
-    tester = MovidAPITest()
+    tester = MANTLEAPITest()
     success = tester.run_all_tests()
     sys.exit(0 if success else 1)

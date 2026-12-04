@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Movid runner: build (if needed) and start, or run tests. Python via uv.
+# MANTLE runner: build (if needed) and start, or run tests. Python via uv.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BIN=./build/movid
-PORT="${MOVID_PORT:-7500}"
+BIN=./build/mantle
+PORT="${MANTLE_PORT:-7500}"
 
 usage() {
     cat <<USAGE
 Usage: ./run.sh [command]
 
-  run       Build if needed, then start Movid (default)
+  run       Build if needed, then start MANTLE (default)
   build     Build with SCons (pass --clean / --debug through)
   rebuild   Clean + build
   test      Build if needed, run Python integration tests via uv
@@ -19,7 +19,7 @@ Usage: ./run.sh [command]
   lint      clang-tidy over src/ (uses build/compile_commands.json)
   help      Show this help
 
-Env: MOVID_PORT (default 7500)
+Env: MANTLE_PORT (default 7500)
 USAGE
 }
 
@@ -41,7 +41,7 @@ cmd="${1:-run}"; shift || true
 case "$cmd" in
     run)
         ensure_built
-        echo "▶ Movid starting — GUI: http://127.0.0.1:${PORT}/"
+        echo "▶ MANTLE starting — GUI: http://127.0.0.1:${PORT}/"
         exec "$BIN" "$@"
         ;;
     build)   build "$@" ;;

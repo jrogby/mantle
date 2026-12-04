@@ -22,7 +22,7 @@
 #include "ThermalScanModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     ThermalScan, "native",
@@ -268,4 +268,4 @@ void ThermalScanModule::render(cv::Mat &frame, const std::vector<Person> &people
   text(frame, "RANGE 2.5m", cv::Point(rc.x - R, rc.y + R + (int)(12 * unit)), 0.35 * unit, ui_dim, 1);
 }
 
-}  // namespace movid
+}  // namespace mantle

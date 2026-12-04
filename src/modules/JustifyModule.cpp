@@ -7,13 +7,13 @@
 #include "OpenCVCompat.h"  // OpenCV 5.x headers
 #include "JustifyModule.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(Justify, "native",
                "Applies a linear transform to blob positions: X = ma*x + mb*y + dx, Y = mc*x + md*y + dy. Use it to shift, scale, rotate "
                "or flip blob coordinates.");
 
-JustifyModule::JustifyModule() : Module(MO_MODULE_INPUT | MO_MODULE_OUTPUT) {
+JustifyModule::JustifyModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   this->properties["dx"] = new Property(0.0, "Offset added to the transformed X coordinate");
@@ -62,7 +62,7 @@ void JustifyModule::notifyData(DataStream *input) {
     float dx = this->property("dx").asDouble();
     float dy = this->property("dy").asDouble();
 
-    LOGM(MO_INFO, "id=" << (*it)->properties["id"]->asInteger() << " x=" << x << " y=" << y);
+    LOGM(MANTLE_INFO, "id=" << (*it)->properties["id"]->asInteger() << " x=" << x << " y=" << y);
     DataGenericContainer *touch = new DataGenericContainer();
     touch->properties["type"] = new Property((*it)->properties["type"]->asString());
     touch->properties["id"] = new Property((*it)->properties["id"]->asInteger());
@@ -88,4 +88,4 @@ void JustifyModule::update() {
   if((this->input == nullptr) || (this->output == nullptr)) return;
 }
 
-}  // namespace movid
+}  // namespace mantle

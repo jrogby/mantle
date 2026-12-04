@@ -3,7 +3,7 @@
 
 #include "pasync.h"
 
-namespace movid {
+namespace mantle {
 
 class Thread;
 
@@ -25,4 +25,4 @@ class Thread : public pt::thread {
   bool want_quit;
 };
 
-}  // namespace movid
+}  // namespace mantle

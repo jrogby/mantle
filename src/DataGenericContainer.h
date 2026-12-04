@@ -5,7 +5,7 @@
 #include <map>
 #include <vector>
 
-namespace movid {
+namespace mantle {
 
 class Property;
 
@@ -23,4 +23,4 @@ class DataGenericContainer {
 
 typedef std::vector<DataGenericContainer*> DataGenericList;
 
-}  // namespace movid
+}  // namespace mantle

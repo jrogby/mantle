@@ -10,7 +10,7 @@
 #include "libfidtrack/segment.h"
 #include "libfidtrack/fidtrackX.h"
 
-namespace movid {
+namespace mantle {
 
 MODULE_DECLARE(
     FiducialFinder, "native",
@@ -50,7 +50,7 @@ void FiducialFinderModule::clearFiducials() {
 void FiducialFinderModule::allocateBuffers() {
   cv::Mat *src = static_cast<cv::Mat *>(this->input->getData());
   this->output_buffer = new cv::Mat(src->size(), CV_8UC3);
-  LOG(MO_DEBUG, "allocated output buffer for FiducialFinder module.");
+  LOG(MANTLE_DEBUG, "allocated output buffer for FiducialFinder module.");
 
   // first time, initialize fids
   fiducials_data_t *fids = (fiducials_data_t *)this->internal;
@@ -104,7 +104,7 @@ void FiducialFinderModule::applyFilter(cv::Mat &image) {
     // got a valid fiducial ! process...
     valid_fiducials++;
 
-    LOGM(MO_DEBUG, "fid:" << i << " id=" << fdx->id << " pos=" << fdx->x << "," << fdx->y << " angle=" << fdx->angle);
+    LOGM(MANTLE_DEBUG, "fid:" << i << " id=" << fdx->id << " pos=" << fdx->x << "," << fdx->y << " angle=" << fdx->angle);
 
     fiducial = new DataGenericContainer();
     fiducial->properties["implements"] = new Property("fiducial,pos,tracked");
@@ -135,8 +135,8 @@ void FiducialFinderModule::applyFilter(cv::Mat &image) {
     }
   }
 
-  LOGM(MO_DEBUG, "-> Found " << valid_fiducials << " fiducials");
+  LOGM(MANTLE_DEBUG, "-> Found " << valid_fiducials << " fiducials");
   this->output_data->push(&this->fiducials);
 }
 
-}  // namespace movid
+}  // namespace mantle

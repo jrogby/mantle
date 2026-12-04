@@ -2,7 +2,7 @@
 #include "MunkresBlobTrackerModule.h"
 #include "../Log.h"
 
-namespace movid {
+namespace mantle {
 
 #define NORMALIZATION_FACTOR 10000.
 
@@ -63,4 +63,4 @@ void MunkresBlobTrackerModule::trackBlobs() {
   }
 }
 
-}  // namespace movid
+}  // namespace mantle

@@ -2,7 +2,7 @@
 
 #include "FaceFxBase.h"
 
-namespace movid {
+namespace mantle {
 
 /* Fun: the picture as living particles that react to gaze, motion and blinks. See ParticleMirrorModule.cpp. */
 class ParticleMirrorModule : public FaceFxBase {
@@ -27,4 +27,4 @@ class ParticleMirrorModule : public FaceFxBase {
   MODULE_INTERNALS();
 };
 
-}  // namespace movid
+}  // namespace mantle

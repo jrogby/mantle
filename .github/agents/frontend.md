@@ -1,7 +1,7 @@
 # Frontend Developer Agent Instructions
 
 ## Your Mission
-Build and maintain Movid's web GUI - the visual interface for pipeline creation.
+Build and maintain MANTLE's web GUI - the visual interface for pipeline creation.
 
 ## Stack
 - **Pure ES6 modules** - No build tools, no npm bloat
@@ -18,7 +18,7 @@ Build and maintain Movid's web GUI - the visual interface for pipeline creation.
 - Real-time module updates
 
 ### 2. API Integration
-- HTTP endpoints to Movid daemon (port 7500)
+- HTTP endpoints to MANTLE daemon (port 7500)
 - `/factory/list` - Available modules
 - `/pipeline/create` - Create module
 - `/pipeline/connect` - Connect modules
@@ -71,8 +71,8 @@ const data = await response.json();
 ## Testing Your Changes
 
 ```bash
-# Start Movid
-./movid
+# Start MANTLE
+./mantle
 
 # Open browser
 open http://127.0.0.1:7500/gui/index.html

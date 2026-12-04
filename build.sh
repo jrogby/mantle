@@ -1,5 +1,5 @@
 #!/bin/bash
-# Movid Build & Test Script - Idiot-proof edition
+# MANTLE Build & Test Script - Idiot-proof edition
 
 set -e
 
@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
         --clean) CLEAN_BUILD=true; shift ;;
         --test) RUN_TESTS=true; shift ;;
         --help|-h)
-            echo "Movid Build Script"
+            echo "MANTLE Build Script"
             echo "Usage: ./build.sh [--clean] [--debug] [--test] [--help]"
             echo ""
             echo "  --clean   Clean before building"
@@ -33,10 +33,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo -e "${BLUE}═══════════════════════════════════${NC}"
-echo -e "${BLUE}  Movid Build System${NC}"
+echo -e "${BLUE}  MANTLE Build System${NC}"
 echo -e "${BLUE}═══════════════════════════════════${NC}"
 
-[ ! -f "SConstruct" ] && echo -e "${RED}✗ Run from Movid root${NC}" && exit 1
+[ ! -f "SConstruct" ] && echo -e "${RED}✗ Run from MANTLE root${NC}" && exit 1
 
 command -v scons >/dev/null || { echo -e "${RED}✗ SCons not found${NC}"; exit 1; }
 
@@ -49,7 +49,7 @@ fi
 echo -e "${YELLOW}Building ($BUILD_MODE mode)...${NC}"
 if scons mode=$BUILD_MODE; then
     echo -e "${GREEN}✓ Build complete!${NC}"
-    [ ! -x "./build/movid" ] && chmod +x ./build/movid
+    [ ! -x "./build/mantle" ] && chmod +x ./build/mantle
 else
     echo -e "${RED}✗ Build failed${NC}"
     exit 1
@@ -63,5 +63,5 @@ if [ "$RUN_TESTS" = true ]; then
 fi
 
 echo ""
-echo -e "${GREEN}Run: ./build/movid${NC}"
+echo -e "${GREEN}Run: ./build/mantle${NC}"
 echo -e "${GREEN}GUI: http://127.0.0.1:7500/${NC}"
