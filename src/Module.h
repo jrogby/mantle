@@ -356,6 +356,10 @@ class Module {
 	 */
   std::string error_msg;
 
+  /*! \brief Last error shown in the GUI: kept until the module restarts or a property changes */
+  std::string shown_error;
+  std::mutex shown_error_mtx;
+
   /*! \brief Store the thread instance if it's used
 	 */
   Thread *thread;
@@ -448,6 +452,12 @@ class Module {
 	 */
   void setError(const std::string &msg);
 
+ public:
+  /*! \brief Error to show in the GUI ("" if none), see shown_error */
+  std::string errorText();
+  void clearErrorText();
+
+ protected:
   /*! \brief Create a uniq id for the instance of the class
 	 *
 	 * \param base name of the class to use it

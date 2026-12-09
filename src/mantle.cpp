@@ -422,6 +422,8 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
     if(!status.empty()) cJSON_AddStringToObject(mod, "status", status.c_str());
     double progress = module->progress();
     if(progress >= 0) cJSON_AddNumberToObject(mod, "progress", progress);
+    std::string err = module->errorText();
+    if(!err.empty()) cJSON_AddStringToObject(mod, "error", err.c_str());
   }
 
   web_json(req, root);
@@ -770,6 +772,7 @@ void web_pipeline_set(struct evhttp_request *req, void *arg) {
 
     module->property(evhttp_find_header(&headers, "name")).set((const std::string &)evhttp_find_header(&headers, "value"));
     Module::requestRefresh();  // paused: re-run the held frame with the new value
+    module->clearErrorText();  // the change may fix it; the module reports again if not
 
     evhttp_remove_header(&headers, "name");
     evhttp_remove_header(&headers, "value");

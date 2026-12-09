@@ -51,6 +51,7 @@
 #include <assert.h>
 #include <cmath>
 #include <algorithm>
+#include <opencv2/core/utils/logger.hpp>
 #include "EyeTracker2Module.h"
 #include "../Log.h"
 #include "../Utils.h"
@@ -182,7 +183,10 @@ void EyeTracker2Module::loadModels() {
   this->yunet.release();
   this->yunet_size = cv::Size();
   try {
+    // FaceDetectorYN sets a dnn target internally: OpenCV 5 warns about it on every create
+    cv::utils::logging::LogLevel lvl = cv::utils::logging::setLogLevel(cv::utils::logging::LOG_LEVEL_ERROR);
     this->yunet = cv::FaceDetectorYN::create(fm, "", cv::Size(320, 320), 0.6f, 0.3f, 5000);
+    cv::utils::logging::setLogLevel(lvl);
   } catch(cv::Exception &e) {
     this->yunet.release();
     LOGM(MANTLE_WARNING, "unable to load face model " << fm << ": " << e.what());

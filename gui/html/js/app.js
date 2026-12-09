@@ -390,6 +390,15 @@ class MantleApp {
         }
     }
 
+    // one toast per new module error (the node keeps showing it)
+    toastNewErrors(stats) {
+        this.shownErrors = this.shownErrors || {};
+        for (const [id, s] of Object.entries(stats)) {
+            if (s.error && this.shownErrors[id] !== s.error) this.ui.showToast(`${id}: ${s.error}`, 'error');
+            this.shownErrors[id] = s.error || null;
+        }
+    }
+
     async togglePause() {
         try {
             const res = await this.api.pausePipeline('toggle');
@@ -562,6 +571,7 @@ class MantleApp {
                 ]);
                 if (epoch === (this.stateEpoch || 0)) {
                     this.stats = (this.isRunning && res?.stats) ? res.stats : {};
+                    this.toastNewErrors(this.stats);
                     this.ui.updateFPS(this.stats);
                     if (this.ui.lastStatus) this.ui.updateStats(this.ui.lastStatus);
                 }

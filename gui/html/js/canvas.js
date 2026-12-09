@@ -961,8 +961,9 @@ export class PipelineCanvas {
 
         // Node body
         ctx.fillStyle = '#2d2d30';
-        ctx.strokeStyle = isSelected ? '#0078d4' : '#454545';
-        ctx.lineWidth = isSelected ? 3 : 1;
+        const nodeError = this.app.isRunning ? this.app.stats?.[node.id]?.error : null;
+        ctx.strokeStyle = isSelected ? '#0078d4' : nodeError ? '#e5484d' : '#454545';
+        ctx.lineWidth = isSelected || nodeError ? 3 : 1;
         this.roundRect(ctx, node.x, node.y, node.width, node.height, 8, true, true);
 
         ctx.shadowColor = 'transparent';
@@ -986,7 +987,21 @@ export class PipelineCanvas {
         // with a progress bar when the job is finite
         const st = this.app.isRunning ? this.app.stats?.[node.id] : null;
         const hasProgress = st && typeof st.progress === 'number';
-        if (st && (st.total_process_frame > 0 || st.status)) {
+        if (st && st.error) {
+            // an error beats the performance strip: the module is not doing its job
+            ctx.save();
+            ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#f48771';
+            let text = '⚠ ' + st.error;
+            const maxW = node.width - 16;
+            if (ctx.measureText(text).width > maxW) {
+                while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+                text += '…';
+            }
+            ctx.fillText(text, node.x + node.width - 8, node.y + node.height - 24);
+            ctx.restore();
+        } else if (st && (st.total_process_frame > 0 || st.status)) {
             const msv = (st.average_process_time || 0) * 1000;
             const budget = st.average_fps > 0 ? 1000 / st.average_fps : 33.3;
             const share = hasProgress ? Math.min(1, st.progress) : Math.min(1, msv / budget);

@@ -388,6 +388,7 @@ void _thread_process(Thread *thread) {
 }
 
 void Module::start() {
+  this->clearErrorText();
   this->use_thread = this->property("use_thread").asBool();
   // fresh statistics for every run (no stale averages from the previous run)
   memset(&this->stats, 0, sizeof(mo_module_stats_t));
@@ -513,6 +514,18 @@ bool Module::haveError() { return this->is_error; }
 void Module::setError(const std::string &msg) {
   this->error_msg = msg;
   this->is_error = true;
+  std::lock_guard<std::mutex> lk(this->shown_error_mtx);
+  this->shown_error = msg;
+}
+
+std::string Module::errorText() {
+  std::lock_guard<std::mutex> lk(this->shown_error_mtx);
+  return this->shown_error;
+}
+
+void Module::clearErrorText() {
+  std::lock_guard<std::mutex> lk(this->shown_error_mtx);
+  this->shown_error.clear();
 }
 
 std::string Module::getLastError() {

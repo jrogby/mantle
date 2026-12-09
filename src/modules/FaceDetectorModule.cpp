@@ -29,6 +29,7 @@
 #include <cmath>
 #include "FaceDetectorModule.h"
 #include "FaceUtils.h"
+#include <opencv2/core/utils/logger.hpp>
 #include <opencv2/dnn.hpp>
 #include "../Log.h"
 
@@ -176,8 +177,11 @@ void FaceDetectorModule::loadModel() {
     LOGM(MANTLE_WARNING, "YuNet with backend " << backend << " failed (" << this->net.error() << "): using OpenCV");
   }
   try {
+    // FaceDetectorYN sets a dnn target internally: OpenCV 5 warns about it on every create
+    cv::utils::logging::LogLevel lvl = cv::utils::logging::setLogLevel(cv::utils::logging::LOG_LEVEL_ERROR);
     this->detector = cv::FaceDetectorYN::create(model, "", cv::Size(320, 320), (float)this->property("score_threshold").asDouble(),
                                                 (float)this->property("nms_threshold").asDouble(), 5000);
+    cv::utils::logging::setLogLevel(lvl);
     if(backend.compare(0, 6, "opencl") == 0 || backend.compare(0, 4, "cuda") == 0)
       LOGM(MANTLE_WARNING, "backend " << backend << " not applied to cv::FaceDetectorYN: running on CPU");
   } catch(cv::Exception &e) {

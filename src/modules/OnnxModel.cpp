@@ -61,6 +61,14 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
   const std::string path = Utils::resolvePath(path_in);
   this->release();
   this->err.clear();
+  std::error_code fec;
+  if(!std::filesystem::is_regular_file(path, fec)) {
+    // checked up front: the engines' own messages for this are cryptic
+    this->err = "file not found (scripts/download-models.sh fetches the standard models)";
+    LOG(MANTLE_ERROR, "unable to load " << path << ": " << this->err);
+    return false;
+  }
+  std::string ort_err;  // ONNX Runtime's reason, if it failed before the OpenCV fallback
   std::unique_ptr<Impl> im(new Impl());
   std::string backend = backend_in.empty() ? "auto" : backend_in;
 
@@ -126,6 +134,7 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
         LOG(MANTLE_ERROR, "unable to load " << path << " with ONNX Runtime: " << e.what());
         return false;
       }
+      ort_err = e.what();
       LOG(MANTLE_WARNING, "ONNX Runtime failed on " << path << " (" << e.what() << "): trying OpenCV dnn");
     }
   }
@@ -153,7 +162,8 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
     LOG(MANTLE_INFO, "loaded " << path << " with " << this->engine_name);
     return true;
   } catch(std::exception &e) {
-    this->err = e.what();
+    // both engines failed: ONNX Runtime's message is the clearer one
+    this->err = ort_err.empty() ? e.what() : ort_err;
     LOG(MANTLE_ERROR, "unable to load " << path << ": " << e.what());
   }
   return false;

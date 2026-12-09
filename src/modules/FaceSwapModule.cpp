@@ -34,6 +34,7 @@
 #include <assert.h>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/core/utils/logger.hpp>
 #include <opencv2/objdetect/face.hpp>
@@ -272,9 +273,15 @@ void FaceSwapModule::loadSourceImage() {
   this->source_latent.release();
   std::string file = this->property("source_image").asString();
   if(file.empty()) return;
-  cv::Mat img = cv::imread(Utils::resolvePath(file));
+  std::string resolved = Utils::resolvePath(file);
+  std::error_code ec;
+  if(!std::filesystem::is_regular_file(resolved, ec)) {
+    this->setError("source_image not found: " + file);
+    return;
+  }
+  cv::Mat img = cv::imread(resolved);
   if(img.empty()) {
-    this->setError("Unable to read source_image " + file);
+    this->setError("source_image is not a readable image: " + file);
     return;
   }
   cv::Mat det;
