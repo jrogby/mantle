@@ -62,7 +62,10 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
       1, &this->output_mask,
       new DataStreamInfo("mask", "cv::Mat", "Face mask (1-channel 8-bit, frame size, soft edges) - connect to FaceRestore 'mask'"));
 
-  this->properties["mask_type"] = new Property("box+occlusion", "Which masks to combine");
+  this->properties["mask_type"] =
+      new Property("box+occlusion",
+                   "Which masks to combine. Speed: box is almost free; occlusion runs a model on each face (fast, but one more model "
+                   "competing for the GPU/Neural Engine)");
   this->properties["mask_type"]->setChoices("box;occlusion;box+occlusion");
   this->properties["preset"] = new Property(
       "occluder", "Occlusion model: finds what covers the face (hands, hair, glasses) so it is kept. custom: your own ONNX file");

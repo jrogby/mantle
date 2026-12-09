@@ -73,10 +73,11 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
   this->declareInput(2, &this->input_mask,
                      new DataStreamInfo("mask", "cv::Mat", "Optional FaceMask 'mask' (1-channel, frame size): restore only where set"));
 
-  this->properties["preset"] =
-      new Property("gfpgan_1.4",
-                   "Restoration model. gpen_256: fast (256 px), least flicker. gfpgan_1.4: 512 px, very close to the original face. "
-                   "codeformer: 512 px, slowest, adjustable with fidelity. custom: your own ONNX file");
+  this->properties["preset"] = new Property(
+      "gfpgan_1.4",
+      "Restoration model. gpen_256: fast (256 px), least flicker. gfpgan_1.4: 512 px, very close to the original face. "
+      "codeformer: 512 px, slowest, adjustable with fidelity. custom: your own ONNX file. Speed (swap + mask + restore, M3 Max): "
+      "gpen_256 ~17-20 fps, gfpgan_1.4 ~10 fps, codeformer ~6 fps");
   this->properties["preset"]->setChoices("gfpgan_1.4;codeformer;gpen_256;custom");
   this->properties["model"] =
       new Property(PRESETS[0].model, "Your ONNX restoration model (image 1x3xNxN in and out); describe its input under Custom model input");
@@ -95,8 +96,9 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
   this->properties["template"]->setChoices(templateChoices());
   this->properties["input_name"] = new Property("", "Name of the image input (empty = first input)");
   this->properties["fidelity_input"] = new Property("", "Name of a scalar fidelity input, e.g. CodeFormer 'weight' (empty = none)");
-  this->properties["fidelity"] = new Property(
-      0.7, "Restoration strength, for models that take one (CodeFormer): 0 = strongest restoration, 1 = closest to the input face");
+  this->properties["fidelity"] = new Property(0.7,
+                                              "Restoration strength, for models that take one (CodeFormer): 0 = strongest restoration, 1 = "
+                                              "closest to the input face. Speed: no cost");
   this->properties["fidelity"]->setMin(0);
   this->properties["fidelity"]->setMax(1);
   this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
@@ -107,7 +109,8 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
   for(int i = 0; i < 3; i++) this->properties[reload[i]]->addCallback(fr_model_changed, this);
   this->properties["preset"]->addCallback(fr_preset_changed, this);
 
-  this->properties["blend"] = new Property(1.0, "Mix of restored face over the original (0 = original, 1 = fully restored)");
+  this->properties["blend"] =
+      new Property(1.0, "Mix of restored face over the original (0 = original, 1 = fully restored). Speed: no cost (the model still runs)");
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
   this->properties["feather"] =
@@ -119,10 +122,11 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
       1,
       "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
       "result at the face's new position in between (the face then lags expressions and head turns). 1 = every frame: "
-      "keep 1 for video files and recordings");
+      "keep 1 for video files and recordings. Speed: the model runs 1/N as often");
   this->properties["interval"]->setMin(1);
   this->properties["interval"]->setMax(300);
-  this->properties["max_faces"] = new Property(2, "Restore at most this many faces per frame (largest first)");
+  this->properties["max_faces"] =
+      new Property(2, "Restore at most this many faces per frame (largest first). Speed: each face runs the model once");
   this->properties["max_faces"]->setMin(1);
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
