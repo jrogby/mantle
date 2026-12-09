@@ -1362,3 +1362,27 @@ body {
     font-size: 0.75rem;
     line-height: 1.35;
 }
+
+/* property help, shown after hovering a setting */
+.prop-tooltip {
+    position: fixed;
+    z-index: 1000;
+    max-width: 320px;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+
+.prop-tooltip[hidden] {
+    display: none;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}

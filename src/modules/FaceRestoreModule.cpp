@@ -88,7 +88,10 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
   this->properties["color_order"] = new Property("rgb", "Channel order the model expects");
   this->properties["color_order"]->setChoices("rgb;bgr");
   this->properties["template"] =
-      new Property("ffhq", "Face crop layout the model was trained on (ffhq: GFPGAN/CodeFormer/GPEN-512, arcface_128: GPEN-256)");
+      new Property("ffhq",
+                   "How the face is cut out for the model (where eyes, nose and mouth land in the square). Each model was trained on one: "
+                   "ffhq for GFPGAN and CodeFormer, arcface_128 for GPEN-256. Another layout shows the model more or less of the face: "
+                   "it can reduce flicker but adds artefacts. Picking a model sets its own layout");
   this->properties["template"]->setChoices(templateChoices());
   this->properties["input_name"] = new Property("", "Name of the image input (empty = first input)");
   this->properties["fidelity_input"] = new Property("", "Name of a scalar fidelity input, e.g. CodeFormer 'weight' (empty = none)");

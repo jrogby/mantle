@@ -92,8 +92,7 @@ export class PropertyEditor {
                 const open = folded.includes(g) ? this.openGroups.has(g) : !this.openGroups.has('-' + g);
                 const help = PropertyEditor.GROUP_HELP[g];
                 html += `<details class="prop-group" data-group="${this.escape(g)}"${open ? ' open' : ''}>
-                    <summary>${this.escape(g || 'General')}<span class="group-sub"></span></summary>
-                    ${help ? `<small class="group-help">${this.escape(help)}</small>` : ''}`;
+                    <summary${help ? ` data-help="${this.escape(help)}"` : ''}>${this.escape(g || 'General')}<span class="group-sub"></span></summary>`;
             }
             groups.get(g).forEach(key => { html += this.renderField(node, key, props[key], values); });
             if (sectioned) html += `</details>`;
@@ -113,6 +112,7 @@ export class PropertyEditor {
             });
         });
         this.applyVisibility();
+        this.setupTooltips();
         this.panel.querySelectorAll('[data-reset]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -124,6 +124,41 @@ export class PropertyEditor {
             if (confirm(`Reset every setting of ${node.id} to its default?`)) this.reset(null);
         });
         this.setupEventListeners();
+    }
+
+    // help texts: shown after hovering a setting for a moment, not always on screen
+    setupTooltips() {
+        if (!this.tooltip) {
+            this.tooltip = document.createElement('div');
+            this.tooltip.className = 'prop-tooltip';
+            this.tooltip.hidden = true;
+            document.body.appendChild(this.tooltip);
+        }
+        const tip = this.tooltip;
+        const hide = () => { clearTimeout(this.tipTimer); tip.hidden = true; };
+        this.panel.querySelectorAll('[data-help]').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                clearTimeout(this.tipTimer);
+                this.tipTimer = setTimeout(() => {
+                    tip.textContent = el.dataset.help;
+                    tip.hidden = false;
+                    // beside the panel (over the canvas), level with the setting; kept on screen
+                    const r = el.getBoundingClientRect(), p = this.panel.getBoundingClientRect();
+                    const w = tip.offsetWidth, h = tip.offsetHeight;
+                    let left = p.right + 10;
+                    if (left + w > window.innerWidth - 8) left = Math.max(8, p.left - w - 10);
+                    const top = Math.min(Math.max(8, r.top), window.innerHeight - h - 8);
+                    tip.style.left = `${left}px`;
+                    tip.style.top = `${top}px`;
+                }, 1200);
+            });
+            el.addEventListener('mouseleave', hide);
+            el.addEventListener('mousedown', hide);
+        });
+        if (!this.scrollHooked) {
+            this.scrollHooked = true;
+            this.panel.addEventListener('scroll', hide, { passive: true });
+        }
     }
 
     // show_if: "key=value", "key!=value", "key~text" (contains), against current values
@@ -223,7 +258,7 @@ export class PropertyEditor {
             // server sends choices as "a;b;c"; render those as a dropdown
             const type = (typeof info.choices === 'string' && info.choices.length) ? 'choice' : (info.type || 'string');
 
-            html += `<div class="form-group" data-prop="${key}">`;
+            html += `<div class="form-group" data-prop="${key}"${info.description ? ` data-help="${this.escape(info.description)}"` : ''}>`;
             const changed = this.differs(value, info);
             html += `<label for="prop-${key}">${this.formatLabel(key, node)}<span class="prop-status" data-status="${key}"></span>`
                 + (info.default !== undefined ? `<button type="button" class="prop-reset" data-reset="${key}" title="Reset to default: ${this.escape(this.showValue(info.default, info))}"${changed ? '' : ' hidden'}>↺</button>` : '')
@@ -257,9 +292,7 @@ export class PropertyEditor {
                     html += this.renderStringInput(key, value, info);
             }
 
-            if (info.description) {
-                html += `<small class="form-help">${this.escape(info.description)}</small>`;
-            }
+            // the description is a tooltip (hover ~1 s), see setupTooltips
 
             // Add warning for critical file properties
             if ((key === 'filename' || key === 'file' || key === 'path') && (!value || value === '')) {
@@ -427,6 +460,7 @@ export class PropertyEditor {
         // face modules: 'preset' picks the model, 'model' is its file
         const infos = node?.propertiesInfos || {};
         if (infos.model && (infos.preset || infos.detector)) Object.assign(labels, { preset: 'Model', detector: 'Model', model: 'Model file' });
+        if (infos.template) labels.template = 'Face crop layout';
         if (labels[key]) return labels[key];
         // Convert snake_case or camelCase to Title Case
         return key

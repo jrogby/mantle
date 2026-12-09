@@ -84,7 +84,8 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
   this->properties["backend"]->addCallback(fm_model_changed, this);
   this->properties["preset"]->addCallback(fm_preset_changed, this);
 
-  this->properties["template"] = new Property("ffhq", "Face crop layout; use the same as FaceRestore so box masks match");
+  this->properties["template"] = new Property(
+      "ffhq", "How the face is cut out (where eyes, nose and mouth land in the square): use the same as FaceRestore so box masks match");
   this->properties["template"]->setChoices(templateChoices());
   this->properties["box_padding"] = new Property(0.0, "Box mask: shrink the crop by this fraction on every side");
   this->properties["box_blur"] = new Property(0.3, "Box mask: edge softness (fraction of half the crop)");
