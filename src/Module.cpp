@@ -272,6 +272,19 @@ void Module::statsEndUpdate() {
 
 std::string Module::statusText() { return ""; }
 
+std::string Module::infoText() {
+  std::string out;
+  for(const char *key : {"preset", "detector", "model", "backend"}) {
+    auto it = this->properties.find(key);
+    if(it == this->properties.end()) continue;
+    std::string v = it->second->asString();
+    if(std::string(key) == "model") v = v.substr(v.find_last_of('/') + 1);  // file name only
+    if(v.empty() || out.find(v) != std::string::npos) continue;             // e.g. preset == model
+    out += (out.empty() ? "" : " \u00b7 ") + v;
+  }
+  return out;
+}
+
 double Module::processTime() { return this->stats.average_process_time; }
 
 double Module::progress() { return -1; }

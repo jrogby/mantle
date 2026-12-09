@@ -44,6 +44,7 @@ void Factory::init() {
   REGISTER_MODULE(ImageDisplay);
   REGISTER_MODULE(VideoWriter);
   REGISTER_MODULE(Invert);
+  REGISTER_MODULE(InfoOverlay);
   REGISTER_MODULE(GpuTransform);
   REGISTER_MODULE(ProxyComposite);
   REGISTER_MODULE(Justify);

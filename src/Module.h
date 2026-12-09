@@ -221,6 +221,10 @@ class Module {
   /*! \brief Short live status shown in the GUI (e.g. recording progress); empty = none */
   virtual std::string statusText();
 
+  /*! \brief One line on what the module runs (model, engine), for InfoOverlay.
+	 * Default: its preset/detector/model/backend properties, where present */
+  virtual std::string infoText();
+
   /*! \brief Average processing time per frame in seconds, as shown in the GUI.
 	 * Modules doing their work outside update() (e.g. on a worker thread) override it */
   virtual double processTime();

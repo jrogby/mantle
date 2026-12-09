@@ -596,4 +596,10 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
   *this->output_buffer = out;
 }
 
+std::string FaceDetectorModule::infoText() {
+  std::string eng = (this->net.engine().empty() ? std::string(this->detector.empty() ? "" : "opencv") : this->net.engine());
+  std::string base = Module::infoText();
+  return eng.empty() ? base : base + " \u00b7 " + eng;
+}
+
 }  // namespace mantle

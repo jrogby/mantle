@@ -13,7 +13,7 @@ export const MODULE_GROUPS = [
     ['Face & eye tracking', ['FaceDetector', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap']],
     ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
-    ['Output', ['ImageDisplay', 'VideoWriter', 'Dump']],
+    ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
     ['Network (TUIO)', ['Tuio', 'Tuio2']],
 ];
 
@@ -27,6 +27,7 @@ export const MODULE_SUMMARIES = {
     GrayScale: 'Converts color to 8-bit grayscale',
     Hsv: 'Keeps pixels within an HSV color range (binary mask)',
     Invert: 'Inverts brightness: dark becomes bright',
+    InfoOverlay: 'Draws a label + running modules, models, engines on the image',
     GpuTransform: 'Crop, rotate, flip, resize on the GPU (no copies)',
     ProxyComposite: 'Puts a processed proxy back into the full-res frame',
     EqualizeHist: 'Boosts contrast by equalizing the histogram',

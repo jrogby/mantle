@@ -11,6 +11,7 @@ namespace mantle {
  */
 class FaceMaskModule : public FaceFxBase {
  public:
+  virtual std::string infoText();
   FaceMaskModule();
   virtual ~FaceMaskModule();
   virtual void stop();

@@ -15,6 +15,7 @@ namespace mantle {
  */
 class FaceDetectorModule : public ImageFilterModule {
  public:
+  virtual std::string infoText();
   FaceDetectorModule();
   virtual ~FaceDetectorModule();
   virtual void stop();

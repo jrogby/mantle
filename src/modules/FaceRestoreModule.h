@@ -12,6 +12,7 @@ namespace mantle {
  */
 class FaceRestoreModule : public FaceFxBase {
  public:
+  virtual std::string infoText();
   FaceRestoreModule();
   virtual ~FaceRestoreModule();
   virtual void stop();

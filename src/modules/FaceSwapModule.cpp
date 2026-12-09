@@ -462,4 +462,10 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   }
 }
 
+std::string FaceSwapModule::infoText() {
+  std::string eng = this->swapper.engine() + (this->recognizer.engine().empty() ? "" : " + rec " + this->recognizer.engine());
+  std::string base = Module::infoText();
+  return eng.empty() ? base : base + " \u00b7 " + eng;
+}
+
 }  // namespace mantle

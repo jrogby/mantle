@@ -271,4 +271,10 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   }
 }
 
+std::string FaceRestoreModule::infoText() {
+  std::string eng = this->net.engine();
+  std::string base = Module::infoText();
+  return eng.empty() ? base : base + " \u00b7 " + eng;
+}
+
 }  // namespace mantle

@@ -231,4 +231,10 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   f32.convertTo(frame, CV_8UC3);
 }
 
+std::string FaceMaskModule::infoText() {
+  std::string eng = this->net.engine();
+  std::string base = Module::infoText();
+  return eng.empty() ? base : base + " \u00b7 " + eng;
+}
+
 }  // namespace mantle
