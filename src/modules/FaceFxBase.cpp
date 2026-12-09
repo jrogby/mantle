@@ -33,6 +33,9 @@ FaceFxBase::~FaceFxBase() {}
 
 void FaceFxBase::stop() {
   ImageFilterModule::stop();
+  this->lock();
+  this->in_people.clear();
+  this->unlock();
   this->particles.clear();
   this->last_tick = 0;
 }
@@ -46,8 +49,9 @@ void FaceFxBase::notifyData(DataStream *input) {
   }
   // copy now: the producer reuses its list next frame (called under our module lock)
   std::vector<Person> people;
-  readPeople(input, people);
-  this->in_people.swap(people);
+  long seq = 0;
+  readPeople(input, people, &seq);
+  this->in_people.add(seq, people);
   this->in_age = 0;
 }
 
@@ -60,7 +64,9 @@ void FaceFxBase::applyFilter(cv::Mat &image) {
 
   // people from the data input (written by notifyData under our module lock)
   this->lock();
-  std::vector<Person> people = this->in_people;
+  std::vector<Person> people;
+  long off = 0;
+  this->in_people.pick(this->input_seq, people, &off);
   bool fresh = this->in_age++ < 15;  // drop data that stopped arriving
   this->unlock();
   if(!fresh) people.clear();
@@ -320,9 +326,10 @@ void FaceFxBase::pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat
   res.convertTo(dst, CV_8UC3);
 }
 
-void FaceFxBase::readPeople(DataStream *input, std::vector<Person> &people) {
+void FaceFxBase::readPeople(DataStream *input, std::vector<Person> &people, long *seq) {
   people.clear();
   input->lock();
+  if(seq) *seq = input->getSeq();
   DataGenericList *list = static_cast<DataGenericList *>(input->getData());
   if(list) {
     for(size_t i = 0; i < list->size(); i++) {

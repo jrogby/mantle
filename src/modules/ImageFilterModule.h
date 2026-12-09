@@ -35,6 +35,7 @@ class ImageFilterModule : public Module {
   DataStream *output;
   DataStream *output_dispatcher;
   cv::Mat *output_buffer;
+  long input_seq = 0;  // frame number of the image being filtered (0 = unknown)
 
   virtual void applyFilter(cv::Mat &image) = 0;
   virtual void allocateBuffers();

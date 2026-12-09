@@ -168,7 +168,7 @@ FaceSwapModule::~FaceSwapModule() {}
 void FaceSwapModule::stop() {
   FaceFxBase::stop();
   this->targets.clear();
-  this->in_mask.release();
+  this->in_mask.clear();
   this->src_frame.release();
   this->src_people.clear();
   this->src_embedding.release();
@@ -215,7 +215,7 @@ void FaceSwapModule::notifyData(DataStream *input) {
       fresh = m->clone();
     else
       cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
-    this->in_mask = fresh;
+    this->in_mask.add(input->getSeq(), fresh);
     this->in_mask_age = 0;
   }
   input->unlock();
@@ -404,8 +404,8 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
 
   cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size())
-    frame_mask = this->in_mask;  // shared: notifyData never writes into it
+  if(this->in_mask_age++ < 15 && this->in_mask.pick(this->input_seq, frame_mask) && frame_mask.size() != frame.size())
+    frame_mask.release();  // shared: notifyData never writes into it
   this->unlock();
 
   std::vector<const Person *> order;

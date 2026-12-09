@@ -63,7 +63,7 @@ class FaceSwapModule : public FaceFxBase {
   int src_age;                     // frames since the source frame arrived
   int src_frames;                  // frames since the identity was last refreshed
   cv::Mat src_embedding;           // smoothed, normalized
-  cv::Mat in_mask;
+  BySeq<cv::Mat> in_mask;          // frame masks from input 2 (8UC1) by frame number
   int in_mask_age;
 
   MODULE_INTERNALS();

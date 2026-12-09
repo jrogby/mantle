@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <vector>
 #include <map>
 #include "../DataGenericContainer.h"
@@ -87,7 +88,32 @@ class FaceFxBase : public ImageFilterModule {
   static cv::Mat featherMask(int N, double feather);
   // Parse a face/gaze list stream (FaceDetector 'faces' ...) into people with
   // NORMALIZED coordinates (0..1); scale with toPixels(). Locks the stream.
-  static void readPeople(DataStream *input, std::vector<Person> &people);
+  static void readPeople(DataStream *input, std::vector<Person> &people, long *seq = nullptr);
+
+  // Data from side inputs (faces, masks) kept by frame number, so the image of
+  // frame N is paired with the data of frame N, not with whatever arrived last
+  // (a slow module on its own thread would paste faces a frame off: ghosting).
+  template <class T>
+  struct BySeq {
+    std::deque<std::pair<long, T> > items;
+    void add(long seq, const T &v) {
+      items.push_back(std::make_pair(seq, v));
+      while(items.size() > 16) items.pop_front();
+    }
+    // the item for frame 'seq'; else the newest before it; else the oldest.
+    // off = frames between the item and 'seq'. False if empty
+    bool pick(long seq, T &out, long *off = nullptr) const {
+      if(items.empty()) return false;
+      const std::pair<long, T> *best = nullptr;
+      for(const auto &it : items)
+        if(it.first <= seq && (best == nullptr || it.first >= best->first)) best = &it;
+      if(best == nullptr) best = &items.front();
+      out = best->second;
+      if(off) *off = seq - best->first;
+      return true;
+    }
+    void clear() { items.clear(); }
+  };
   static void toPixels(Person &p, float W, float H);
   static cv::Scalar sc(const cv::Vec3f &c, float k = 1.f) { return cv::Scalar(c[0] * k, c[1] * k, c[2] * k); }
 
@@ -107,7 +133,7 @@ class FaceFxBase : public ImageFilterModule {
   void drawDebug(cv::Mat &frame);
 
   DataStream *input_data;
-  std::vector<Person> in_people;
+  BySeq<std::vector<Person> > in_people;
   int in_age;
   int64 last_tick;
   double time_s;

@@ -112,6 +112,7 @@ void ImageFilterModule::update() {
     // duplicate the image, and release as fast as we can the input lock.
     cv::Mat* src = static_cast<cv::Mat*>(in->getData());
     src_copy = src->clone();
+    this->input_seq = in->getSeq();
     in->unlock();
     this->inputsCopied();  // upstream may produce the next frame now
 

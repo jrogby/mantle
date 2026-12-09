@@ -140,7 +140,7 @@ FaceRestoreModule::~FaceRestoreModule() {}
 void FaceRestoreModule::stop() {
   FaceFxBase::stop();
   this->cache.clear();
-  this->in_mask.release();
+  this->in_mask.clear();
 }
 
 void FaceRestoreModule::applyPreset() {
@@ -177,7 +177,7 @@ void FaceRestoreModule::notifyData(DataStream *input) {
       fresh = m->clone();
     else
       cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
-    this->in_mask = fresh;
+    this->in_mask.add(input->getSeq(), fresh);
     this->in_mask_age = 0;
   }
   input->unlock();
@@ -288,8 +288,8 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   // optional occlusion mask from input 2 (dropped when stale or another size)
   cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size())
-    frame_mask = this->in_mask;  // shared: notifyData never writes into it
+  if(this->in_mask_age++ < 15 && this->in_mask.pick(this->input_seq, frame_mask) && frame_mask.size() != frame.size())
+    frame_mask.release();  // shared: notifyData never writes into it
   this->unlock();
 
   // largest faces first

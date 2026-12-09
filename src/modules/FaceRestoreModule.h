@@ -44,7 +44,7 @@ class FaceRestoreModule : public FaceFxBase {
   int paste_mask_size;
 
   DataStream *input_mask;
-  cv::Mat in_mask;  // last frame mask from input 2 (8UC1), copied in notifyData
+  BySeq<cv::Mat> in_mask;  // frame masks from input 2 (8UC1) by frame number, copied in notifyData
   int in_mask_age;
 
   MODULE_INTERNALS();
