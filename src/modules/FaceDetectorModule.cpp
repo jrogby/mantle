@@ -123,10 +123,10 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
 
   this->properties["smoothing"] = new Property(0.4, "0 = raw boxes, 0.9 = very smooth");
   this->properties["landmark_smoothing"] =
-      new Property(0.0,
+      new Property(0.5,
                    "Steadies the landmarks the face modules align with (One-Euro filter): strong smoothing while the head is still, little "
                    "while it moves, so jitter goes without much lag. Reduces flicker of swapped/restored faces, mostly around the eyes. "
-                   "0 = raw landmarks of each frame");
+                   "0 = raw landmarks of each frame, 1 = strongest");
   this->properties["max_missed"] = new Property(5, "Frames a lost face keeps its ID (not reported while missing)");
   this->properties["max_missed"]->setMin(0);
   this->properties["max_missed"]->setMax(60);

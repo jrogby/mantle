@@ -62,9 +62,13 @@ data/models/*.part
 # User save slots (GUI)
 presets/slots/
 
-# Your own face image for presets/swap-video.txt
-media/source-face.jpg
 __pycache__/
 dist/
-media/test-*.mp4
 
+# media/: only the shipped samples; your own clips and face images
+# (e.g. media/source-face.jpg for presets/swap-video.txt) stay local
+media/*
+!media/blob.avi
+!media/fidtest1.jpg
+!media/fidtest2.jpg
+!media/target-1080p.mp4
