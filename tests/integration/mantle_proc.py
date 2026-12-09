@@ -1,6 +1,7 @@
 """Start/stop a mantle instance for the integration tests."""
 
 import os
+import socket
 import subprocess
 import time
 
@@ -9,7 +10,16 @@ import requests
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MANTLE_PATH = os.path.join(ROOT, "build", "mantle")
 LOG_DIR = os.path.join(ROOT, "build", "test-logs")
-PORT = 7500
+
+
+def _free_port() -> int:
+    # not 7500: a mantle the developer is running there would answer the tests
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+PORT = int(os.environ.get("MANTLE_TEST_PORT", 0)) or _free_port()
 BASE_URL = f"http://127.0.0.1:{PORT}"
 
 
