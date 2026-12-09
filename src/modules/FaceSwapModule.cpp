@@ -76,7 +76,7 @@ static const SwapPreset PRESETS[] = {
 static const int SWAP_SIZE = 128;  // inswapper in/out
 static const int ARC_SIZE = 112;   // ArcFace input
 
-FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feather", "interval"}) {
+FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feather", "color_match", "interval"}) {
   MODULE_INIT();
   this->model_loaded = false;
   this->source_dirty = true;
@@ -138,6 +138,13 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
                    "Soft edge of the pasted face square, as a fraction of its size. Without a FaceMask on the 'mask' input this is "
                    "the only blending between the new face and the frame: raise it if the square's edge shows. With a FaceMask, "
                    "the mask shapes the face and this only softens the square's outer edge");
+  this->properties["color_match"] =
+      new Property(1.0,
+                   "Match the swapped face's colour and brightness to the original face (LAB mean and contrast of the face centre, "
+                   "smoothed over frames). Removes seams on cheeks and forehead when the source face has another skin tone or "
+                   "light. 0 = off, 1 = full match");
+  this->properties["color_match"]->setMin(0);
+  this->properties["color_match"]->setMax(1);
   this->properties["interval"] = new Property(
       1,
       "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
@@ -151,7 +158,7 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
   this->setPropertyGroup("Model", {"backend", "preset", "model", "recognizer"});
-  this->setPropertyGroup("Model settings", {"blend", "feather", "interval"});
+  this->setPropertyGroup("Model settings", {"blend", "feather", "color_match", "interval"});
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->setPropertyGroup("Internal", {"model_info"});
@@ -480,7 +487,14 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       } else if(this->debugOn()) {
         this->debugFace(p, M, SWAP_SIZE, DEBUG_REUSED, "reused " + std::to_string(tg.frames) + "/" + std::to_string(interval));
       }
-      pasteAligned(frame, tg.face, M, this->paste_mask, blend, frame_mask);
+      cv::Mat face = tg.face;
+      double cm = this->property("color_match").asDouble();
+      if(cm > 0) {
+        cv::Mat orig;
+        cv::warpAffine(frame, orig, M, cv::Size(SWAP_SIZE, SWAP_SIZE), cv::INTER_LINEAR, cv::BORDER_REFLECT);
+        face = this->colorMatch(tg.face, orig, tg, std::min(1.0, cm));
+      }
+      pasteAligned(frame, face, M, this->paste_mask, blend, frame_mask);
     }
   } catch(std::exception &e) {
     LOGM(MANTLE_ERROR, "face swap failed: " << e.what());
@@ -495,6 +509,48 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     else
       ++it;
   }
+}
+
+// Shift the swapped face's LAB mean and contrast to the original face's,
+// measured on the face centre (skin, not hair or background). The correction
+// is smoothed per face so lighting changes do not flicker.
+cv::Mat FaceSwapModule::colorMatch(const cv::Mat &face, const cv::Mat &orig, Target &tg, double strength) {
+  if(this->cm_weight.empty()) {
+    this->cm_weight = cv::Mat::zeros(SWAP_SIZE, SWAP_SIZE, CV_8U);
+    cv::ellipse(this->cm_weight, cv::Point(SWAP_SIZE / 2, SWAP_SIZE * 37 / 64), cv::Size(SWAP_SIZE * 5 / 16, SWAP_SIZE * 3 / 8), 0, 0,
+                360, cv::Scalar(255), cv::FILLED);
+  }
+  cv::Mat flab, olab;
+  cv::cvtColor(face, flab, cv::COLOR_BGR2Lab);
+  cv::cvtColor(orig, olab, cv::COLOR_BGR2Lab);
+  cv::Scalar fm, fs, om, os;
+  cv::meanStdDev(flab, fm, fs, this->cm_weight);
+  cv::meanStdDev(olab, om, os, this->cm_weight);
+  cv::Scalar scale, shift;
+  for(int c = 0; c < 3; c++) {
+    double k = fs[c] > 1 ? std::min(2.0, std::max(0.5, os[c] / fs[c])) : 1.0;
+    k = 1 + (k - 1) * strength;
+    scale[c] = k;
+    shift[c] = (fm[c] + (om[c] - fm[c]) * strength) - fm[c] * k;  // out = in * k + shift
+  }
+  if(!tg.cm_valid) {
+    tg.cm_scale = scale;
+    tg.cm_shift = shift;
+    tg.cm_valid = true;
+  } else {
+    const double a = 0.3;  // smoothing: share of the new frame
+    for(int c = 0; c < 3; c++) {
+      tg.cm_scale[c] += (scale[c] - tg.cm_scale[c]) * a;
+      tg.cm_shift[c] += (shift[c] - tg.cm_shift[c]) * a;
+    }
+  }
+  std::vector<cv::Mat> ch;
+  cv::split(flab, ch);
+  for(int c = 0; c < 3; c++) ch[c].convertTo(ch[c], CV_8U, tg.cm_scale[c], tg.cm_shift[c]);
+  cv::Mat out;
+  cv::merge(ch, flab);
+  cv::cvtColor(flab, out, cv::COLOR_Lab2BGR);
+  return out;
 }
 
 std::string FaceSwapModule::infoText() {

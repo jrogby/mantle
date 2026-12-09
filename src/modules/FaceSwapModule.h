@@ -32,6 +32,8 @@ class FaceSwapModule : public FaceFxBase {
     int frames = 0;      // frames since the face was last swapped
     int emb_frames = 0;  // frames since the embedding was computed
     int seen = 0;
+    cv::Scalar cm_shift, cm_scale;  // colour match (LAB), smoothed over frames
+    bool cm_valid = false;
   };
 
   virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t);
@@ -51,6 +53,8 @@ class FaceSwapModule : public FaceFxBase {
   int frame_no;
   std::map<int, Target> targets;
   cv::Mat paste_mask;
+  cv::Mat cm_weight;  // face-centre region (aligned space) the colour stats are taken from
+  cv::Mat colorMatch(const cv::Mat &face, const cv::Mat &orig, Target &tg, double strength);
   int paste_mask_key;
 
   void updateLiveSource();  // source = input
