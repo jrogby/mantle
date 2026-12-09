@@ -44,6 +44,7 @@ void Factory::init() {
   REGISTER_MODULE(ImageDisplay);
   REGISTER_MODULE(VideoWriter);
   REGISTER_MODULE(Invert);
+  REGISTER_MODULE(GpuTransform);
   REGISTER_MODULE(Justify);
   REGISTER_MODULE(Mask);
   REGISTER_MODULE(MirrorImage);

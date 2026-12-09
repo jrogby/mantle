@@ -113,7 +113,8 @@ export class API {
     }
 
     // Get stream URL for a module
-    getStreamURL(moduleId, scale = 2) {
-        return `${this.baseURL}/pipeline/stream?objectname=${encodeURIComponent(moduleId)}&scale=${scale}#${Math.random()}`;
+    // max: longest side of the proxy the server sends (made on the GPU for GPU frames)
+    getStreamURL(moduleId, max = 960) {
+        return `${this.baseURL}/pipeline/stream?objectname=${encodeURIComponent(moduleId)}&max=${max}#${Math.random()}`;
     }
 }

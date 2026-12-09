@@ -35,6 +35,11 @@ class Frame {
   // Empty if the conversion failed. Do not modify the returned pixels.
   cv::Mat bgr(double scale = 1.0);
 
+  // New BGRA frame (GPU memory) of ow x oh: output pixel centre (u, v) in
+  // 0..1 samples this frame at (m[0]*u + m[1]*v + m[2], m[3]*u + m[4]*v + m[5]),
+  // also in 0..1. Box-filtered when shrinking. Null on failure.
+  std::shared_ptr<Frame> render(const float m[6], int ow, int oh);
+
  private:
   void *pb;
   int w, h;

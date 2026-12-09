@@ -792,7 +792,7 @@ export class UIManager {
 
         const image = this.elements.previewPanel.querySelector('img');
         if (moduleId) {
-            image.src = this.app.api.getStreamURL(moduleId, 1.0) + '&t=' + Date.now();
+            image.src = this.app.api.getStreamURL(moduleId, 1920) + '&t=' + Date.now();
             image.style.display = 'block';
         } else {
             image.style.display = 'none';
@@ -808,7 +808,7 @@ export class UIManager {
             if (this.previewModule !== moduleId || !this.elements.previewImage.src) {
                 this.previewModule = moduleId;
                 this.elements.previewImage.onerror = () => { this.previewModule = null; };
-                this.elements.previewImage.src = this.app.api.getStreamURL(moduleId, 2);
+                this.elements.previewImage.src = this.app.api.getStreamURL(moduleId, 960);
             }
             this.elements.previewImage.style.display = 'block';
             this.elements.previewEmpty.style.display = 'none';

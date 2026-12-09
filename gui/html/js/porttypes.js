@@ -2,6 +2,7 @@
 
 const KNOWN = {
     'cv::Mat':     { color: '#4ec9b0', label: 'image',   desc: 'OpenCV image (cv::Mat)' },
+    'Frame':       { color: '#ff9e64', label: 'gpu frame', desc: 'Video frame in GPU memory (no copy; Metal/VideoToolbox)' },
     'blob':        { color: '#e5c07b', label: 'blobs',   desc: 'List of blobs (x, y, size)' },
     'trackedblob': { color: '#d19a66', label: 'tracked', desc: 'List of blobs with persistent blob_id' },
     'fiducial':    { color: '#c678dd', label: 'fiducial', desc: 'List of fiducial markers (id, x, y, angle)' },

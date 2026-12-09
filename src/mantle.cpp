@@ -44,6 +44,7 @@
 #include "Pipeline.h"
 #include "Module.h"
 #include "Factory.h"
+#include "Frame.h"
 #include "Property.h"
 #include "DataStream.h"
 #include "Utils.h"
@@ -101,7 +102,8 @@ class otStreamModule : public Module {
     this->output_buffer = nullptr;
     this->properties["id"] = new Property(Module::createId("WebStream"));
     this->properties["scale"] = new Property(1);
-    this->declareInput(0, &this->input, new DataStreamInfo("stream", "cv::Mat", "Image to stream on webbrowser"));
+    this->properties["max"] = new Property(0);  // longest side of the proxy (0: use scale)
+    this->declareInput(0, &this->input, new DataStreamInfo("stream", "cv::Mat,Frame", "Image to stream on webbrowser"));
     // FIXME: silence error message that's printed when a module in the web gui
     //		  is clicked that doesn't output cv::Mat images
   }
@@ -116,25 +118,51 @@ class otStreamModule : public Module {
     // buffer is (re)allocated in copy() on the web thread, under the stream lock
   }
 
+  // proxy size: longest side <= max, else 1/scale
+  cv::Size proxySize(int w, int h) {
+    int max = (int)this->property("max").asInteger();
+    if(max > 0) {
+      double f = std::min(1.0, (double)max / std::max(w, h));
+      return cv::Size(std::max(1, (int)std::lround(w * f)), std::max(1, (int)std::lround(h * f)));
+    }
+    int scale = std::max(1, (int)this->property("scale").asInteger());
+    return cv::Size(std::max(1, w / scale), std::max(1, h / scale));
+  }
+
   bool copy() {
     cv::Mat *src = nullptr;
     if(this->input == nullptr) return false;
+    if(this->input->getFormat() == "Frame") {
+      // GPU frame: the proxy is made on the GPU (and cached on the frame)
+      FramePtr f;
+      this->input->lock();
+      if(this->input->getData() != nullptr) f = *static_cast<FramePtr *>(this->input->getData());
+      this->input->unlock();
+      if(!f) return false;
+      cv::Size size = this->proxySize(f->width(), f->height());
+      cv::Mat proxy = f->bgr(std::min(1.0, (double)size.width / f->width()));
+      if(proxy.empty()) return false;
+      if(this->output_buffer == nullptr) this->output_buffer = new cv::Mat();
+      *this->output_buffer = proxy;  // shared, read-only
+      return true;
+    }
     this->input->lock();
     src = static_cast<cv::Mat *>(this->input->getData());
     if(src == nullptr || src->empty()) {
       this->input->unlock();
       return false;
     }
-    int scale = std::max(1, (int)this->property("scale").asInteger());
-    cv::Size size(std::max(1, src->cols / scale), std::max(1, src->rows / scale));
-    if(this->output_buffer == nullptr || this->output_buffer->type() != src->type() || this->output_buffer->size() != size) {
+    // resize straight from the source: no full-size copy
+    cv::Size size = this->proxySize(src->cols, src->rows);
+    if(this->output_buffer == nullptr || this->output_buffer->type() != src->type() || this->output_buffer->size() != size ||
+       this->output_buffer->u == nullptr || this->output_buffer->u->refcount > 1) {
       delete this->output_buffer;
       this->output_buffer = new cv::Mat(size, src->type());
     }
-    if(this->property("scale").asInteger() == 1)
+    if(size == src->size())
       src->copyTo(*this->output_buffer);
     else
-      cv::resize(*src, *this->output_buffer, this->output_buffer->size());
+      cv::resize(*src, *this->output_buffer, this->output_buffer->size(), 0, 0, cv::INTER_AREA);
     this->input->unlock();
     return true;
   }
@@ -319,10 +347,19 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
     return web_error(req, "object not found");
   }
 
-  if(evhttp_find_header(&headers, "index") != nullptr) idx = atoi(evhttp_find_header(&headers, "index"));
-
   // modules without outputs (displays, writers) preview the image they receive
   bool from_input = module->getOutputCount() == 0;
+  if(evhttp_find_header(&headers, "index") != nullptr)
+    idx = atoi(evhttp_find_header(&headers, "index"));
+  else if(!from_input) {
+    // prefer a GPU frame output: its proxy is made on the GPU, and the image
+    // output is not forced to convert full frames just for the preview
+    for(int i = 0; i < module->getOutputCount(); i++)
+      if(module->getOutput(i) != nullptr && module->getOutput(i)->getFormat() == "Frame") {
+        idx = i;
+        break;
+      }
+  }
   int count = from_input ? module->getInputCount() : module->getOutputCount();
   if(idx < 0 || idx >= count) {
     evhttp_clear_headers(&headers);
@@ -345,6 +382,7 @@ void web_pipeline_stream(struct evhttp_request *req, void *arg) {
   }
 
   if(evhttp_find_header(&headers, "scale") != nullptr) state->stream->property("scale").set(evhttp_find_header(&headers, "scale"));
+  if(evhttp_find_header(&headers, "max") != nullptr) state->stream->property("max").set(evhttp_find_header(&headers, "max"));
 
   if(evhttp_find_header(&headers, "delay") != nullptr) state->delay = atoi(evhttp_find_header(&headers, "delay"));
 

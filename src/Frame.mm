@@ -70,46 +70,71 @@ cv::Mat gpuSharedMat(int rows, int cols, int type) {
 
 // ---------------------------------------------------------------- Metal
 
+// One renderer for every conversion: the source is NV12 (video range) or
+// BGRA; each output pixel maps to a source position through a 2x3 affine
+// matrix in normalized coordinates and averages taps x taps bilinear samples
+// over its footprint (box filter when shrinking). Output: packed BGR into a
+// buffer (cv::Mat memory) or a BGRA texture (a new Frame).
 static const char *kKernels = R"(
 #include <metal_stdlib>
 using namespace metal;
-struct Params { uint w, h, stride, taps; float kr, kgu, kgv, kb; };
-// NV12 (video range) -> packed BGR; each output pixel averages taps x taps
-// bilinear samples over its footprint (box filter when downscaling)
-kernel void nv12_to_bgr(texture2d<float> ytex [[texture(0)]], texture2d<float> ctex [[texture(1)]],
-                        device uchar *out [[buffer(0)]], constant Params &p [[buffer(1)]],
-                        uint2 gid [[thread_position_in_grid]]) {
-  if(gid.x >= p.w || gid.y >= p.h) return;
+struct Params { uint w, h, stride, taps; float kr, kgu, kgv, kb; float4 m0, m1; };
+constant bool IN_NV12 [[function_constant(0)]];
+
+static float3 fetch(texture2d<float> t0, texture2d<float> t1, float2 uv, constant Params &p) {
   constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
+  if(IN_NV12) {
+    float y = (t0.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
+    float2 c = (t1.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
+    return float3(y + p.kr * c.y, y + p.kgu * c.x + p.kgv * c.y, y + p.kb * c.x);
+  }
+  return t0.sample(s, uv).rgb;  // BGRA texture: .rgb is RGB
+}
+
+static float3 shade(texture2d<float> t0, texture2d<float> t1, uint2 gid, constant Params &p) {
   float2 px = 1.0 / float2(p.w, p.h);
   float3 acc = 0;
   for(uint j = 0; j < p.taps; j++)
     for(uint i = 0; i < p.taps; i++) {
-      float2 uv = (float2(gid) + (float2(i, j) + 0.5) / float(p.taps)) * px;
-      float y = (ytex.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
-      float2 c = (ctex.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
-      acc += float3(y + p.kr * c.y, y + p.kgu * c.x + p.kgv * c.y, y + p.kb * c.x);
+      float2 o = (float2(gid) + (float2(i, j) + 0.5) / float(p.taps)) * px;
+      float2 uv = float2(dot(p.m0.xy, o) + p.m0.z, dot(p.m1.xy, o) + p.m1.z);
+      acc += fetch(t0, t1, uv, p);
     }
-  float3 rgb = saturate(acc / float(p.taps * p.taps));
+  return saturate(acc / float(p.taps * p.taps));
+}
+
+kernel void to_bgr(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                   device uchar *out [[buffer(0)]], constant Params &p [[buffer(1)]], uint2 gid [[thread_position_in_grid]]) {
+  if(gid.x >= p.w || gid.y >= p.h) return;
+  float3 rgb = shade(t0, t1, gid, p);
   device uchar *o = out + gid.y * p.stride + gid.x * 3;
   o[0] = uchar(rgb.b * 255.0 + 0.5);
   o[1] = uchar(rgb.g * 255.0 + 0.5);
   o[2] = uchar(rgb.r * 255.0 + 0.5);
+}
+
+kernel void to_bgra(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                    texture2d<float, access::write> out [[texture(2)]], constant Params &p [[buffer(1)]],
+                    uint2 gid [[thread_position_in_grid]]) {
+  if(gid.x >= p.w || gid.y >= p.h) return;
+  out.write(float4(shade(t0, t1, gid, p), 1.0), gid);
 }
 )";
 
 struct Params {
   uint32_t w, h, stride, taps;
   float kr, kgu, kgv, kb;
+  float m0[4], m1[4];
 };
 
 namespace {
 struct Gpu {
   id<MTLDevice> device = nil;
   id<MTLCommandQueue> queue = nil;
-  id<MTLComputePipelineState> nv12 = nil;
+  id<MTLComputePipelineState> ps[2][2] = {{nil, nil}, {nil, nil}};  // [in_nv12][out_bgra]
   CVMetalTextureCacheRef cache = nullptr;
-  std::mutex mtx;  // one conversion at a time (they are ~1-3 ms)
+  std::map<std::pair<int, int>, CVPixelBufferPoolRef> pools;  // BGRA output buffers by size
+  std::mutex mtx;                                             // one GPU job at a time (they take ~1-3 ms)
   bool ok = false;
 
   Gpu() {
@@ -126,20 +151,46 @@ struct Gpu {
         LOG(MANTLE_ERROR, "Metal kernels failed to compile: " << [[err localizedDescription] UTF8String]);
         return;
       }
-      id<MTLFunction> fn = [lib newFunctionWithName:@"nv12_to_bgr"];
-      this->nv12 = [this->device newComputePipelineStateWithFunction:fn error:&err];
-      [fn release];
+      for(int nv = 0; nv < 2; nv++)
+        for(int bgra = 0; bgra < 2; bgra++) {
+          MTLFunctionConstantValues *cv = [[MTLFunctionConstantValues alloc] init];
+          bool b = nv;
+          [cv setConstantValue:&b type:MTLDataTypeBool atIndex:0];
+          id<MTLFunction> fn = [lib newFunctionWithName:(bgra ? @"to_bgra" : @"to_bgr") constantValues:cv error:&err];
+          [cv release];
+          if(fn) this->ps[nv][bgra] = [this->device newComputePipelineStateWithFunction:fn error:&err];
+          [fn release];
+          if(this->ps[nv][bgra] == nil) {
+            LOG(MANTLE_ERROR, "Metal pipeline failed: " << (err ? [[err localizedDescription] UTF8String] : "?"));
+            [lib release];
+            return;
+          }
+        }
       [lib release];
-      if(this->nv12 == nil) {
-        LOG(MANTLE_ERROR, "Metal pipeline failed: " << [[err localizedDescription] UTF8String]);
-        return;
-      }
       if(CVMetalTextureCacheCreate(kCFAllocatorDefault, nullptr, this->device, nullptr, &this->cache) != kCVReturnSuccess) {
         LOG(MANTLE_ERROR, "CVMetalTextureCacheCreate failed");
         return;
       }
       this->ok = true;
     }
+  }
+
+  CVPixelBufferRef newBGRA(int w, int h) {  // mtx held
+    CVPixelBufferPoolRef &pool = this->pools[std::make_pair(w, h)];
+    if(pool == nullptr) {
+      NSDictionary *attrs = @{
+        (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
+        (id)kCVPixelBufferWidthKey : @(w),
+        (id)kCVPixelBufferHeightKey : @(h),
+        (id)kCVPixelBufferIOSurfacePropertiesKey : @{},
+        (id)kCVPixelBufferMetalCompatibilityKey : @YES,
+      };
+      CVPixelBufferPoolCreate(kCFAllocatorDefault, nullptr, (CFDictionaryRef)attrs, &pool);
+      if(pool == nullptr) return nullptr;
+    }
+    CVPixelBufferRef pb = nullptr;
+    CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pb);
+    return pb;
   }
 };
 
@@ -163,9 +214,68 @@ void coefficients(CVPixelBufferRef pb, Params &p) {
 
 CVMetalTextureRef planeTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat fmt) {
   CVMetalTextureRef t = nullptr;
-  CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, gpu().cache, pb, nullptr, fmt, CVPixelBufferGetWidthOfPlane(pb, plane),
-                                            CVPixelBufferGetHeightOfPlane(pb, plane), plane, &t);
+  bool planar = CVPixelBufferIsPlanar(pb);
+  CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, gpu().cache, pb, nullptr, fmt,
+                                            planar ? CVPixelBufferGetWidthOfPlane(pb, plane) : CVPixelBufferGetWidth(pb),
+                                            planar ? CVPixelBufferGetHeightOfPlane(pb, plane) : CVPixelBufferGetHeight(pb), plane, &t);
   return t;
+}
+
+// run the renderer: source pb -> packed BGR buffer (out_mat) or BGRA buffer (out_pb)
+bool renderInto(CVPixelBufferRef pb, const float m[6], int ow, int oh, cv::Mat *out_mat, CVPixelBufferRef out_pb) {
+  Gpu &g = gpu();
+  if(!g.ok) return false;
+  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
+  bool nv12 = fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
+  if(!nv12 && fmt != kCVPixelFormatType_32BGRA) {
+    LOG(MANTLE_ERROR, "Frame: unsupported pixel format (NV12 video range or BGRA only)");
+    return false;
+  }
+  Params p = {};
+  p.w = ow, p.h = oh, p.stride = out_mat ? (uint32_t)out_mat->step[0] : 0;
+  // source pixels per output pixel -> taps of the box filter
+  double iw = CVPixelBufferGetWidth(pb), ih = CVPixelBufferGetHeight(pb);
+  double sx = std::hypot(m[0] * iw, m[3] * ih) / ow, sy = std::hypot(m[1] * iw, m[4] * ih) / oh;
+  p.taps = (uint32_t)std::min(4.0, std::max(1.0, std::ceil(std::max(sx, sy) - 1e-6)));
+  if(nv12) coefficients(pb, p);
+  p.m0[0] = m[0], p.m0[1] = m[1], p.m0[2] = m[2];
+  p.m1[0] = m[3], p.m1[1] = m[4], p.m1[2] = m[5];
+
+  bool ok = false;
+  @autoreleasepool {
+    std::lock_guard<std::mutex> lk(g.mtx);
+    CVMetalTextureRef t0 = planeTexture(pb, 0, nv12 ? MTLPixelFormatR8Unorm : MTLPixelFormatBGRA8Unorm);
+    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, MTLPixelFormatRG8Unorm) : nullptr;
+    CVMetalTextureRef to = out_pb ? planeTexture(out_pb, 0, MTLPixelFormatBGRA8Unorm) : nullptr;
+    id<MTLBuffer> buf = nil;
+    if(out_mat)
+      buf = [g.device newBufferWithBytesNoCopy:out_mat->data
+                                        length:roundPages(out_mat->step[0] * out_mat->rows)
+                                       options:MTLResourceStorageModeShared
+                                   deallocator:nil];
+    if(t0 && (!nv12 || t1) && (out_mat ? buf != nil : to != nullptr)) {
+      id<MTLCommandBuffer> cb = [g.queue commandBuffer];
+      id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+      [enc setComputePipelineState:g.ps[nv12][out_pb != nullptr]];
+      [enc setTexture:CVMetalTextureGetTexture(t0) atIndex:0];
+      [enc setTexture:(t1 ? CVMetalTextureGetTexture(t1) : CVMetalTextureGetTexture(t0)) atIndex:1];
+      if(to) [enc setTexture:CVMetalTextureGetTexture(to) atIndex:2];
+      if(buf) [enc setBuffer:buf offset:0 atIndex:0];
+      [enc setBytes:&p length:sizeof(p) atIndex:1];
+      [enc dispatchThreads:MTLSizeMake(ow, oh, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+      [enc endEncoding];
+      [cb commit];
+      [cb waitUntilCompleted];
+      ok = cb.status == MTLCommandBufferStatusCompleted;
+      if(!ok) LOG(MANTLE_ERROR, "Frame: GPU render failed");
+    }
+    [buf release];
+    if(t0) CFRelease(t0);
+    if(t1) CFRelease(t1);
+    if(to) CFRelease(to);
+    CVMetalTextureCacheFlush(g.cache, 0);
+  }
+  return ok;
 }
 }  // namespace
 
@@ -186,55 +296,26 @@ cv::Mat Frame::bgr(double scale) {
   std::lock_guard<std::mutex> lk(this->mtx);
   auto it = this->cache.find(key);
   if(it != this->cache.end()) return it->second;
-
-  CVPixelBufferRef pb = (CVPixelBufferRef)this->pb;
-  if(CVPixelBufferGetPlaneCount(pb) != 2) {
-    LOG(MANTLE_ERROR, "Frame::bgr: only NV12 frames are supported");
-    return cv::Mat();
-  }
-  Gpu &g = gpu();
-  if(!g.ok) return cv::Mat();
-
   int ow = std::max(1, (int)std::lround(this->w * scale)), oh = std::max(1, (int)std::lround(this->h * scale));
   cv::Mat out = gpuSharedMat(oh, ow, CV_8UC3);
-  Params p;
-  p.w = ow, p.h = oh, p.stride = (uint32_t)out.step[0];
-  p.taps = std::min(4u, (uint32_t)std::ceil(1.0 / scale));
-  coefficients(pb, p);
-
-  bool ok = false;
-  @autoreleasepool {
-    std::lock_guard<std::mutex> glk(g.mtx);
-    CVMetalTextureRef ty = planeTexture(pb, 0, MTLPixelFormatR8Unorm);
-    CVMetalTextureRef tc = planeTexture(pb, 1, MTLPixelFormatRG8Unorm);
-    id<MTLBuffer> buf = [g.device newBufferWithBytesNoCopy:out.data
-                                                    length:roundPages(out.step[0] * out.rows)
-                                                   options:MTLResourceStorageModeShared
-                                               deallocator:nil];
-    if(ty && tc && buf) {
-      id<MTLCommandBuffer> cb = [g.queue commandBuffer];
-      id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-      [enc setComputePipelineState:g.nv12];
-      [enc setTexture:CVMetalTextureGetTexture(ty) atIndex:0];
-      [enc setTexture:CVMetalTextureGetTexture(tc) atIndex:1];
-      [enc setBuffer:buf offset:0 atIndex:0];
-      [enc setBytes:&p length:sizeof(p) atIndex:1];
-      MTLSize tg = MTLSizeMake(16, 16, 1);
-      [enc dispatchThreads:MTLSizeMake(ow, oh, 1) threadsPerThreadgroup:tg];
-      [enc endEncoding];
-      [cb commit];
-      [cb waitUntilCompleted];
-      ok = cb.status == MTLCommandBufferStatusCompleted;
-      if(!ok) LOG(MANTLE_ERROR, "NV12 -> BGR conversion failed on the GPU");
-    }
-    [buf release];
-    if(ty) CFRelease(ty);
-    if(tc) CFRelease(tc);
-    CVMetalTextureCacheFlush(g.cache, 0);
-  }
-  if(!ok) return cv::Mat();
+  const float id[6] = {1, 0, 0, 0, 1, 0};
+  if(!renderInto((CVPixelBufferRef)this->pb, id, ow, oh, &out, nullptr)) return cv::Mat();
   this->cache[key] = out;
   return out;
+}
+
+FramePtr Frame::render(const float m[6], int ow, int oh) {
+  if(ow <= 0 || oh <= 0) return nullptr;
+  CVPixelBufferRef out = nullptr;
+  {
+    std::lock_guard<std::mutex> lk(gpu().mtx);
+    if(gpu().ok) out = gpu().newBGRA(ow, oh);
+  }
+  if(out == nullptr) return nullptr;
+  FramePtr f;
+  if(renderInto((CVPixelBufferRef)this->pb, m, ow, oh, nullptr, out)) f = std::make_shared<Frame>((void *)out, this->pts_sec);
+  CVPixelBufferRelease(out);  // the Frame holds its own reference
+  return f;
 }
 
 }  // namespace mantle
