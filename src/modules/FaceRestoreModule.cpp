@@ -226,7 +226,8 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   // optional occlusion mask from input 2 (dropped when stale or another size)
   cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size()) frame_mask = this->in_mask;  // shared: notifyData never writes into it
+  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size())
+    frame_mask = this->in_mask;  // shared: notifyData never writes into it
   this->unlock();
 
   // largest faces first
