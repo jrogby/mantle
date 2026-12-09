@@ -48,6 +48,10 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
   this->properties["realtime"] = new Property(true,
                                               "Play at the file's frame rate; off = as fast as the pipeline goes. While a VideoWriter "
                                               "records, every frame is processed regardless");
+  this->properties["speed"] = new Property("1",
+                                           "Playback speed when realtime is on: below 1 = slow motion (e.g. 0.25 to inspect "
+                                           "flicker and edges frame by frame), above 1 = faster");
+  this->properties["speed"]->setChoices("0.1;0.25;0.5;1;2");
   this->properties["scale"] = inputScaleProperty();
   this->properties["proxy"] = new Property("off",
                                            "Cap the longest side of the 'video' image (the GPU 'frame' output stays full size): process a "
@@ -251,7 +255,9 @@ void VideoModule::update() {
       return;
     }
     // next frame one period later; after a stall, don't race to catch up
-    this->next_due = std::max(this->next_due + 1.0 / this->src_fps, now - 0.1);
+    double speed = atof(this->property("speed").asString().c_str());
+    if(!(speed > 0)) speed = 1;
+    this->next_due = std::max(this->next_due + 1.0 / (this->src_fps * speed), now - 0.1);
   }
 
   cv::Mat captured;
