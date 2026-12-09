@@ -145,6 +145,7 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
+  this->addDebugProperties();
   this->msettings.attach();
 }
 
@@ -437,15 +438,22 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       this->paste_mask = featherMask(SWAP_SIZE, this->property("feather").asDouble());
     }
 
+    this->debugSkipped(people, order, min_face, true);
     for(size_t i = 0; i < order.size(); i++) {
       const Person &p = *order[i];
       Target &tg = this->targets[p.id];
       tg.seen = this->frame_no;
-      if(latents[i].empty()) continue;
+      if(latents[i].empty()) {
+        if(this->debugOn())
+          this->debugFace(p, cv::Mat(), 0, DEBUG_SKIPPED,
+                          mode == "swap_people" ? "skipped: swap_people needs 2+ faces" : "skipped: no source identity");
+        continue;
+      }
       cv::Mat M;
       if(!alignFace(p, "arcface_128", SWAP_SIZE, M)) continue;
       bool new_id = tg.latent.empty() || cv::norm(tg.latent, latents[i]) > 1e-3;
       if(tg.face.empty() || new_id || ++tg.frames >= interval) {
+        int64 t0 = cv::getTickCount();
         cv::Mat crop;
         cv::warpAffine(frame, crop, M, cv::Size(SWAP_SIZE, SWAP_SIZE), cv::INTER_LINEAR, cv::BORDER_REFLECT);
         cv::Mat face = this->swap(crop, latents[i]);
@@ -453,6 +461,10 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
         tg.face = face;
         tg.latent = latents[i].clone();
         tg.frames = 0;
+        if(this->debugOn())
+          this->debugFace(p, M, SWAP_SIZE, DEBUG_RAN, "swapped, " + std::to_string((int)std::lround(msSince(t0))) + " ms");
+      } else if(this->debugOn()) {
+        this->debugFace(p, M, SWAP_SIZE, DEBUG_REUSED, "reused " + std::to_string(tg.frames) + "/" + std::to_string(interval));
       }
       pasteAligned(frame, tg.face, M, this->paste_mask, blend, frame_mask);
     }

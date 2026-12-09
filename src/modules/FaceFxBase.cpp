@@ -3,6 +3,7 @@
  * See FaceFxBase.h.
  */
 
+#include <algorithm>
 #include <cmath>
 #include "FaceFxBase.h"
 #include "../Log.h"
@@ -72,8 +73,91 @@ void FaceFxBase::applyFilter(cv::Mat &image) {
   this->last_tick = now;
   this->time_s += dt;
 
+  this->debug_faces.clear();
+  this->debug_on = this->debug_props && this->property("markers").asBool();
   this->render(frame, people, dt, this->time_s);
+  if(this->debug_on) this->drawDebug(frame);
   *this->output_buffer = frame;
+}
+
+void FaceFxBase::addDebugProperties() {
+  this->debug_props = true;
+  this->properties["markers"] =
+      new Property(false,
+                   "Debug markers on the image output: aligned crop, landmarks and per-face status. Drawn into the image, so modules after "
+                   "this one see them: turn on for the last face module");
+  this->properties["show_crop"] =
+      new Property(true, "Marker: the aligned square the model gets (green = ran, yellow = reused, gray = skipped)");
+  this->properties["show_landmarks"] = new Property(true, "Marker: the 5 landmarks used to align (eyes, nose, mouth corners)");
+  this->properties["show_labels"] = new Property(true, "Marker: face ID and what happened (inference ms, reused n/interval, skip reason)");
+  this->setPropertyGroup("Debug", {"markers", "show_crop", "show_landmarks", "show_labels"});
+}
+
+void FaceFxBase::debugFace(const Person &p, const cv::Mat &M, int N, DebugState state, const std::string &note) {
+  if(!this->debug_on) return;
+  this->debug_faces.push_back({p, M.clone(), N, state, note});
+}
+
+void FaceFxBase::debugSkipped(const std::vector<Person> &people, const std::vector<const Person *> &used, float min_face,
+                              bool need_landmarks) {
+  if(!this->debug_on) return;
+  for(const Person &p : people) {
+    if(std::find(used.begin(), used.end(), &p) != used.end()) continue;
+    std::string why;
+    if(p.box.width < min_face)
+      why = "too small (" + std::to_string((int)p.box.width) + " px < min_face " + std::to_string((int)min_face) + ")";
+    else if(need_landmarks && !(p.has_eyes && p.has_nose && p.has_mouth))
+      why = "no landmarks";
+    else
+      why = "over max_faces";
+    this->debug_faces.push_back({p, cv::Mat(), 0, DEBUG_SKIPPED, "skipped: " + why});
+  }
+}
+
+void FaceFxBase::drawDebug(cv::Mat &frame) {
+  bool crop = this->property("show_crop").asBool(), lms = this->property("show_landmarks").asBool();
+  bool labels = this->property("show_labels").asBool();
+  float s = std::max(0.5f, frame.rows / 1080.f);
+  int th = std::max(1, (int)std::lround(2 * s));
+  for(const DebugFace &d : this->debug_faces) {
+    cv::Scalar col = d.state == DEBUG_RAN      ? cv::Scalar(80, 220, 80)
+                     : d.state == DEBUG_REUSED ? cv::Scalar(40, 210, 240)
+                                               : cv::Scalar(150, 150, 150);
+    cv::Point2f anchor(d.p.box.x, d.p.box.y);
+    if(crop) {
+      if(!d.M.empty()) {
+        cv::Mat IM;
+        cv::invertAffineTransform(d.M, IM);
+        std::vector<cv::Point2f> sq = {{0, 0}, {(float)d.N, 0}, {(float)d.N, (float)d.N}, {0, (float)d.N}}, fq;
+        cv::transform(sq, fq, IM);
+        std::vector<cv::Point> poly(fq.begin(), fq.end());
+        cv::polylines(frame, poly, true, col, th, cv::LINE_AA);
+        cv::line(frame, fq[0], fq[1], col, th * 2, cv::LINE_AA);  // thick top edge: the crop's "up"
+        anchor = fq[0];
+        for(const cv::Point2f &q : fq)
+          if(q.y < anchor.y) anchor = q;
+      } else {
+        cv::rectangle(frame, d.p.box, col, th, cv::LINE_AA);
+      }
+    }
+    if(lms) {
+      int r = std::max(2, (int)std::lround(3 * s));
+      if(d.p.has_eyes)
+        for(int k = 0; k < 2; k++) cv::circle(frame, d.p.eye[k], r, cv::Scalar(255, 200, 0), cv::FILLED, cv::LINE_AA);
+      if(d.p.has_nose) cv::circle(frame, d.p.nose, r, cv::Scalar(0, 200, 255), cv::FILLED, cv::LINE_AA);
+      if(d.p.has_mouth)
+        for(int k = 0; k < 2; k++) cv::circle(frame, d.p.mouth[k], r, cv::Scalar(220, 80, 255), cv::FILLED, cv::LINE_AA);
+    }
+    if(labels) {
+      std::string text = "#" + std::to_string(d.p.id) + " " + d.note;
+      double fs = 0.75 * s;
+      int base = 0;
+      cv::Size ts = cv::getTextSize(text, cv::FONT_HERSHEY_SIMPLEX, fs, th, &base);
+      cv::Point o((int)anchor.x, std::max(ts.height + 4, (int)anchor.y - 6));
+      cv::rectangle(frame, cv::Rect(o.x - 2, o.y - ts.height - 3, ts.width + 4, ts.height + base + 5), cv::Scalar(0, 0, 0), cv::FILLED);
+      cv::putText(frame, text, o, cv::FONT_HERSHEY_SIMPLEX, fs, col, std::max(1, th / 2), cv::LINE_AA);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- helpers

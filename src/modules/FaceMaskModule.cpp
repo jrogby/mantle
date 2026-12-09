@@ -102,6 +102,7 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->setPropertyGroup("Display", {"display"});
   this->setPropertyGroup("Advanced", {"model_size", "normalize", "color_order", "template"});
+  this->addDebugProperties();
   this->msettings.attach();
 }
 
@@ -187,9 +188,14 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
 
   cv::Mat fmask = cv::Mat::zeros(frame.size(), CV_32F);
   cv::Mat box = use_box ? this->boxMask(S) : cv::Mat();
+  this->debugSkipped(people, order, min_face, true);
   for(size_t i = 0; i < order.size(); i++) {
     cv::Mat M;
-    if(!alignFace(*order[i], this->property("template").asString(), S, M)) continue;
+    if(!alignFace(*order[i], this->property("template").asString(), S, M)) {
+      this->debugSkipped({*order[i]}, {}, 0, true);
+      continue;
+    }
+    int64 t0 = cv::getTickCount();
     cv::Mat m = use_box ? box.clone() : cv::Mat(S, S, CV_32F, cv::Scalar(1));
     if(use_occ) {
       cv::Mat crop;
@@ -205,6 +211,9 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       }
       if(!occ.empty()) cv::min(m, occ, m);
     }
+    if(this->debugOn())
+      this->debugFace(*order[i], M, S, DEBUG_RAN,
+                      std::string(use_occ ? "occlusion" : "box") + " mask, " + std::to_string((int)std::lround(msSince(t0))) + " ms");
     // back to the frame, only over the face's bounding box
     cv::Mat IM;
     cv::invertAffineTransform(M, IM);

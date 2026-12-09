@@ -116,6 +116,7 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
   this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
+  this->addDebugProperties();
   this->msettings.attach();
 }
 
@@ -268,13 +269,18 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
   if(order.size() > max_faces) order.resize(max_faces);
 
+  this->debugSkipped(people, order, min_face, true);
   for(size_t i = 0; i < order.size(); i++) {
     const Person &p = *order[i];
     cv::Mat M;
-    if(!alignFace(p, this->property("template").asString(), N, M)) continue;
+    if(!alignFace(p, this->property("template").asString(), N, M)) {
+      this->debugSkipped({p}, {}, 0, true);
+      continue;
+    }
     Cached &c = this->cache[p.id];
     c.seen = this->frame_no;
     if(c.face.empty() || c.face.cols != N || ++c.frames >= interval) {
+      int64 t0 = cv::getTickCount();
       cv::Mat crop;
       cv::warpAffine(frame, crop, M, cv::Size(N, N), cv::INTER_LINEAR, cv::BORDER_REFLECT);
       cv::Mat face;
@@ -289,6 +295,11 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
       if(face.empty()) continue;
       c.face = face;
       c.frames = 0;
+      if(this->debugOn())
+        this->debugFace(p, M, N, DEBUG_RAN,
+                        "restored " + std::to_string(N) + " px, " + std::to_string((int)std::lround(msSince(t0))) + " ms");
+    } else if(this->debugOn()) {
+      this->debugFace(p, M, N, DEBUG_REUSED, "reused " + std::to_string(c.frames) + "/" + std::to_string(interval));
     }
     this->paste(frame, c.face, M, blend, frame_mask);
   }

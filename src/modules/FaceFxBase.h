@@ -49,6 +49,18 @@ class FaceFxBase : public ImageFilterModule {
 
  protected:
   void applyFilter(cv::Mat &image);
+
+  // Debug markers (opt-in: a subclass calls addDebugProperties() in its
+  // constructor). render() reports each face; the markers are drawn on the
+  // image output after render(), when the 'markers' property is on.
+  enum DebugState { DEBUG_RAN, DEBUG_REUSED, DEBUG_SKIPPED };
+  void addDebugProperties();
+  bool debugOn() const { return this->debug_on; }
+  // a face the module worked on: aligned crop M (frame -> N x N), note e.g. "24 ms"
+  void debugFace(const Person &p, const cv::Mat &M, int N, DebugState state, const std::string &note);
+  // faces of 'people' not in 'used': skipped, with the reason
+  void debugSkipped(const std::vector<Person> &people, const std::vector<const Person *> &used, float min_face, bool need_landmarks);
+  static double msSince(int64 tick) { return (cv::getTickCount() - tick) * 1000.0 / cv::getTickFrequency(); }
   virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) = 0;
 
   // helpers for subclasses
@@ -83,6 +95,17 @@ class FaceFxBase : public ImageFilterModule {
   cv::RNG rng;
 
  private:
+  struct DebugFace {
+    Person p;
+    cv::Mat M;
+    int N;
+    DebugState state;
+    std::string note;
+  };
+  std::vector<DebugFace> debug_faces;
+  bool debug_props = false, debug_on = false;
+  void drawDebug(cv::Mat &frame);
+
   DataStream *input_data;
   std::vector<Person> in_people;
   int in_age;
