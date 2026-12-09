@@ -145,10 +145,13 @@ void FaceRestoreModule::notifyData(DataStream *input) {
   input->lock();
   cv::Mat *m = static_cast<cv::Mat *>(input->getData());
   if(m != nullptr && !m->empty()) {
+    // a new buffer each time: readers share the previous one without copying
+    cv::Mat fresh;
     if(m->channels() == 1)
-      m->copyTo(this->in_mask);
+      fresh = m->clone();
     else
-      cv::cvtColor(*m, this->in_mask, cv::COLOR_BGR2GRAY);
+      cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
+    this->in_mask = fresh;
     this->in_mask_age = 0;
   }
   input->unlock();
@@ -223,7 +226,7 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
   // optional occlusion mask from input 2 (dropped when stale or another size)
   cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size()) frame_mask = this->in_mask.clone();
+  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size()) frame_mask = this->in_mask;  // shared: notifyData never writes into it
   this->unlock();
 
   // largest faces first

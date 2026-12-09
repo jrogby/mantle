@@ -55,7 +55,7 @@ void FaceFxBase::applyFilter(cv::Mat &image) {
   if(image.channels() == 1)
     cv::cvtColor(image, frame, cv::COLOR_GRAY2BGR);
   else
-    frame = image.clone();
+    frame = image;  // already this module's private copy (ImageFilterModule::update)
 
   // people from the data input (written by notifyData under our module lock)
   this->lock();
