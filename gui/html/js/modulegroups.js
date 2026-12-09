@@ -8,7 +8,7 @@ export const MODULE_GROUPS = [
     ['Morphology', ['Erode', 'Dilate', 'DistanceTransform']],
     ['Threshold & masks', ['Threshold', 'YCrCbThreshold', 'BinaryMask', 'Mask', 'BackgroundSubtract']],
     ['Geometry & combine', ['MirrorImage', 'Roi', 'Justify', 'Calibration', 'Combine']],
-    ['GPU (Metal)', ['GpuTransform']],
+    ['GPU (Metal)', ['GpuTransform', 'ProxyComposite']],
     ['Blobs & markers', ['BlobFinder', 'GreedyBlobTracker', 'MunkresBlobTracker', 'FiducialFinder', 'FingerTipFinder', 'PeakFinder', 'HuObjectFinder']],
     ['Face & eye tracking', ['FaceDetector', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap']],
@@ -28,6 +28,7 @@ export const MODULE_SUMMARIES = {
     Hsv: 'Keeps pixels within an HSV color range (binary mask)',
     Invert: 'Inverts brightness: dark becomes bright',
     GpuTransform: 'Crop, rotate, flip, resize on the GPU (no copies)',
+    ProxyComposite: 'Puts a processed proxy back into the full-res frame',
     EqualizeHist: 'Boosts contrast by equalizing the histogram',
     Amplify: 'Multiplies pixel values to brighten the image',
     // Blur & edges

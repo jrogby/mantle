@@ -80,6 +80,7 @@ libmantle_src = [
   'src/modules/ImageModule.cpp',
   'src/modules/InvertModule.cpp',
   'src/modules/GpuTransformModule.cpp',
+  'src/modules/ProxyCompositeModule.cpp',
   'src/modules/JustifyModule.cpp',
   'src/modules/MaskModule.cpp',
   'src/modules/MirrorImageModule.cpp',

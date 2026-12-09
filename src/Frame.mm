@@ -113,6 +113,45 @@ kernel void to_bgr(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[tex
   o[2] = uchar(rgb.r * 255.0 + 0.5);
 }
 
+// full-resolution composite: full frame where the mask is 0, the processed
+// proxy (packed BGR buffer, bilinear) where it is 1
+struct CParams { uint w, h, pw, ph, pstride, mw, mh, mstride; float kr, kgu, kgv, kb; };
+constant bool C_NV12 [[function_constant(1)]];
+
+static float3 bgrAt(device const uchar *b, uint stride, int x, int y) {
+  device const uchar *p = b + y * stride + x * 3;
+  return float3(p[2], p[1], p[0]) / 255.0;  // rgb
+}
+
+kernel void composite(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                      texture2d<float, access::write> out [[texture(2)]], device const uchar *proc [[buffer(0)]],
+                      device const uchar *mask [[buffer(2)]], constant CParams &p [[buffer(1)]], uint2 gid [[thread_position_in_grid]]) {
+  if(gid.x >= p.w || gid.y >= p.h) return;
+  float2 uv = (float2(gid) + 0.5) / float2(p.w, p.h);
+  constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
+  float3 base;
+  if(C_NV12) {
+    float y = (t0.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
+    float2 c = (t1.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
+    base = float3(y + p.kr * c.y, y + p.kgu * c.x + p.kgv * c.y, y + p.kb * c.x);
+  } else
+    base = t0.sample(s, uv).rgb;
+  // mask, bilinear
+  float2 mp = clamp(uv * float2(p.mw, p.mh) - 0.5, 0.0, float2(p.mw - 1, p.mh - 1));
+  int2 m0 = int2(mp); int2 m1 = min(m0 + 1, int2(p.mw - 1, p.mh - 1)); float2 mf = mp - float2(m0);
+  float m = mix(mix(mask[m0.y * p.mstride + m0.x], mask[m0.y * p.mstride + m1.x], mf.x),
+                mix(mask[m1.y * p.mstride + m0.x], mask[m1.y * p.mstride + m1.x], mf.x), mf.y) / 255.0;
+  float3 rgb = base;
+  if(m > 0.002) {
+    float2 pp = clamp(uv * float2(p.pw, p.ph) - 0.5, 0.0, float2(p.pw - 1, p.ph - 1));
+    int2 a = int2(pp); int2 b = min(a + 1, int2(p.pw - 1, p.ph - 1)); float2 f = pp - float2(a);
+    float3 proc_rgb = mix(mix(bgrAt(proc, p.pstride, a.x, a.y), bgrAt(proc, p.pstride, b.x, a.y), f.x),
+                          mix(bgrAt(proc, p.pstride, a.x, b.y), bgrAt(proc, p.pstride, b.x, b.y), f.x), f.y);
+    rgb = mix(base, proc_rgb, m);
+  }
+  out.write(float4(saturate(rgb), 1.0), gid);
+}
+
 kernel void to_bgra(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
                     texture2d<float, access::write> out [[texture(2)]], constant Params &p [[buffer(1)]],
                     uint2 gid [[thread_position_in_grid]]) {
@@ -132,6 +171,7 @@ struct Gpu {
   id<MTLDevice> device = nil;
   id<MTLCommandQueue> queue = nil;
   id<MTLComputePipelineState> ps[2][2] = {{nil, nil}, {nil, nil}};  // [in_nv12][out_bgra]
+  id<MTLComputePipelineState> comp[2] = {nil, nil};                 // composite [in_nv12]
   CVMetalTextureCacheRef cache = nullptr;
   std::map<std::pair<int, int>, CVPixelBufferPoolRef> pools;  // BGRA output buffers by size
   std::mutex mtx;                                             // one GPU job at a time (they take ~1-3 ms)
@@ -166,6 +206,21 @@ struct Gpu {
             return;
           }
         }
+      for(int nv = 0; nv < 2; nv++) {
+        MTLFunctionConstantValues *cv = [[MTLFunctionConstantValues alloc] init];
+        bool b = nv, f = false;
+        [cv setConstantValue:&f type:MTLDataTypeBool atIndex:0];
+        [cv setConstantValue:&b type:MTLDataTypeBool atIndex:1];
+        id<MTLFunction> fn = [lib newFunctionWithName:@"composite" constantValues:cv error:&err];
+        [cv release];
+        if(fn) this->comp[nv] = [this->device newComputePipelineStateWithFunction:fn error:&err];
+        [fn release];
+        if(this->comp[nv] == nil) {
+          LOG(MANTLE_ERROR, "Metal composite pipeline failed: " << (err ? [[err localizedDescription] UTF8String] : "?"));
+          [lib release];
+          return;
+        }
+      }
       [lib release];
       if(CVMetalTextureCacheCreate(kCFAllocatorDefault, nullptr, this->device, nullptr, &this->cache) != kCVReturnSuccess) {
         LOG(MANTLE_ERROR, "CVMetalTextureCacheCreate failed");
@@ -316,6 +371,74 @@ FramePtr Frame::render(const float m[6], int ow, int oh) {
   if(renderInto((CVPixelBufferRef)this->pb, m, ow, oh, nullptr, out)) f = std::make_shared<Frame>((void *)out, this->pts_sec);
   CVPixelBufferRelease(out);  // the Frame holds its own reference
   return f;
+}
+
+FramePtr compositeProxy(const FramePtr &full, const cv::Mat &proxy_bgr, const cv::Mat &mask) {
+  Gpu &g = gpu();
+  if(!g.ok || !full || proxy_bgr.empty() || proxy_bgr.type() != CV_8UC3 || mask.empty() || mask.type() != CV_8UC1) return nullptr;
+  CVPixelBufferRef pb = (CVPixelBufferRef)full->pixelBuffer();
+  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
+  bool nv12 = fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
+  if(!nv12 && fmt != kCVPixelFormatType_32BGRA) return nullptr;
+  int w = full->width(), h = full->height();
+  cv::Mat proc = proxy_bgr.isContinuous() ? proxy_bgr : proxy_bgr.clone();
+  cv::Mat msk = mask.isContinuous() ? mask : mask.clone();
+  Params cp = {};
+  if(nv12) coefficients(pb, cp);
+  struct CParams {
+    uint32_t w, h, pw, ph, pstride, mw, mh, mstride;
+    float kr, kgu, kgv, kb;
+  } p = {(uint32_t)w,
+         (uint32_t)h,
+         (uint32_t)proc.cols,
+         (uint32_t)proc.rows,
+         (uint32_t)proc.step[0],
+         (uint32_t)msk.cols,
+         (uint32_t)msk.rows,
+         (uint32_t)msk.step[0],
+         cp.kr,
+         cp.kgu,
+         cp.kgv,
+         cp.kb};
+  FramePtr result;
+  @autoreleasepool {
+    std::lock_guard<std::mutex> lk(g.mtx);
+    CVPixelBufferRef out = g.newBGRA(w, h);
+    if(out == nullptr) return nullptr;
+    CVMetalTextureRef t0 = planeTexture(pb, 0, nv12 ? MTLPixelFormatR8Unorm : MTLPixelFormatBGRA8Unorm);
+    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, MTLPixelFormatRG8Unorm) : nullptr;
+    CVMetalTextureRef to = planeTexture(out, 0, MTLPixelFormatBGRA8Unorm);
+    // proxy-size inputs are copied into GPU buffers (a few MB)
+    id<MTLBuffer> pbuf = [g.device newBufferWithBytes:proc.data length:proc.step[0] * proc.rows options:MTLResourceStorageModeShared];
+    id<MTLBuffer> mbuf = [g.device newBufferWithBytes:msk.data length:msk.step[0] * msk.rows options:MTLResourceStorageModeShared];
+    if(t0 && (!nv12 || t1) && to && pbuf && mbuf) {
+      id<MTLCommandBuffer> cb = [g.queue commandBuffer];
+      id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+      [enc setComputePipelineState:g.comp[nv12]];
+      [enc setTexture:CVMetalTextureGetTexture(t0) atIndex:0];
+      [enc setTexture:(t1 ? CVMetalTextureGetTexture(t1) : CVMetalTextureGetTexture(t0)) atIndex:1];
+      [enc setTexture:CVMetalTextureGetTexture(to) atIndex:2];
+      [enc setBuffer:pbuf offset:0 atIndex:0];
+      [enc setBytes:&p length:sizeof(p) atIndex:1];
+      [enc setBuffer:mbuf offset:0 atIndex:2];
+      [enc dispatchThreads:MTLSizeMake(w, h, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+      [enc endEncoding];
+      [cb commit];
+      [cb waitUntilCompleted];
+      if(cb.status == MTLCommandBufferStatusCompleted)
+        result = std::make_shared<Frame>((void *)out, full->pts());
+      else
+        LOG(MANTLE_ERROR, "Frame: GPU composite failed");
+    }
+    [pbuf release];
+    [mbuf release];
+    if(t0) CFRelease(t0);
+    if(t1) CFRelease(t1);
+    if(to) CFRelease(to);
+    CVPixelBufferRelease(out);
+    CVMetalTextureCacheFlush(g.cache, 0);
+  }
+  return result;
 }
 
 }  // namespace mantle

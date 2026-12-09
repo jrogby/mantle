@@ -49,6 +49,11 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
                                               "Play at the file's frame rate; off = as fast as the pipeline goes. While a VideoWriter "
                                               "records, every frame is processed regardless");
   this->properties["scale"] = inputScaleProperty();
+  this->properties["proxy"] = new Property("off",
+                                           "Cap the longest side of the 'video' image (the GPU 'frame' output stays full size): process a "
+                                           "proxy, then put the result back at full resolution with ProxyComposite. Smaller sources are "
+                                           "not changed");
+  this->properties["proxy"]->setChoices("off;3840;2560;1920");
   this->properties["decoder"] = new Property("videotoolbox",
                                              "videotoolbox = Apple hardware decoder, frames stay in GPU memory and are converted/scaled "
                                              "on the GPU (8K capable, almost no CPU); opencv = FFmpeg software decoding on the CPU");
@@ -169,6 +174,7 @@ bool VideoModule::repushHeld() {
 
 bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
   double scale = inputScaleFactor(this->property("scale").asString());
+  int proxy = atoi(this->property("proxy").asString().c_str());  // "off" -> 0
   if(this->vt != nullptr) {
     fr = this->vt->read();
     if(!fr && may_loop && this->pos_frame > 0 && this->vt->rewind()) {
@@ -180,6 +186,7 @@ bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
     this->pos_frame++;
     // convert only for consumers of the cv::Mat output (one GPU pass, scale included)
     if(this->stream->getObserverCount() > 0) {
+      if(proxy > 0) scale = std::min(scale, (double)proxy / std::max(fr->width(), fr->height()));
       bgr = fr->bgr(scale);
       if(bgr.empty()) this->setError("GPU frame conversion failed");
     }
@@ -193,6 +200,7 @@ bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
   if(!ok) return false;
   this->pos_sec = this->video->get(cv::CAP_PROP_POS_MSEC) / 1000.0;
   this->pos_frame = (long)this->video->get(cv::CAP_PROP_POS_FRAMES);
+  if(proxy > 0) scale = std::min(scale, (double)proxy / std::max(bgr.cols, bgr.rows));
   inputScale(bgr, bgr, scale);
   return true;
 }

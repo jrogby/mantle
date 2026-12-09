@@ -50,6 +50,11 @@ class Frame {
 
 typedef std::shared_ptr<Frame> FramePtr;
 
+// Full-resolution BGRA frame: 'full' where mask is 0, the processed proxy
+// (BGR, any smaller size, scaled up) where it is 255, blended in between.
+// mask: CV_8U, any size, covering the whole frame. Null on failure.
+FramePtr compositeProxy(const FramePtr &full, const cv::Mat &proxy_bgr, const cv::Mat &mask);
+
 // cv::Mat whose memory Metal can use without copying (page-aligned, page-rounded)
 cv::Mat gpuSharedMat(int rows, int cols, int type);
 
