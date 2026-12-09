@@ -127,14 +127,25 @@ void Module::receiveData(DataStream *source) {
   if(source != nullptr) source->markConsumed(this, source->getSeq());  // passed on synchronously
   if(source == nullptr || source->getFormat() != "cv::Mat") return;    // only images are passed through
 
-  // output for this input: the same index if it has the same type, else the first image output
+  // output for this input: the same index if it has the same type; else the
+  // first image output, but only for the first image input (side images such
+  // as a mask must not be passed on in place of the picture)
   int in_idx = this->getInputIndex(source);
   int out_idx = -1;
-  for(int n = 0; n < this->getOutputCount(); n++) {
-    DataStream *out = this->getOutput(n);
-    if(out == nullptr || out->getFormat() != source->getFormat()) continue;
-    if(out_idx < 0 || n == in_idx) out_idx = n;
-    if(n == in_idx) break;
+  DataStream *same = in_idx >= 0 && in_idx < this->getOutputCount() ? this->getOutput(in_idx) : nullptr;
+  if(same != nullptr && same->getFormat() == source->getFormat()) {
+    out_idx = in_idx;
+  } else {
+    int first_in = -1;
+    for(int n = 0; n < this->getInputCount() && first_in < 0; n++) {
+      DataStream *in = this->getInput(n);
+      if(in != nullptr && in->getFormat() == source->getFormat()) first_in = n;
+    }
+    if(first_in != in_idx) return;
+    for(int n = 0; n < this->getOutputCount() && out_idx < 0; n++) {
+      DataStream *out = this->getOutput(n);
+      if(out != nullptr && out->getFormat() == source->getFormat()) out_idx = n;
+    }
   }
   if(out_idx < 0) return;  // sink (display, writer...): bypass = do nothing
   DataStream *out = this->getOutput(out_idx);
