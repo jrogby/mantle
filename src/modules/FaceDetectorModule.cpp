@@ -122,6 +122,11 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["detect_width"]->setMax(1920);
 
   this->properties["smoothing"] = new Property(0.4, "0 = raw boxes, 0.9 = very smooth");
+  this->properties["landmark_smoothing"] =
+      new Property(0.0,
+                   "Steadies the landmarks the face modules align with (One-Euro filter): strong smoothing while the head is still, little "
+                   "while it moves, so jitter goes without much lag. Reduces flicker of swapped/restored faces, mostly around the eyes. "
+                   "0 = raw landmarks of each frame");
   this->properties["max_missed"] = new Property(5, "Frames a lost face keeps its ID (not reported while missing)");
   this->properties["max_missed"]->setMin(0);
   this->properties["max_missed"]->setMax(60);
@@ -141,7 +146,7 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["show_labels"] = new Property(true, "Marker: ID and confidence label");
   this->setPropertyGroup("Model", {"backend", "detector", "model"});
   this->setPropertyGroup("Model settings", {"score_threshold", "nms_threshold"});
-  this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "smoothing", "max_missed"});
+  this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "landmark_smoothing", "smoothing", "max_missed"});
   this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
   this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
   this->setPropertyGroup("Custom model input", {"model_type", "input_size"});
@@ -341,6 +346,29 @@ void FaceDetectorModule::decodeScrfd(std::map<std::string, cv::Mat> &o, int S, d
 }
 
 // greedy IoU matching to keep IDs, with light smoothing
+// One-Euro filter (Casiez et al. 2012) on the 5 landmarks of a face, sharing one
+// cutoff: speed is measured in face widths per second, so it does not depend on
+// the resolution
+void FaceDetectorModule::filterLandmarks(Face &f, double dt) {
+  double s = std::min(1.0, std::max(0.0, this->property("landmark_smoothing").asDouble()));
+  if(s <= 0 || !f.pub_init) {
+    for(int j = 0; j < 5; j++) f.lm_pub[j] = f.lm_raw[j];
+    f.lm_speed = 0;
+    f.pub_init = true;
+    return;
+  }
+  auto alpha = [dt](double cutoff) { return 1.0 / (1.0 + 1.0 / (2 * CV_PI * cutoff * dt)); };
+  float width = std::max(8.f, f.box.width);
+  double move = 0;
+  for(int j = 0; j < 5; j++) move += cv::norm(f.lm_raw[j] - f.lm_pub[j]);
+  double speed = move / 5 / width / dt;
+  f.lm_speed = (float)(f.lm_speed + alpha(1.0) * (speed - f.lm_speed));
+  double min_cutoff = 4.0 * (1 - s) + 0.15 * s;    // Hz: 0.15 at full strength
+  double cutoff = min_cutoff + 25.0 * f.lm_speed;  // opens up as the head moves
+  float a = (float)alpha(cutoff);
+  for(int j = 0; j < 5; j++) f.lm_pub[j] += (f.lm_raw[j] - f.lm_pub[j]) * a;
+}
+
 void FaceDetectorModule::track(const std::vector<Face> &det) {
   float s = (float)std::min(0.95, std::max(0.0, this->property("smoothing").asDouble()));
   std::vector<bool> used_det(det.size(), false), used_trk(this->tracked.size(), false);
@@ -388,6 +416,13 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
     kept.push_back(f);
   }
   this->tracked.swap(kept);
+
+  int64 now = cv::getTickCount();
+  double dt = this->last_tick ? (now - this->last_tick) / cv::getTickFrequency() : 1.0 / 30;
+  this->last_tick = now;
+  dt = std::min(0.2, std::max(1.0 / 240, dt));
+  for(Face &f : this->tracked)
+    if(f.missed == 0) this->filterLandmarks(f, dt);
 }
 
 void FaceDetectorModule::detectRaw(const cv::Mat &img, cv::Mat &out) {
@@ -552,8 +587,8 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
                                {"mouth_right_x", "mouth_right_y"}};
     for(int j = 0; j < 5; j++) {
       // raw landmarks: consumers crop eyes from them, smoothing would add lag
-      c->properties[names[j][0]] = new Property(f.lm_raw[j].x / W);
-      c->properties[names[j][1]] = new Property(f.lm_raw[j].y / H);
+      c->properties[names[j][0]] = new Property(f.lm_pub[j].x / W);
+      c->properties[names[j][1]] = new Property(f.lm_pub[j].y / H);
     }
     c->properties["landmarks"] = new Property(1);
     c->properties["frame_width"] = new Property(color.cols);

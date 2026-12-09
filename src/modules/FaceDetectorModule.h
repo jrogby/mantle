@@ -35,7 +35,12 @@ class FaceDetectorModule : public ImageFilterModule {
     cv::Rect2f box;         // smoothed, full-resolution pixels
     cv::Point2f lm[5];      // smoothed (for markers): eye (image-left), eye (image-right), nose, mouth L, mouth R
     cv::Point2f lm_raw[5];  // this frame's landmarks (published: no lag for eye crops)
+    cv::Point2f lm_pub[5];  // published landmarks: lm_raw through the One-Euro filter (landmark_smoothing)
+    float lm_speed = 0;     // filtered landmark speed, face widths per second
+    bool pub_init = false;
   };
+  void filterLandmarks(Face &f, double dt);
+  int64 last_tick = 0;
 
   void applyFilter(cv::Mat &image);
   virtual std::string statusText();
