@@ -244,13 +244,15 @@ Have the writer emit these automatically, so files open correctly without metada
 
 **Blocks / needs work**
 
-| Issue                                                                                         | Where                       | Impact on VR                                                                                       |
-|-----------------------------------------------------------------------------------------------|-----------------------------|----------------------------------------------------------------------------------------------------|
-| Decoding with `cv::VideoCapture` (CPU, BGR)                                                   | `VideoModule.cpp:66`        | 8K HEVC decode on the CPU is the first bottleneck                                                  |
-| `ImageFilterModule::update()` does `src->clone()` per frame, and the output is the input size | `ImageFilterModule.cpp`     | 100 MB copy per 8K frame. Projection outputs differ in size, so the VR modules need their own base |
-| Frames are BGR 8-bit                                                                          | everywhere                  | 3 B/px. YUV420 would halve the bandwidth, and 10-bit is lost (Canon and Z CAM shoot 10-bit log)    |
-| Raw frames are piped to ffmpeg                                                                | `VideoWriterModule.cpp:546` | 8K BGR over a pipe is about 3 GB/s at 30 fps; this is the limit for the CPU tier                   |
-| No container metadata                                                                         | VideoWriter                 | Players won't auto-detect SBS/180                                                                  |
+Status 2026-12-10: decoding, GPU frames and encoding are fixed on main (VtDecoder, `Frame`, GpuTransform, VideoWriter VideoToolbox path, Video `proxy` + ProxyComposite).
+
+| Issue                                                        | Where                       | Status                                                                                    |
+|--------------------------------------------------------------|-----------------------------|-------------------------------------------------------------------------------------------|
+| Decoding with `cv::VideoCapture` (CPU, BGR)                  | `VideoModule.cpp`           | **Fixed:** VideoToolbox decode to NV12 IOSurface `Frame`s (8K HEVC ~190 fps)              |
+| `ImageFilterModule::update()` clones each frame, output = input size | `ImageFilterModule.cpp` | Open: VR modules still need their own base for other output sizes (`ProjectionModuleBase`) |
+| Frames are BGR 8-bit                                         | everywhere                  | Partly: GPU path is NV12/BGRA; cv::Mat modules are still BGR 8-bit, no 10-bit             |
+| Raw frames are piped to ffmpeg                               | `VideoWriterModule.cpp`     | **Fixed** for GPU frames: VideoToolbox encode without copies                              |
+| No container metadata                                        | VideoWriter                 | Open: players won't auto-detect SBS/180                                                   |
 
 ---
 

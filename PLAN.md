@@ -1,50 +1,50 @@
 # MANTLE plan
 
-## 1.1 Hardware decode in VideoModule
-- Support HW-accelerated decoders (VideoToolbox), like encoders in VideoWriter.
-- Add missing performance millis for VideoModule.
-- Target: 8K. Keep frames in GPU memory, avoid copies (merges with 2.2).
+Done and removed from this list (see git history): 1.1 VideoToolbox decode, 1.2 auto-rotation,
+2.2 GPU frame path (decode → `Frame` → Metal → VideoToolbox encode, proxy processing),
+3.1 settings tied to the loaded model (groups, per-model memory, model profiles).
 
-Measured 2026-12-09 (M3 Max, 810 frames, decode only):
+## Current: VR face swap (branch `feature/vr-face-swap`)
+Goal: a robust, fast swapper for hard angles that swaps at least two people at once, each to
+their own source identity, on SBS VR footage (≥ 4 swaps per frame).
 
-| Source | 4K HEVC | 8K HEVC |
-|---|---|---|
-| OpenCV/FFmpeg software → BGR (today) | 357 fps, 29.5 ms CPU/frame | 148 fps, 90.6 ms CPU/frame |
-| ffmpeg -hwaccel videotoolbox → BGR | 135 fps, 8.6 ms CPU | 47 fps, 38.2 ms CPU |
-| AVAssetReader (VideoToolbox) → NV12 | 732 fps, 0.36 ms CPU | 187 fps, 0.78 ms CPU |
-| AVAssetReader (VideoToolbox) → BGRA | 279 fps, 0.61 ms CPU | 82 fps, 0.97 ms CPU |
+- Model choices and graph: [docs/FACE-SWAP-MODEL-SELECTION.md](docs/FACE-SWAP-MODEL-SELECTION.md)
+  (copy of ml-models-ops `catalog/face-swap/mantle-model-selection.md`).
+- Projection core and VR modules: [docs/VR-MODULES-PLAN.md](docs/VR-MODULES-PLAN.md).
 
-- OpenCV ignores CAP_PROP_HW_ACCELERATION on macOS: needs own decoder.
-- AVAssetReader output is IOSurface-backed CVPixelBuffer: zero-copy CPU view
-  (unified memory, lock base address) and zero-copy Metal texture (CVMetalTextureCache).
-- Cost is in format conversion/copies, not decoding: convert on GPU, not CPU.
+Build order (model selection §9):
+1. `src/vr/` projection core + `VRFaceUnwarp`/`VRFaceRewarp` emitting a crop **atlas**.
+2. `StereoPair`: L↔R matching, disparity, distance tiers, identity routing (`identity_map`).
+3. `HeadPose` (6DRepNet360) + per-stereo-track gate with hysteresis.
+4. `FaceSwap`: profile fields `embedding`/`input_size`/`batch_sizes`; HyperSwap and AlphaFace presets; `max_face` for size routing.
+5. `StereoHarmonize`: shared colour transfer, mask EMA, far-tier transfer, then mesh-warp and detail transfer.
+6. Benchmark (model selection §8); decide AlphaFace as default and the 512 near path.
+7. Fold the projection into the alignment/paste-back warp in `FaceFxBase`; retire the atlas resample.
 
-## 1.2 Implement auto rotatation when face not found like in videomaster
+Open questions (model selection, end): two people or one person × two eyes; target lenses and
+resolutions; personal use or distributed (licences).
+
+Findings from the 2D test runs (input for a settings helper later):
+- GPEN-256 on `coreml_gpu`: least flicker, fastest restore. Landmark smoothing 0.5 removed eye flicker/ghosting.
+- Without restore, inswapper_128 output is too blurry on a 720p face.
+- Swap seams on cheeks: fixed with `color_match`. Some flicker/ghosting remains on the hard clip.
 
 ## 2.1 Threading performance
 - Measure: no modules threaded / some / all threaded.
 - Compare fps, per-module millis, latency.
 - Change default threading if another mode wins.
 
-## 2.2 Full GPU path
-- VideoToolbox decode → CVPixelBuffer → CVMetalTextureCache → Metal kernel → CVPixelBuffer → VideoToolbox encode.
-- No CPU copies; M-series media engines do encode/decode.
-- May need new DataStream type `MTLTexture`. BGR and RGB formats unclear what is best for fastest speeds..
-- Open question: performance impact? Benchmark against current CPU path.
-- Use of shaders? Resource in multigrid-raytrace-metal and other places like reframe360! Ask!
-- Prepared for perspective transforms and other conversions for example to process VR video.
-- Good stuff in VR-MODULES-PLAN.md - ASK!
-
 ## 2.3 Framework: refcounted frames, no clone()
 - Sources publish new refcounted `cv::Mat` per frame; consumers take shallow copies instead of `clone()`.
+- `ImageFilterModule::update()` still clones every input frame.
 - Open question: good idea? Check that no module writes into its input in place.
 
-## 3.1 Settings must be connected to model loaded, so settings can be different for different models.
-For example, if a model is trained on 256x256 images, then the settings should be different than for a model trained on 512x512 images.
-Module settings are not well organized and hard to navigate now. We need to make it easier to control a given model.
+## 4.1 Categorize modules with base classes
+- Not treat all modules as equal, but categorize them with base classes. This will make it easier to find and use modules that do similar things.
+- Some modules may do multiple things, so they can inherit from multiple base classes. For example, a module that does face detection and face morphing can inherit from both `FaceDetectionModule` and `FaceMorphingModule`.
+- Some modules are shader based, some are CPU based, some are GPU based, some are hybrid. We can have base classes for these as well, so that we can find and use modules that do similar things.
+- For example, all modules that do face detection should inherit from a base class `FaceDetectionModule` or simply `DetectionModule`. This will make it easier to find and use modules that do similar things, let UI have a list of all modules that do face detection, different icons and so on.
+- With grouped settings in each module we can also reduce the number of modules, for example the simple modules like 'Erode', 'Dilate', 'Blur' can be grouped into a single module with a setting to choose which operation to perform. This will make it easier to find and use modules that do similar things.
 
 ## 6. Add expression and morph modules
-- More info from FACE_EDITING_RECOMMENDATIONS.md - ASK! Same as above.
-
-## 7. Decide on new models
-- From SHARED_MODELS_PLAN.md and the rest of the documents .. ASK!
+- More info from FACE_EDITING_RECOMMENDATIONS.md - ASK! (file not found yet)
