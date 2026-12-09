@@ -221,7 +221,9 @@ void FaceSwapModule::loadModels() {
     this->setError("Face swap model has no emap (not an inswapper model?)");
     return;
   }
-  if(!this->recognizer.load(rec, backend)) {
+  // the ArcFace recognizer hangs compiling as MLProgram; NeuralNetwork runs it in ~3 ms
+  std::string rec_backend = backend == "auto" || backend.rfind("coreml", 0) == 0 ? "coreml_nn" : backend;
+  if(!this->recognizer.load(rec, rec_backend)) {
     this->swapper.release();
     this->setError("Unable to load face recognizer " + rec + ": " + this->recognizer.error());
     return;
@@ -378,7 +380,8 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
 
   cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size()) frame_mask = this->in_mask;  // shared: notifyData never writes into it
+  if(this->in_mask_age++ < 15 && this->in_mask.size() == frame.size())
+    frame_mask = this->in_mask;  // shared: notifyData never writes into it
   this->unlock();
 
   std::vector<const Person *> order;

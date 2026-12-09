@@ -42,7 +42,9 @@ OnnxModel::OnnxModel() {}
 
 OnnxModel::~OnnxModel() {}
 
-const char *OnnxModel::backendChoices() { return "auto;coreml;ort_cpu;opencv;opencl;opencl_fp16;cuda;cuda_fp16"; }
+const char *OnnxModel::backendChoices() {
+  return "auto;coreml;coreml_gpu;coreml_ane;coreml_fp16;coreml_nn;ort_cpu;opencv;opencl;opencl_fp16;cuda;cuda_fp16";
+}
 
 void OnnxModel::release() {
   this->impl.reset();
@@ -73,9 +75,9 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
   std::string backend = backend_in.empty() ? "auto" : backend_in;
 
 #ifdef HAVE_ONNXRUNTIME
-  bool use_ort = backend == "auto" || backend == "coreml" || backend == "ort_cpu";
+  bool use_ort = backend == "auto" || backend.rfind("coreml", 0) == 0 || backend == "ort_cpu";
 #else
-  if(backend == "coreml" || backend == "ort_cpu")
+  if(backend.rfind("coreml", 0) == 0 || backend == "ort_cpu")
     LOG(MANTLE_WARNING, "backend '" << backend << "' needs ONNX Runtime (not built in): using OpenCV dnn");
   bool use_ort = false;
 #endif
@@ -91,14 +93,20 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
         std::string cache = "data/models/.coreml-cache";
         std::error_code ec;
         std::filesystem::create_directories(cache, ec);
+        // ALL by default: alone a model is as fast on the GPU only, but in a face chain
+        // ALL lets CoreML move detector/mask/restore to the Neural Engine and roughly
+        // doubles pipeline fps (M3 Max, 1080p swap+mask+GPEN: ~18 vs ~10 fps)
         std::unordered_map<std::string, std::string> opt = {
-            {"ModelFormat", "MLProgram"},
-            {"MLComputeUnits", "ALL"},
+            {"ModelFormat", backend == "coreml_nn" ? "NeuralNetwork" : "MLProgram"},
+            {"MLComputeUnits", backend == "coreml_gpu"   ? "CPUAndGPU"
+                               : backend == "coreml_ane" ? "CPUAndNeuralEngine"
+                                                         : "ALL"},
         };
+        if(backend == "coreml_fp16") opt["AllowLowPrecisionAccumulationOnGPU"] = "1";
         if(!ec) opt["ModelCacheDirectory"] = cache;
         try {
           so.AppendExecutionProvider("CoreML", opt);
-          eng = "onnxruntime/coreml";
+          eng = "onnxruntime/" + (backend == "auto" ? std::string("coreml") : backend);
         } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
       im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
