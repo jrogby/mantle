@@ -45,6 +45,8 @@ class Property {
 
   void setReadOnly(bool);
   bool isReadOnly();
+  // set a read-only value from the module itself (e.g. info about a loaded model)
+  void setInfo(const std::string &value);
 
   bool asBool();
   std::string asString();

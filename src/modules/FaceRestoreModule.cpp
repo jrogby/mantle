@@ -94,6 +94,8 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
       "coreml",
       "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
+  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
+  this->properties["model_info"]->setReadOnly(true);
   const char *reload[] = {"model", "input_size", "backend"};
   for(int i = 0; i < 3; i++) this->properties[reload[i]]->addCallback(fr_model_changed, this);
   this->properties["preset"]->addCallback(fr_preset_changed, this);
@@ -110,7 +112,7 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "backend", "fidelity"});
+  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "fidelity"});
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
   this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
@@ -165,8 +167,31 @@ void FaceRestoreModule::loadModel() {
   this->model_loaded = true;
   this->cache.clear();
   std::string model = this->property("model").asString();
-  if(!this->net.load(model, this->property("backend").asString()))
+  if(!this->net.load(model, this->property("backend").asString())) {
     this->setError("Unable to load face restore model " + model + ": " + this->net.error());
+    this->property("model_info").setInfo("");
+    return;
+  }
+  // what the file declares wins over preset/hand-set values: image size, the
+  // image input's name and a scalar 'fidelity' input (CodeFormer)
+  int size = this->net.imageSize();
+  if(size > 0 && size != this->property("input_size").asInteger()) {
+    LOGM(MANTLE_INFO, "input_size " << this->property("input_size").asInteger() << " -> " << size << " (from the model)");
+    this->property("input_size").set(size);
+  }
+  std::string image_in, fid_in;
+  for(const OnnxModel::Input &in : this->net.inputs()) {
+    if(in.shape.size() == 4 && image_in.empty())
+      image_in = in.name;
+    else if(in.shape.size() <= 1 && fid_in.empty())
+      fid_in = in.name;
+  }
+  if(!this->net.inputs().empty()) {
+    if(this->property("input_name").asString() != image_in) this->property("input_name").set(image_in);
+    if(this->property("fidelity_input").asString() != fid_in) this->property("fidelity_input").set(fid_in);
+  }
+  this->model_loaded = true;  // the input_size callback asked for a reload: this is that model
+  this->property("model_info").setInfo(this->net.describe());
 }
 
 cv::Mat FaceRestoreModule::restore(const cv::Mat &crop) {

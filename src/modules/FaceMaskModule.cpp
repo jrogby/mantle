@@ -78,6 +78,8 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase() {
       "coreml",
       "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
+  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
+  this->properties["model_info"]->setReadOnly(true);
   this->properties["model"]->addCallback(fm_model_changed, this);
   this->properties["backend"]->addCallback(fm_model_changed, this);
   this->properties["preset"]->addCallback(fm_preset_changed, this);
@@ -95,7 +97,7 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(24, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "backend", "threshold"});
+  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "threshold"});
   this->setPropertyGroup("Box", {"box_padding", "box_blur"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->setPropertyGroup("Display", {"display"});
@@ -122,8 +124,14 @@ void FaceMaskModule::applyPreset() {
 void FaceMaskModule::loadModel() {
   this->model_loaded = true;
   std::string model = this->property("model").asString();
-  if(!this->net.load(model, this->property("backend").asString()))
+  if(!this->net.load(model, this->property("backend").asString())) {
     this->setError("Unable to load face mask model " + model + ": " + this->net.error());
+    this->property("model_info").setInfo("");
+    return;
+  }
+  int size = this->net.imageSize();  // the file's input size wins over preset/hand-set values
+  if(size > 0 && size != this->property("model_size").asInteger()) this->property("model_size").set(size);
+  this->property("model_info").setInfo(this->net.describe());
 }
 
 cv::Mat FaceMaskModule::boxMask(int S) {

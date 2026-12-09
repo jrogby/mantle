@@ -264,6 +264,13 @@ Property::Property(PointList value, const std::string &description) {
 
 void Property::setGroup(const std::string &g) { this->group = g; }
 
+void Property::setInfo(const std::string &value) {
+  bool ro = this->readonly;
+  this->readonly = false;
+  this->set(value);
+  this->readonly = ro;
+}
+
 void Property::init(const std::string &description) {
   static std::atomic<int> created{0};
   this->order = created++;

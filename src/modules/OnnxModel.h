@@ -43,6 +43,18 @@ class OnnxModel {
   // Run and return every output by name (float32 N-d Mats, own copies).
   std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
 
+  // the model's inputs as its file declares them (ONNX Runtime only; empty
+  // with OpenCV dnn): name and shape, -1 for a free dimension
+  struct Input {
+    std::string name;
+    std::vector<int64_t> shape;
+  };
+  const std::vector<Input> &inputs() const { return this->in_info; }
+  // square spatial size of the first 4-d image input (NCHW or NHWC), 0 if not fixed
+  int imageSize() const;
+  // one line for the GUI: inputs, engine, load time
+  std::string describe() const;
+
   const std::string &error() const { return this->err; }
   const std::string &engine() const { return this->engine_name; }  // what actually runs the model
 
@@ -60,6 +72,8 @@ class OnnxModel {
   std::unique_ptr<Impl> impl;
   std::string err;
   std::string engine_name;
+  std::vector<Input> in_info;
+  double load_sec = 0;
 };
 
 }  // namespace mantle

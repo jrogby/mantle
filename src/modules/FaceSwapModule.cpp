@@ -107,6 +107,8 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase() {
   this->properties["backend"] =
       new Property("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU)");
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
+  this->properties["model_info"] = new Property("", "Loaded swap model: its inputs (from the file), inference engine and load time");
+  this->properties["model_info"]->setReadOnly(true);
   this->properties["model"]->addCallback(fs_model_changed, this);
   this->properties["recognizer"]->addCallback(fs_model_changed, this);
   this->properties["backend"]->addCallback(fs_model_changed, this);
@@ -139,7 +141,7 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend"});
+  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend", "model_info"});
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
@@ -232,6 +234,7 @@ void FaceSwapModule::loadModels() {
     this->setError("Unable to load face recognizer " + rec + ": " + this->recognizer.error());
     return;
   }
+  this->property("model_info").setInfo(this->swapper.describe());
   // identities depend on the models: recompute
   this->source_dirty = true;
   this->source_latent.release();

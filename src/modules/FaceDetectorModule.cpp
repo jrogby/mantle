@@ -103,6 +103,8 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
       new Property("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU, opencv = cv::FaceDetectorYN");
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["backend"]->addCallback(fd_model_changed, this);
+  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
+  this->properties["model_info"]->setReadOnly(true);
   this->properties["detector"]->addCallback(fd_preset_changed, this);
   this->properties["score_threshold"] = new Property(0.6, "Minimum confidence 0..1 for a face (lower finds more, with more false faces)");
   this->properties["score_threshold"]->addCallback(fd_model_changed, this);
@@ -135,7 +137,7 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
   this->properties["markers"] = new Property(true, "Draw boxes/landmarks on the image output (off = clean image)");
   this->properties["show_landmarks"] = new Property(true, "Marker: eye, nose and mouth points");
   this->properties["show_labels"] = new Property(true, "Marker: ID and confidence label");
-  this->setPropertyGroup("Model", {"detector", "model", "backend", "score_threshold", "nms_threshold"});
+  this->setPropertyGroup("Model", {"detector", "model", "backend", "model_info", "score_threshold", "nms_threshold"});
   this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "smoothing", "max_missed"});
   this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
   this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
@@ -183,10 +185,14 @@ void FaceDetectorModule::loadModel() {
   if(!yunet) {
     // SCRFD: OnnxModel on any backend (falls back to OpenCV dnn)
     if(!this->net.load(model, backend)) this->setError("Unable to load face detection model " + model + ": " + this->net.error());
+    this->property("model_info").setInfo(this->net.describe());
     return;
   }
   if(backend != "opencv" && backend.compare(0, 6, "opencl") != 0 && backend.compare(0, 4, "cuda") != 0) {
-    if(this->net.load(model, backend)) return;
+    if(this->net.load(model, backend)) {
+      this->property("model_info").setInfo(this->net.describe());
+      return;
+    }
     LOGM(MANTLE_WARNING, "YuNet with backend " << backend << " failed (" << this->net.error() << "): using OpenCV");
   }
   try {
@@ -202,6 +208,7 @@ void FaceDetectorModule::loadModel() {
     LOGM(MANTLE_ERROR, "unable to load face model " << model << ": " << e.what());
   }
   if(this->detector.empty()) this->setError("Unable to load face detection model");
+  this->property("model_info").setInfo(this->detector.empty() ? "" : "cv::FaceDetectorYN (OpenCV, CPU)");
 }
 
 void FaceDetectorModule::detectOnnx(const cv::Mat &img, cv::Mat &out) {

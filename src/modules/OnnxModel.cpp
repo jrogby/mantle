@@ -3,12 +3,15 @@
  * See OnnxModel.h.
  */
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <unordered_map>
 #include <opencv2/dnn.hpp>
 #include "OnnxModel.h"
+#include <iomanip>
+#include <sstream>
 #include "../Log.h"
 #include "../Utils.h"
 
@@ -46,9 +49,46 @@ const char *OnnxModel::backendChoices() {
   return "auto;coreml;coreml_gpu;coreml_ane;coreml_fp16;coreml_nn;ort_cpu;opencv;opencl;opencl_fp16;cuda;cuda_fp16";
 }
 
+int OnnxModel::imageSize() const {
+  for(const Input &in : this->in_info)
+    if(in.shape.size() == 4) {
+      const std::vector<int64_t> &s = in.shape;
+      if(s[2] > 0 && s[2] == s[3]) return (int)s[2];               // NCHW
+      if(s[1] > 0 && s[1] == s[2] && s[3] <= 4) return (int)s[1];  // NHWC
+      return 0;
+    }
+  return 0;
+}
+
+std::string OnnxModel::describe() const {
+  if(this->engine_name.empty()) return "";
+  std::ostringstream o;
+  for(size_t i = 0; i < this->in_info.size(); i++) {
+    o << (i ? ", " : "") << this->in_info[i].name << " ";
+    for(size_t d = 0; d < this->in_info[i].shape.size(); d++) {
+      int64_t v = this->in_info[i].shape[d];
+      o << (d ? "x" : "");
+      if(v < 0)
+        o << "?";
+      else
+        o << v;
+    }
+    if(this->in_info[i].shape.empty()) o << "scalar";
+  }
+  if(!this->in_info.empty()) o << " \u00b7 ";
+  o << this->engine_name;
+  if(this->load_sec >= 1)
+    o << " \u00b7 loaded in " << std::fixed << std::setprecision(1) << this->load_sec << " s";
+  else if(this->load_sec > 0)
+    o << " \u00b7 loaded in " << (int)std::lround(this->load_sec * 1000) << " ms";
+  return o.str();
+}
+
 void OnnxModel::release() {
   this->impl.reset();
   this->engine_name.clear();
+  this->in_info.clear();
+  this->load_sec = 0;
 }
 
 bool OnnxModel::empty() const {
@@ -70,6 +110,7 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
     LOG(MANTLE_ERROR, "unable to load " << path << ": " << this->err);
     return false;
   }
+  const int64 t0 = cv::getTickCount();
   std::string ort_err;  // ONNX Runtime's reason, if it failed before the OpenCV fallback
   std::unique_ptr<Impl> im(new Impl());
   std::string backend = backend_in.empty() ? "auto" : backend_in;
@@ -127,11 +168,13 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
       Ort::AllocatorWithDefaultOptions alloc;
       for(size_t i = 0; i < im->session->GetInputCount(); i++) {
         im->in_names.push_back(im->session->GetInputNameAllocated(i, alloc).get());
+        this->in_info.push_back({im->in_names.back(), im->session->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape()});
         im->in_types.push_back(im->session->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo().GetElementType());
       }
       for(size_t i = 0; i < im->session->GetOutputCount(); i++)
         im->out_names.push_back(im->session->GetOutputNameAllocated(i, alloc).get());
       this->engine_name = eng;
+      this->load_sec = (cv::getTickCount() - t0) / cv::getTickFrequency();
       this->impl = std::move(im);
       LOG(MANTLE_INFO, "loaded " << path << " with " << this->engine_name);
       return true;
@@ -166,6 +209,7 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
     // cpu: defaults (OpenCV 5.x warns on any explicit target with its new graph engine)
     if(im->net.empty()) throw std::runtime_error("empty network");
     this->engine_name = eng;
+    this->load_sec = (cv::getTickCount() - t0) / cv::getTickFrequency();
     this->impl = std::move(im);
     LOG(MANTLE_INFO, "loaded " << path << " with " << this->engine_name);
     return true;
