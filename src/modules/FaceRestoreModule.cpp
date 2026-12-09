@@ -205,9 +205,22 @@ cv::Mat FaceRestoreModule::restore(const cv::Mat &crop) {
     blob = cv::dnn::blobFromImage(crop, 1.0 / 127.5, crop.size(), cv::Scalar(127.5, 127.5, 127.5), rgb, false, CV_32F);
   else
     blob = cv::dnn::blobFromImage(crop, 1.0 / 255.0, crop.size(), cv::Scalar(), rgb, false, CV_32F);
+  // input names: the properties, but only those the loaded model has (just
+  // after a preset change the properties can already describe the next
+  // model while this one still runs)
+  std::string img = this->property("input_name").asString(), fid = this->property("fidelity_input").asString();
+  const std::vector<OnnxModel::Input> &ins = this->net.inputs();
+  if(!ins.empty()) {
+    auto has = [&](const std::string &n) {
+      for(const OnnxModel::Input &i : ins)
+        if(i.name == n) return true;
+      return false;
+    };
+    if(!has(img)) img = "";  // first input
+    if(!has(fid)) fid = "";
+  }
   std::vector<std::pair<std::string, cv::Mat> > in;
-  in.push_back(std::make_pair(this->property("input_name").asString(), blob));
-  std::string fid = this->property("fidelity_input").asString();
+  in.push_back(std::make_pair(img, blob));
   if(!fid.empty()) {
     int one[1] = {1};
     in.push_back(std::make_pair(fid, cv::Mat(1, one, CV_64F, cv::Scalar(this->property("fidelity").asDouble()))));

@@ -1,6 +1,6 @@
 {
   "title": "CodeFormer (512)",
-  "notes": "CoreML compile times out on M3 Max: use backend ort_cpu (slow)",
+  "notes": "CoreML compile times out on M3 Max: use backend ort_cpu (slow). interval > 1 reuses the restored face between runs: the face then lags the head",
   "model": {
     "input_size": 512,
     "normalize": "-1..1",
@@ -10,7 +10,7 @@
   "defaults": {
     "blend": 1.0,
     "feather": 0.08,
-    "interval": 10,
+    "interval": 1,
     "fidelity": 0.7
   }
 }
