@@ -24,3 +24,5 @@ pipeline connect dilate 0 dist 0
 pipeline connect dilate 0 win 0
 pipeline connect dist 0 peaks 0
 pipeline connect peaks 0 win2 0
+pipeline set win name "Peak finder (video) (win)"
+pipeline set win2 name "Peak finder (video) (win2)"

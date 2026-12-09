@@ -11,3 +11,4 @@ pipeline connect gray 0 canny 0
 
 pipeline create ImageDisplay window
 pipeline connect canny 0 window 0
+pipeline set window name "Canny edges (gray)"

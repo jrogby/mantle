@@ -19,3 +19,5 @@ pipeline connect b 1 tr 0
 pipeline connect tr 0 tu 0
 
 pipeline set v filename media/blob.avi
+pipeline set d1 name "Blob tracking (video) (d1)"
+pipeline set d2 name "Blob tracking (video) (d2)"

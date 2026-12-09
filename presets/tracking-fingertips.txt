@@ -28,3 +28,4 @@ pipeline connect thresh 0 smooth 0
 pipeline connect smooth 1 fingertips 0
 pipeline connect fingertips 1 tracker 0
 pipeline connect tracker 0 tuio 0
+pipeline set win name "Fingertips (camera)"

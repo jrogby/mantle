@@ -24,3 +24,4 @@ pipeline connect combine 0 display 0
 
 pipeline create Tuio tuio
 pipeline connect tracker 0 tuio 0
+pipeline set display name "Fiducials (camera)"
