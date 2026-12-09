@@ -73,6 +73,8 @@ libmantle_src = [
   'src/modules/ImageDisplayModule.cpp',
   'src/modules/VideoWriterModule.cpp',
   'src/modules/WindowSize.mm',
+  'src/modules/VtDecoder.mm',
+  'src/Frame.mm',
   'src/modules/ImageFilterModule.cpp',
   'src/modules/ImageModule.cpp',
   'src/modules/InvertModule.cpp',
@@ -184,7 +186,7 @@ if os.environ.get('CXX'): env.Replace(CXX=os.environ['CXX'])
 
 # Add Apple frameworks for Apple Silicon
 env.Append(
-  FRAMEWORKS = ['Cocoa', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
+  FRAMEWORKS = ['Cocoa', 'AVFoundation', 'CoreMedia', 'CoreVideo', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
   CPPDEFINES = ['MANTLE_APPLE_SILICON_ONLY', 'MANTLE_M3_PLUS'],
   CCFLAGS = ['-target', 'arm64-apple-macos13'],
   CPPPATH = ['src']  # Add src directory for OpenCVCompat.h and other headers

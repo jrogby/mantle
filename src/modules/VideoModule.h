@@ -4,6 +4,7 @@
 #include <string>
 #include "../Module.h"
 #include "OpenCVCompat.h"
+#include "../Frame.h"
 
 namespace mantle {
 
@@ -40,7 +41,10 @@ class VideoModule : public Module {
 
  private:
   DataStream *stream;
-  bool exportRunning();  // a VideoWriter in this pipeline is recording
+  DataStream *fstream;  // "Frame" output: decoded frames in GPU-shared memory
+  bool exportRunning();
+  bool readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop);  // false at the end
+  class VtDecoder *vt = nullptr;  // hardware decoder (null: OpenCV is used)  // a VideoWriter in this pipeline is recording
 
   std::atomic<long> numframes{0};
   cv::VideoCapture *video;
@@ -53,8 +57,10 @@ class VideoModule : public Module {
   double next_due;   // real-time playback: time the next frame is due
   std::atomic<double> src_fps{0};
   std::string playing;
-  cv::Mat frame;  // must outlive update(): the stream holds a pointer to it
-  cv::Mat held;   // last frame read, re-pushed while paused
+  cv::Mat frame;       // must outlive update(): the stream holds a pointer to it
+  FramePtr frame_out;  // pushed on fstream (the stream holds a pointer to it)
+  FramePtr held_frame;
+  cv::Mat held;  // last frame read, re-pushed while paused
   long held_gen = -1;
   bool repushHeld();  // paused: push the held frame again if a refresh was requested
 

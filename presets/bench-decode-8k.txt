@@ -1,0 +1,19 @@
+# title: Bench decode: 8K
+# category: Benchmark
+# description: Hardware (VideoToolbox, GPU-converted) vs software (OpenCV/FFmpeg) decoding of the same 8K file, both scaled to 25% for display. Compare ms per frame on the two Video nodes. Make the file once: ffmpeg -i media/target-1080p.mp4 -vf scale=7680:4320 -c:v hevc_videotoolbox -b:v 100M -tag:v hvc1 media/test-8k.mp4
+pipeline create Video hw
+pipeline set hw filename media/test-8k.mp4
+pipeline set hw decoder videotoolbox
+pipeline set hw realtime 0
+pipeline set hw scale 25%
+pipeline create Video sw
+pipeline set sw filename media/test-8k.mp4
+pipeline set sw decoder opencv
+pipeline set sw realtime 0
+pipeline set sw scale 25%
+pipeline create ImageDisplay hwout
+pipeline set hwout name "VideoToolbox"
+pipeline create ImageDisplay swout
+pipeline set swout name "OpenCV"
+pipeline connect hw 0 hwout 0
+pipeline connect sw 0 swout 0

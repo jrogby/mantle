@@ -1016,7 +1016,10 @@ export class PipelineCanvas {
             ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
             ctx.textAlign = 'right';
             ctx.fillStyle = col;
-            let text = st.status || `${st.average_fps.toFixed(0)} fps · ${msv.toFixed(1)} ms`;
+            // live status (video position, recording) plus the time per frame
+            const perf = st.total_process_frame > 0 ? `${msv.toFixed(1)} ms` : '';
+            let text = st.status ? (perf ? `${st.status} · ${perf}` : st.status)
+                : `${st.average_fps.toFixed(0)} fps · ${msv.toFixed(1)} ms`;
             const maxW = node.width - 16;
             if (ctx.measureText(text).width > maxW) {
                 while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);

@@ -11,6 +11,7 @@
 #include "../Pipeline.h"
 #include "../Utils.h"
 #include "VideoWriterModule.h"
+#include "VtDecoder.h"
 
 namespace mantle {
 
@@ -30,9 +31,14 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
   this->pushed_at = 0;
   this->next_due = 0;
   this->stream = new DataStream("cv::Mat");
+  this->fstream = new DataStream("Frame");
 
   // declare outputs
   this->declareOutput(0, &this->stream, new DataStreamInfo("video", "cv::Mat", "Video frames (3-channel BGR, 8-bit)"));
+  this->declareOutput(1, &this->fstream,
+                      new DataStreamInfo("frame", "Frame",
+                                         "Decoded frames in GPU memory (NV12, no copy; decoder = videotoolbox only). The 'video' "
+                                         "output is only converted when something is connected to it"));
 
   // declare properties
   this->properties["filename"] = new Property("", "Path of the video file to play");
@@ -43,10 +49,17 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
                                               "Play at the file's frame rate; off = as fast as the pipeline goes. While a VideoWriter "
                                               "records, every frame is processed regardless");
   this->properties["scale"] = inputScaleProperty();
+  this->properties["decoder"] = new Property("videotoolbox",
+                                             "videotoolbox = Apple hardware decoder, frames stay in GPU memory and are converted/scaled "
+                                             "on the GPU (8K capable, almost no CPU); opencv = FFmpeg software decoding on the CPU");
+  this->properties["decoder"]->setChoices("videotoolbox;opencv");
+  this->properties["decoder"]->addCallback(videoFileChanged, this);
 }
 
 VideoModule::~VideoModule() {
+  delete this->vt;
   if(this->stream != nullptr) delete this->stream;
+  if(this->fstream != nullptr) delete this->fstream;
 }
 
 bool VideoModule::openVideo() {
@@ -55,6 +68,8 @@ bool VideoModule::openVideo() {
     delete this->video;
     this->video = nullptr;
   }
+  delete this->vt;
+  this->vt = nullptr;
 
   std::string filename = this->property("filename").asString();
   if(filename.empty()) {
@@ -63,22 +78,38 @@ bool VideoModule::openVideo() {
     return false;
   }
 
-  cv::VideoCapture *v = new cv::VideoCapture(Utils::resolvePath(filename));
-  if(!v->isOpened()) {
-    LOGM(MANTLE_ERROR, "could not load video: " << filename);
-    this->setError("Unable to open video file");
-    delete v;
-    return false;
+  std::string path = Utils::resolvePath(filename);
+  if(this->property("decoder").asString() == "videotoolbox") {
+    VtDecoder *d = new VtDecoder();
+    if(d->open(path)) {
+      this->vt = d;
+      this->numframes = d->frameCount();
+      this->src_fps = d->fps();
+      LOGM(MANTLE_INFO, "hardware decoding " << d->width() << "x" << d->height() << " @ " << d->fps() << " fps");
+    } else {
+      LOGM(MANTLE_WARNING, "hardware decoder cannot play " << filename << " (" << d->error() << "): using OpenCV");
+      delete d;
+    }
   }
-  this->video = v;
-  this->numframes = static_cast<int>(this->video->get(cv::CAP_PROP_FRAME_COUNT));
-  this->src_fps = this->video->get(cv::CAP_PROP_FPS);
+  if(this->vt == nullptr) {
+    cv::VideoCapture *v = new cv::VideoCapture(path);
+    if(!v->isOpened()) {
+      LOGM(MANTLE_ERROR, "could not load video: " << filename);
+      this->setError("Unable to open video file " + filename);
+      delete v;
+      return false;
+    }
+    this->video = v;
+    this->numframes = static_cast<int>(this->video->get(cv::CAP_PROP_FRAME_COUNT));
+    this->src_fps = this->video->get(cv::CAP_PROP_FPS);
+  }
   this->pos_sec = 0;
   this->pos_frame = 0;
   this->recorded_seq = 0;
   this->at_end = false;
   this->next_due = 0;
   this->held.release();
+  this->held_frame.reset();
   this->playing = filename;
   LOGM(MANTLE_INFO, "playing " << filename);
   return true;
@@ -102,6 +133,8 @@ void VideoModule::stop() {
     delete this->video;
     this->video = nullptr;
   }
+  delete this->vt;
+  this->vt = nullptr;
 }
 
 bool VideoModule::exportRunning() {
@@ -115,26 +148,65 @@ bool VideoModule::exportRunning() {
 }
 
 bool VideoModule::repushHeld() {
-  if(this->held.empty() || this->held_gen == Module::refresh_gen) return false;
+  if((this->held.empty() && !this->held_frame) || this->held_gen == Module::refresh_gen) return false;
   this->held_gen = Module::refresh_gen;
-  // a copy: downstream modules must not change the held frame
-  this->stream->lock();
-  this->frame = this->held.clone();
-  this->stream->unlock();
   Module::setCurrentSeq(this->pos_frame);
-  this->stream->push(&this->frame);
+  if(!this->held.empty()) {
+    // a copy: downstream modules must not change the held frame
+    this->stream->lock();
+    this->frame = this->held.clone();
+    this->stream->unlock();
+    this->stream->push(&this->frame);
+  }
+  if(this->held_frame) {
+    this->fstream->lock();
+    this->frame_out = this->held_frame;
+    this->fstream->unlock();
+    this->fstream->push(&this->frame_out);
+  }
+  return true;
+}
+
+bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
+  double scale = inputScaleFactor(this->property("scale").asString());
+  if(this->vt != nullptr) {
+    fr = this->vt->read();
+    if(!fr && may_loop && this->pos_frame > 0 && this->vt->rewind()) {
+      this->pos_frame = 0;
+      fr = this->vt->read();
+    }
+    if(!fr) return false;
+    this->pos_sec = fr->pts();
+    this->pos_frame++;
+    // convert only for consumers of the cv::Mat output (one GPU pass, scale included)
+    if(this->stream->getObserverCount() > 0) {
+      bgr = fr->bgr(scale);
+      if(bgr.empty()) this->setError("GPU frame conversion failed");
+    }
+    return true;
+  }
+  bool ok = this->video->read(bgr) && !bgr.empty();
+  if(!ok && may_loop && this->pos_frame > 0) {
+    this->video->set(cv::CAP_PROP_POS_FRAMES, 0);
+    ok = this->video->read(bgr) && !bgr.empty();
+  }
+  if(!ok) return false;
+  this->pos_sec = this->video->get(cv::CAP_PROP_POS_MSEC) / 1000.0;
+  this->pos_frame = (long)this->video->get(cv::CAP_PROP_POS_FRAMES);
+  inputScale(bgr, bgr, scale);
   return true;
 }
 
 void VideoModule::update() {
-  if(Module::paused && this->video != nullptr) {
+  bool open = this->video != nullptr || this->vt != nullptr;
+  if(Module::paused && open) {
     double now = Utils::time();
     this->pushed_at = now;  // no export timeout while paused
     this->next_due = now;   // resume without catching up
     if(!this->repushHeld()) this->statsNoFrame();
     return;
   }
-  if(this->video == nullptr || this->at_end) {
+  if(!open || this->at_end) {
     this->statsNoFrame();  // no (valid) file, or played to the end
     return;
   }
@@ -175,11 +247,8 @@ void VideoModule::update() {
   }
 
   cv::Mat captured;
-  bool ok = this->video->read(captured) && !captured.empty();
-  if(!ok && !paced && this->property("loop").asBool() && this->pos_frame > 0) {
-    this->video->set(cv::CAP_PROP_POS_FRAMES, 0);
-    ok = this->video->read(captured) && !captured.empty();
-  }
+  FramePtr fr;
+  bool ok = this->readNext(captured, fr, !paced && this->property("loop").asBool());
   if(!ok) {
     LOGM(MANTLE_INFO, "end of video " << this->playing << " (" << this->pos_frame << " frames)");
     this->at_end = true;
@@ -187,22 +256,26 @@ void VideoModule::update() {
     return;
   }
 
-  this->pos_sec = this->video->get(cv::CAP_PROP_POS_MSEC) / 1000.0;
-  this->pos_frame = (long)this->video->get(cv::CAP_PROP_POS_FRAMES);
-  inputScale(captured, captured, inputScaleFactor(this->property("scale").asString()));
   // swap in the new frame under the stream lock so readers never see a half-updated Mat
   this->stream->lock();
   this->frame = captured;
   this->stream->unlock();
   this->held = captured;
+  this->held_frame = fr;
   this->held_gen = Module::refresh_gen;
   this->pushed_at = now;
   Module::setCurrentSeq(this->pos_frame);  // frame number carried by the push
-  this->stream->push(&this->frame);
+  if(!captured.empty()) this->stream->push(&this->frame);
+  if(fr) {
+    this->fstream->lock();
+    this->frame_out = fr;
+    this->fstream->unlock();
+    this->fstream->push(&this->frame_out);
+  }
 }
 
 std::string VideoModule::statusText() {
-  if(this->video == nullptr) return "";
+  if(this->video == nullptr && this->vt == nullptr) return "";
   std::ostringstream oss;
   if(Module::paused)
     oss << "paused · ";
@@ -216,7 +289,7 @@ std::string VideoModule::statusText() {
 }
 
 double VideoModule::progress() {
-  if(this->video == nullptr || this->numframes <= 0) return -1;
+  if((this->video == nullptr && this->vt == nullptr) || this->numframes <= 0) return -1;
   return std::min(1.0, (double)this->pos_frame / (double)this->numframes);
 }
 
