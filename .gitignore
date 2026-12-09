@@ -52,9 +52,10 @@ contrib/libevent*
 data/models/.coreml-cache/
 recordings/
 
-# ONNX face models are large; fetch them with ./download-models.sh
-data/models/*.onnx
-!data/models/face_detection_yunet_2023mar.onnx
+# Models are not in git: fetch them with scripts/download-models.sh
+# (or symlink a shared models folder)
+data/models/*
+!data/models/LICENSE-*
 data/models/*.part
 
 # User save slots (GUI)

@@ -143,7 +143,7 @@ brew install uv                 # optional: Python integration tests
 git clone https://github.com/<owner>/mantle.git
 cd mantle
 ./build.sh
-./download-models.sh            # face models, ~1.5 GB
+scripts/download-models.sh            # face models, ~1.5 GB
 ./run.sh
 ```
 
@@ -219,8 +219,8 @@ cmake -S . -B build/cmake && cmake --build build/cmake
 The ONNX face models are too large for git. Fetch them with:
 
 ```bash
-./download-models.sh            # everything
-./download-models.sh swap       # only files matching "swap"
+scripts/download-models.sh            # everything
+scripts/download-models.sh swap       # only files matching "swap"
 ```
 
 Existing files with the right size are skipped. `face_mask_occluder.onnx`

@@ -26,6 +26,9 @@ jobs:
       - name: Build
         run: scons
 
+      - name: Download small models
+        run: scripts/download-models.sh yunet iris
+
       - name: Integration tests
         run: ./run.sh test
 

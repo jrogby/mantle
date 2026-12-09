@@ -1,20 +1,20 @@
 #!/bin/sh
-# Download the ONNX models used by the face modules into data/models.
+# Download the models used by the face/eye modules into data/models.
 #
-#   ./download-models.sh            all models
-#   ./download-models.sh swap gpen  only models whose file name matches
+#   scripts/download-models.sh             all models
+#   scripts/download-models.sh swap gpen   only models whose file name matches
+#   scripts/download-models.sh yunet iris  small models only (~3 MB, used by CI)
 #
 # Files that already exist with the expected size are skipped.
 #
-# Target: $MANTLE_MODELS_DIR, else data/models next to this script (source
-# tree), else ~/Library/Application Support/MANTLE/data/models (installed).
+# Target: $MANTLE_MODELS_DIR, else data/models in the source tree, else ~/Library/Application Support/MANTLE/data/models (installed).
 
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 if [ -n "$MANTLE_MODELS_DIR" ]; then
     dest="$MANTLE_MODELS_DIR"
-elif [ -d "$here/data/models" ]; then
-    dest="$here/data/models"
+elif [ -d "$here/../data/models" ]; then
+    dest="$(cd "$here/../data/models" && pwd)"
 else
     dest="${MANTLE_USER_DIR:-$HOME/Library/Application Support/MANTLE}/data/models"
 fi
@@ -24,9 +24,13 @@ echo "Models go to $dest"
 
 HF=https://huggingface.co/ModernoTech/FaceSwap-Models/resolve/main
 FF=https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0
+ZOO=https://github.com/opencv/opencv_zoo/raw/main/models
+MP=https://storage.googleapis.com/mediapipe-assets
 
 # file  size  url
 MODELS="
+face_detection_yunet_2023mar.onnx       232589    $ZOO/face_detection_yunet/face_detection_yunet_2023mar.onnx
+iris_landmark.tflite                    2640568   $MP/iris_landmark.tflite
 face_detection_scrfd_160.onnx           16923583  $HF/optimized-coreml/moderno-detector-coreml-160x160.onnx
 face_detection_scrfd_320.onnx           16923583  $HF/optimized-coreml/moderno-detector-coreml-320x320.onnx
 face_detection_scrfd_640.onnx           16923583  $HF/optimized-coreml/moderno-detector-coreml-640x640.onnx
@@ -38,7 +42,7 @@ face_restore_gfpgan_v1.4.onnx           0         $FF/gfpgan_1.4.onnx
 face_restore_codeformer.onnx            376951650 $FF/codeformer.onnx
 "
 
-file_size() { stat -f %z "$1" 2>/dev/null || stat -c %s "$1"; }
+file_size() { stat -L -f %z "$1" 2>/dev/null || stat -L -c %s "$1"; }
 
 wanted() {
     [ $# -eq 0 ] && return 0

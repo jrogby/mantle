@@ -26,13 +26,15 @@ rm -rf "$out"
 mkdir -p "$out/bin" "$out/share/mantle/gui" "$out/share/mantle/data/models"
 
 cp build/mantle "$out/bin/"
-cp download-models.sh "$out/bin/mantle-download-models"
+cp scripts/download-models.sh "$out/bin/mantle-download-models"
 cp -R gui/html "$out/share/mantle/gui/"
 mkdir -p "$out/share/mantle/presets"
 cp presets/*.txt "$out/share/mantle/presets/"
 cp -R data/haarcascades "$out/share/mantle/data/"
 # only committed models (large ONNX files are downloaded by the user)
-git ls-files data/models | while read -r f; do cp "$f" "$out/share/mantle/data/models/"; done
+# small models are bundled (fetch first: scripts/download-models.sh yunet iris)
+cp -L data/models/LICENSE-* data/models/face_detection_yunet_2023mar.onnx data/models/iris_landmark.tflite \
+  "$out/share/mantle/data/models/"
 mkdir -p "$out/share/mantle/media"
 git ls-files media | while read -r f; do cp "$f" "$out/share/mantle/media/"; done
 cp LICENSE AUTHORS README.md "$out/"

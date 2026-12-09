@@ -19,7 +19,7 @@ The components below keep their own licenses.
 | `data/models/iris_landmark.tflite` (MediaPipe)                    | Apache 2.0, `data/models/LICENSE-mediapipe`              |
 | `data/haarcascades/*.xml` (OpenCV)                                | Intel License Agreement (BSD-style), in each file header |
 
-## Downloaded models (`download-models.sh`, not distributed)
+## Downloaded models (`scripts/download-models.sh`, not distributed)
 
 These are fetched by the user and are **not** part of this repository or the
 release archives. Their licenses differ, and several only allow
