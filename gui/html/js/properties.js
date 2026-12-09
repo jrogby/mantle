@@ -3,6 +3,11 @@
 import { FilePicker } from './filepicker.js';
 
 export class PropertyEditor {
+    static GROUP_HELP = {
+        'Model settings': 'Belong to the selected model: each model keeps its own values, switching models brings them back. ↺ = the model\'s default.',
+        'Custom model input': 'What the custom model file expects. Built-in models set these themselves.',
+    };
+
     constructor(app) {
         this.app = app;
         this.currentModule = null;
@@ -77,15 +82,18 @@ export class PropertyEditor {
             groups.get(g).push(k);
         });
         const folded = ['Advanced', 'Module'];
+        const tail = ['Custom model input', 'Advanced', 'Module'];  // always last, in this order
         const names = [...groups.keys()].sort((a, b) =>
-            (a === '' ? -1 : 0) - (b === '' ? -1 : 0) || folded.indexOf(a) - folded.indexOf(b));
+            (a === '' ? -1 : 0) - (b === '' ? -1 : 0) || tail.indexOf(a) - tail.indexOf(b));
         if (!this.openGroups) this.openGroups = new Set();
         const sectioned = names.length > 1;
         names.forEach(g => {
             if (sectioned) {
                 const open = folded.includes(g) ? this.openGroups.has(g) : !this.openGroups.has('-' + g);
+                const help = PropertyEditor.GROUP_HELP[g];
                 html += `<details class="prop-group" data-group="${this.escape(g)}"${open ? ' open' : ''}>
-                    <summary>${this.escape(g || 'General')}</summary>`;
+                    <summary>${this.escape(g || 'General')}<span class="group-sub"></span></summary>
+                    ${help ? `<small class="group-help">${this.escape(help)}</small>` : ''}`;
             }
             groups.get(g).forEach(key => { html += this.renderField(node, key, props[key], values); });
             if (sectioned) html += `</details>`;
@@ -104,6 +112,7 @@ export class PropertyEditor {
                 if (d.open === f) this.openGroups.add(key); else this.openGroups.delete(key);
             });
         });
+        this.applyVisibility();
         this.panel.querySelectorAll('[data-reset]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -115,6 +124,39 @@ export class PropertyEditor {
             if (confirm(`Reset every setting of ${node.id} to its default?`)) this.reset(null);
         });
         this.setupEventListeners();
+    }
+
+    // show_if: "key=value", "key!=value", "key~text" (contains), against current values
+    static showIf(cond, values) {
+        if (!cond) return true;
+        const m = cond.match(/^([\w]+)(!=|=|~)(.*)$/);
+        if (!m) return true;
+        const v = String(values?.[m[1]] ?? '');
+        if (m[2] === '=') return v === m[3];
+        if (m[2] === '!=') return v !== m[3];
+        return v.includes(m[3]);
+    }
+
+    // which property picks the model ('preset' / 'detector'), if any
+    static modelKey(infos) {
+        if (!infos?.model) return null;
+        return infos.preset ? 'preset' : infos.detector ? 'detector' : null;
+    }
+
+    applyVisibility() {
+        const node = this.currentModule;
+        if (!node || !this.panel) return;
+        const infos = node.propertiesInfos || {}, values = node.properties || {};
+        this.panel.querySelectorAll('.form-group[data-prop]').forEach(el => {
+            el.hidden = !PropertyEditor.showIf(infos[el.dataset.prop]?.show_if, values);
+        });
+        this.panel.querySelectorAll('details.prop-group').forEach(d => {
+            d.hidden = ![...d.querySelectorAll('.form-group[data-prop]')].some(el => !el.hidden);
+        });
+        // name the model the per-model settings belong to
+        const mk = PropertyEditor.modelKey(infos);
+        const sub = this.panel.querySelector('details[data-group="Model settings"] .group-sub');
+        if (sub) sub.textContent = mk ? ` · ${values[mk]}` : '';
     }
 
     async reset(key) {
@@ -170,6 +212,7 @@ export class PropertyEditor {
             const slider = this.panel.querySelector(`#slider-${CSS.escape(key)}`);
             if (slider) slider.value = input.value;
         }
+        this.applyVisibility();
     }
 
     renderField(node, key, info, values) {
@@ -180,7 +223,7 @@ export class PropertyEditor {
             // server sends choices as "a;b;c"; render those as a dropdown
             const type = (typeof info.choices === 'string' && info.choices.length) ? 'choice' : (info.type || 'string');
 
-            html += `<div class="form-group">`;
+            html += `<div class="form-group" data-prop="${key}">`;
             const changed = this.differs(value, info);
             html += `<label for="prop-${key}">${this.formatLabel(key, node)}<span class="prop-status" data-status="${key}"></span>`
                 + (info.default !== undefined ? `<button type="button" class="prop-reset" data-reset="${key}" title="Reset to default: ${this.escape(this.showValue(info.default, info))}"${changed ? '' : ' hidden'}>↺</button>` : '')
@@ -383,7 +426,7 @@ export class PropertyEditor {
         const labels = { use_thread: 'Run in own thread', bypass: 'Bypass (pass input through)' };
         // face modules: 'preset' picks the model, 'model' is its file
         const infos = node?.propertiesInfos || {};
-        if (infos.preset && infos.model) Object.assign(labels, { preset: 'Model', model: 'Model file', model_info: 'Loaded' });
+        if (infos.model && (infos.preset || infos.detector)) Object.assign(labels, { preset: 'Model', detector: 'Model', model: 'Model file' });
         if (labels[key]) return labels[key];
         // Convert snake_case or camelCase to Title Case
         return key
@@ -557,6 +600,7 @@ export class PropertyEditor {
             await this.app.api.setModuleProperties(module.id, { [key]: value });
             if (module.properties) module.properties[key] = value;
             this.setStatus(key, 'ok', module);
+            if (module === this.currentModule) this.applyVisibility();
             clearTimeout(this.refreshTimer);
             this.refreshTimer = setTimeout(() => this.refreshValues(), 150);
         } catch (error) {

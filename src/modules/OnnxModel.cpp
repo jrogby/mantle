@@ -45,6 +45,13 @@ OnnxModel::OnnxModel() {}
 
 OnnxModel::~OnnxModel() {}
 
+const char *OnnxModel::backendHelp() {
+  return "Where the model runs; pick it before the model (changing it reloads the model). coreml: CoreML on GPU and Neural "
+         "Engine, fastest with several models running. coreml_gpu: GPU only (GFPGAN flickered less here). coreml_ane: Neural "
+         "Engine. coreml_fp16: GPU with fp16 math. coreml_nn: older CoreML format, for models the default cannot compile. "
+         "ort_cpu: CPU. opencv / opencl / cuda: OpenCV dnn. auto: coreml when available, else opencv";
+}
+
 const char *OnnxModel::backendChoices() {
   return "auto;coreml;coreml_gpu;coreml_ane;coreml_fp16;coreml_nn;ort_cpu;opencv;opencl;opencl_fp16;cuda;cuda_fp16";
 }

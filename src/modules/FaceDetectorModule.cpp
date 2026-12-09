@@ -87,11 +87,14 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->output_mask = new DataStream("cv::Mat");
   this->declareOutput(3, &this->output_mask, new DataStreamInfo("mask", "cv::Mat", "Face segmentation mask (1-channel, 255 inside faces)"));
 
-  this->properties["detector"] = new Property("yunet",
-                                              "Detector preset (sets model, model_type, input_size, score_threshold). scrfd_*: SCRFD-10G, "
-                                              "more accurate on small/turned faces, slower; 160/320 run on OpenCV only");
+  this->properties["detector"] =
+      new Property("yunet",
+                   "Face detector model. yunet: fast, the default. scrfd_*: SCRFD-10G, more accurate on small or "
+                   "turned faces, slower (scrfd_320 fails to load with ONNX Runtime 1.32). custom: your own ONNX file");
   this->properties["detector"]->setChoices("yunet;scrfd_640;scrfd_320;scrfd_160;custom");
-  this->properties["model"] = new Property("data/models/face_detection_yunet_2023mar.onnx", "Face detector ONNX model file");
+  this->properties["model"] =
+      new Property("data/models/face_detection_yunet_2023mar.onnx",
+                   "Your ONNX face detector (YuNet or SCRFD format); set its type and input size under Custom model input");
   this->properties["model"]->addCallback(fd_model_changed, this);
   this->properties["model_type"] = new Property("yunet", "Output format of the model");
   this->properties["model_type"]->setChoices("yunet;scrfd");
@@ -99,8 +102,7 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["input_size"] = new Property(640, "Fixed square input size of the model (px)");
   this->properties["input_size"]->setMin(32);
   this->properties["input_size"]->setMax(2048);
-  this->properties["backend"] =
-      new Property("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU, opencv = cv::FaceDetectorYN");
+  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["backend"]->addCallback(fd_model_changed, this);
   this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
@@ -137,11 +139,16 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["markers"] = new Property(true, "Draw boxes/landmarks on the image output (off = clean image)");
   this->properties["show_landmarks"] = new Property(true, "Marker: eye, nose and mouth points");
   this->properties["show_labels"] = new Property(true, "Marker: ID and confidence label");
-  this->setPropertyGroup("Model", {"detector", "model", "backend", "model_info", "score_threshold", "nms_threshold"});
+  this->setPropertyGroup("Model", {"backend", "detector", "model"});
+  this->setPropertyGroup("Model settings", {"score_threshold", "nms_threshold"});
   this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "smoothing", "max_missed"});
   this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
   this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
-  this->setPropertyGroup("Advanced", {"model_type", "input_size", "detect_width"});
+  this->setPropertyGroup("Custom model input", {"model_type", "input_size"});
+  this->setPropertyGroup("Advanced", {"detect_width"});
+  this->setPropertyGroup("Internal", {"model_info"});
+  this->setPropertyShowIf("detector=custom", {"model", "model_type", "input_size"});
+  this->setPropertyShowIf("backend=opencv", {"detect_width"});
   this->msettings.attach();
 }
 
@@ -167,10 +174,11 @@ void FaceDetectorModule::applyPreset() {
   for(size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++) {
     const DetectorPreset &p = PRESETS[i];
     if(name != p.name) continue;
-    this->property("model").set(std::string(p.model));
     this->property("model_type").set(std::string(p.type));
     this->property("input_size").set(p.size);
-    this->property("score_threshold").set(p.score);
+    // per-model values (threshold) after the switch, if none remembered
+    this->property("model").set(std::string(p.model));
+    if(!this->msettings.remembered("score_threshold")) this->property("score_threshold").set(p.score);
   }
   this->requestModelReload();
   this->msettings.presetPicked();

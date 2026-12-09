@@ -271,9 +271,12 @@ void Property::setInfo(const std::string &value) {
   this->readonly = ro;
 }
 
+static std::atomic<int> g_order{0};
+
+int Property::nextOrder() { return g_order++; }
+
 void Property::init(const std::string &description) {
-  static std::atomic<int> created{0};
-  this->order = created++;
+  this->order = g_order++;
   this->is_text = false;
   this->readonly = false;
   this->val = nullptr;

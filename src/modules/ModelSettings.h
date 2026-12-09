@@ -49,6 +49,9 @@ class ModelSettings {
   // drop everything remembered per model
   void forget();
 
+  // a value is remembered for the current model
+  bool remembered(const std::string &name);
+
  private:
   void switchTo(const std::string &model);
   void applyProfile(const std::string &model, bool facts, bool defaults);

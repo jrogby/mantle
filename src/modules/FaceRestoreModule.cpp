@@ -61,7 +61,7 @@ static const RestorePreset PRESETS[] = {
     {"gpen_256", "data/models/face_restore_gpen256.onnx", 256, "-1..1", "rgb", "", "", "arcface_128"},
 };
 
-FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend", "feather", "fidelity", "interval"}) {
+FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"template", "blend", "feather", "fidelity", "interval"}) {
   MODULE_INIT();
   this->model_loaded = false;
   this->frame_no = 0;
@@ -73,9 +73,13 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->declareInput(2, &this->input_mask,
                      new DataStreamInfo("mask", "cv::Mat", "Optional FaceMask 'mask' (1-channel, frame size): restore only where set"));
 
-  this->properties["preset"] = new Property("gfpgan_1.4", "Model preset (sets model, input_size, normalize, color_order, input names)");
+  this->properties["preset"] =
+      new Property("gfpgan_1.4",
+                   "Restoration model. gpen_256: fast (256 px), least flicker. gfpgan_1.4: 512 px, very close to the original face. "
+                   "codeformer: 512 px, slowest, adjustable with fidelity. custom: your own ONNX file");
   this->properties["preset"]->setChoices("gfpgan_1.4;codeformer;gpen_256;custom");
-  this->properties["model"] = new Property(PRESETS[0].model, "ONNX face restoration model (1x3xNxN in, 1x3xNxN out)");
+  this->properties["model"] =
+      new Property(PRESETS[0].model, "Your ONNX restoration model (image 1x3xNxN in and out); describe its input under Custom model input");
   this->properties["input_size"] = new Property(512, "Model input/output size N in px");
   this->properties["input_size"]->setMin(64);
   this->properties["input_size"]->setMax(2048);
@@ -88,12 +92,11 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->properties["template"]->setChoices(templateChoices());
   this->properties["input_name"] = new Property("", "Name of the image input (empty = first input)");
   this->properties["fidelity_input"] = new Property("", "Name of a scalar fidelity input, e.g. CodeFormer 'weight' (empty = none)");
-  this->properties["fidelity"] = new Property(0.7, "CodeFormer fidelity: 0 = strongest restoration, 1 = closest to the input face");
+  this->properties["fidelity"] = new Property(
+      0.7, "Restoration strength, for models that take one (CodeFormer): 0 = strongest restoration, 1 = closest to the input face");
   this->properties["fidelity"]->setMin(0);
   this->properties["fidelity"]->setMax(1);
-  this->properties["backend"] = new Property(
-      "coreml",
-      "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
+  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
   this->properties["model_info"]->setReadOnly(true);
@@ -104,7 +107,11 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->properties["blend"] = new Property(1.0, "Mix of restored face over the original (0 = original, 1 = fully restored)");
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
-  this->properties["feather"] = new Property(0.08, "Soft edge of the pasted face, fraction of the crop size");
+  this->properties["feather"] =
+      new Property(0.08,
+                   "Soft edge of the pasted face square, as a fraction of its size. Without a FaceMask on the 'mask' input this is "
+                   "the only blending between the new face and the frame: raise it if the square's edge shows. With a FaceMask, "
+                   "the mask shapes the face and this only softens the square's outer edge");
   this->properties["interval"] = new Property(
       1,
       "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
@@ -117,10 +124,13 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "fidelity", "blend", "feather"});
+  this->setPropertyGroup("Model", {"backend", "preset", "model"});
+  this->setPropertyGroup("Model settings", {"template", "fidelity", "blend", "feather", "interval"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
-  this->setPropertyGroup("Speed", {"interval"});
-  this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
+  this->setPropertyGroup("Custom model input", {"input_size", "normalize", "color_order", "input_name", "fidelity_input"});
+  this->setPropertyGroup("Internal", {"model_info"});
+  this->setPropertyShowIf("preset=custom", {"model", "input_size", "normalize", "color_order", "input_name", "fidelity_input"});
+  this->setPropertyShowIf("fidelity_input!=", {"fidelity"});
   this->addDebugProperties();
   this->msettings.attach();
 }
@@ -138,13 +148,15 @@ void FaceRestoreModule::applyPreset() {
   for(size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++) {
     const RestorePreset &p = PRESETS[i];
     if(name != p.name) continue;
-    this->property("model").set(std::string(p.model));
     this->property("input_size").set(p.size);
     this->property("normalize").set(std::string(p.normalize));
     this->property("color_order").set(std::string(p.color_order));
     this->property("input_name").set(std::string(p.input_name));
     this->property("fidelity_input").set(std::string(p.fidelity_input));
-    this->property("template").set(std::string(p.tmpl));
+    // switching the model remembers the old model's values and restores the
+    // new one's: per-model values (template) only after it, if none remembered
+    this->property("model").set(std::string(p.model));
+    if(!this->msettings.remembered("template")) this->property("template").set(std::string(p.tmpl));
   }
   this->requestModelReload();
   this->msettings.presetPicked();

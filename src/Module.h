@@ -237,6 +237,8 @@ class Module {
 
   /*! \brief Put properties into a GUI section (e.g. "Model", "Advanced") */
   void setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys);
+  /*! \brief GUI shows these properties only when 'cond' holds (see Property::setShowIf) */
+  void setPropertyShowIf(const std::string &cond, std::initializer_list<const char *> keys);
 
   /*! \brief Average processing time per frame in seconds, as shown in the GUI.
 	 * Modules doing their work outside update() (e.g. on a worker thread) override it */

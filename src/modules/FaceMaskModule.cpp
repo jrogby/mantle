@@ -64,9 +64,11 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
 
   this->properties["mask_type"] = new Property("box+occlusion", "Which masks to combine");
   this->properties["mask_type"]->setChoices("box;occlusion;box+occlusion");
-  this->properties["preset"] = new Property("occluder", "Occlusion model preset (sets model, model_size, normalize, color_order)");
+  this->properties["preset"] = new Property(
+      "occluder", "Occlusion model: finds what covers the face (hands, hair, glasses) so it is kept. custom: your own ONNX file");
   this->properties["preset"]->setChoices("occluder;custom");
-  this->properties["model"] = new Property(PRESETS[0].model, "ONNX occlusion model (1x3xSxS in, 1x1xSxS out)");
+  this->properties["model"] = new Property(
+      PRESETS[0].model, "Your ONNX occlusion model (image 1x3xSxS in, mask 1x1xSxS out); describe its input under Custom model input");
   this->properties["model_size"] = new Property(256, "Occlusion model input size S in px (also the box mask resolution)");
   this->properties["model_size"]->setMin(64);
   this->properties["model_size"]->setMax(1024);
@@ -74,9 +76,7 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
   this->properties["normalize"]->setChoices("0..1;-1..1");
   this->properties["color_order"] = new Property("bgr", "Channel order the occlusion model expects");
   this->properties["color_order"]->setChoices("bgr;rgb");
-  this->properties["backend"] = new Property(
-      "coreml",
-      "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU), auto = CoreML if available else OpenCV");
+  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
   this->properties["model_info"]->setReadOnly(true);
@@ -97,11 +97,17 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(24, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "threshold"});
+  this->setPropertyGroup("Mask", {"mask_type", "template"});
+  this->setPropertyGroup("Model", {"backend", "preset", "model"});
+  this->setPropertyGroup("Model settings", {"threshold"});
   this->setPropertyGroup("Box", {"box_padding", "box_blur"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->setPropertyGroup("Display", {"display"});
-  this->setPropertyGroup("Advanced", {"model_size", "normalize", "color_order", "template"});
+  this->setPropertyGroup("Custom model input", {"model_size", "normalize", "color_order"});
+  this->setPropertyGroup("Internal", {"model_info"});
+  this->setPropertyShowIf("mask_type~occlusion", {"backend", "preset", "threshold"});
+  this->setPropertyShowIf("preset=custom", {"model", "model_size", "normalize", "color_order"});
+  this->setPropertyShowIf("mask_type~box", {"box_padding", "box_blur"});
   this->addDebugProperties();
   this->msettings.attach();
 }

@@ -133,6 +133,11 @@ void ModelSettings::applyProfile(const std::string &model, bool facts, bool defa
   cJSON_Delete(root);
 }
 
+bool ModelSettings::remembered(const std::string &name) {
+  auto it = this->memory.find(key(this->current));
+  return it != this->memory.end() && it->second.count(name) > 0;
+}
+
 void ModelSettings::forget() {
   this->memory.clear();
   this->saveMemory();

@@ -99,13 +99,14 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
                      new DataStreamInfo("source_faces", "face",
                                         "source = input: faces of source_image (e.g. camera FaceDetector 'faces'); the largest is used"));
 
-  this->properties["preset"] = new Property("inswapper_128_fp16", "Swap model preset");
+  this->properties["preset"] =
+      new Property("inswapper_128_fp16", "Face swap model (inswapper format, 128 px). custom: your own inswapper-format ONNX file");
   this->properties["preset"]->setChoices("inswapper_128_fp16;moderno_core_v1.1;custom");
-  this->properties["model"] = new Property(PRESETS[0].model, "inswapper-style ONNX model (inputs target 1x3x128x128, source 1x512)");
+  this->properties["model"] =
+      new Property(PRESETS[0].model, "Your inswapper-format ONNX model (target 1x3x128x128, source identity 1x512)");
   this->properties["recognizer"] = new Property("data/models/face_recognizer_arcface_w600k_r50.onnx",
                                                 "ArcFace ONNX model for the identity embedding (1x3x112x112 -> 512)");
-  this->properties["backend"] =
-      new Property("coreml", "Inference engine: coreml = ONNX Runtime on the Neural Engine/GPU (falls back to CPU)");
+  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["model_info"] = new Property("", "Loaded swap model: its inputs (from the file), inference engine and load time");
   this->properties["model_info"]->setReadOnly(true);
@@ -132,7 +133,11 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->properties["blend"] = new Property(1.0, "Mix of swapped face over the original (0 = original, 1 = fully swapped)");
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
-  this->properties["feather"] = new Property(0.1, "Soft edge of the pasted face, fraction of the crop size");
+  this->properties["feather"] =
+      new Property(0.1,
+                   "Soft edge of the pasted face square, as a fraction of its size. Without a FaceMask on the 'mask' input this is "
+                   "the only blending between the new face and the frame: raise it if the square's edge shows. With a FaceMask, "
+                   "the mask shapes the face and this only softens the square's outer edge");
   this->properties["interval"] = new Property(
       1,
       "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
@@ -145,10 +150,15 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend", "model_info", "blend", "feather"});
+  this->setPropertyGroup("Model", {"backend", "preset", "model", "recognizer"});
+  this->setPropertyGroup("Model settings", {"blend", "feather", "interval"});
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
-  this->setPropertyGroup("Speed", {"interval"});
+  this->setPropertyGroup("Internal", {"model_info"});
+  this->setPropertyShowIf("preset=custom", {"model", "recognizer"});
+  this->setPropertyShowIf("source=image", {"source_image", "source_detector"});
+  this->setPropertyShowIf("source=capture", {"capture"});
+  this->setPropertyShowIf("source=input", {"source_refresh", "source_smoothing"});
   this->addDebugProperties();
   this->msettings.attach();
 }

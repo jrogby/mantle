@@ -1342,3 +1342,23 @@ body {
     background: var(--bg-hover);
     color: var(--text-primary);
 }
+
+.prop-group[hidden],
+.form-group[hidden] {
+    display: none;
+}
+
+.prop-group > summary .group-sub {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    color: var(--text-primary);
+}
+
+.group-help {
+    display: block;
+    margin: -0.2rem 0 0.8rem 0;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}

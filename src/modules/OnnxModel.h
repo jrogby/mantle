@@ -59,6 +59,7 @@ class OnnxModel {
   const std::string &engine() const { return this->engine_name; }  // what actually runs the model
 
   static const char *backendChoices();  // for Property::setChoices
+  static const char *backendHelp();     // description of the choices, for the GUI
 
   // Read a stored weight tensor (graph initializer) straight from an ONNX file,
   // e.g. inswapper's 'emap'. index < 0 counts from the end (-1 = last).

@@ -79,6 +79,13 @@ class Property {
   void setGroup(const std::string &group);
   const std::string &getGroup() const { return this->group; }
   int getOrder() const { return this->order; }
+  void setOrder(int o) { this->order = o; }
+  static int nextOrder();  // after every property created so far
+
+  // GUI shows the property only when another one matches: "key=value",
+  // "key!=value" or "key~text" (contains); "" = always
+  void setShowIf(const std::string &cond) { this->show_if = cond; }
+  const std::string &getShowIf() const { return this->show_if; }
 
   void addCallback(PropertyCallback callback, void *userdata);
 
@@ -101,6 +108,7 @@ class Property {
   int val_max{};
   std::string val_choices;
   std::string group;
+  std::string show_if;
   int order{};
 
   void free();

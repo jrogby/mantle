@@ -311,9 +311,19 @@ void Module::resetAll() {
 }
 
 void Module::setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys) {
+  // the listed order is the display (and save) order: sections in call order
   for(const char *k : keys) {
     auto it = this->properties.find(k);
-    if(it != this->properties.end()) it->second->setGroup(group);
+    if(it == this->properties.end()) continue;
+    it->second->setGroup(group);
+    it->second->setOrder(Property::nextOrder());
+  }
+}
+
+void Module::setPropertyShowIf(const std::string &cond, std::initializer_list<const char *> keys) {
+  for(const char *k : keys) {
+    auto it = this->properties.find(k);
+    if(it != this->properties.end()) it->second->setShowIf(cond);
   }
 }
 
