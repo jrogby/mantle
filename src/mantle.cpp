@@ -516,6 +516,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
       if(p->haveChoices()) cJSON_AddStringToObject(property, "choices", p->getChoices().c_str());
       if(!p->getGroup().empty()) cJSON_AddStringToObject(property, "group", p->getGroup().c_str());
       if(!p->getShowIf().empty()) cJSON_AddStringToObject(property, "show_if", p->getShowIf().c_str());
+      if(!p->getLabel().empty()) cJSON_AddStringToObject(property, "label", p->getLabel().c_str());
       std::string def;
       if(module->propertyDefault(it->first, def)) cJSON_AddStringToObject(property, "default", def.c_str());
       cJSON_AddNumberToObject(property, "order", p->getOrder());

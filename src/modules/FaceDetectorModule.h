@@ -41,6 +41,7 @@ class FaceDetectorModule : public ImageFilterModule {
   };
   void filterLandmarks(Face &f, double dt);
   int64 last_tick = 0;
+  long last_seq = 0;  // frame number of the previous image (loop/seek detection)
 
   void applyFilter(cv::Mat &image);
   virtual std::string statusText();

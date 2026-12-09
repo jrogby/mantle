@@ -121,13 +121,29 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["detect_width"]->setMin(0);
   this->properties["detect_width"]->setMax(1920);
 
-  this->properties["smoothing"] = new Property(0.4, "0 = raw boxes, 0.9 = very smooth");
+  this->properties["smoothing"] =
+      new Property(0.4,
+                   "Steadies the face box: the drawn markers, the 'mask' output and modules that use the box (eye trackers). The face "
+                   "modules (swap, restore, mask) align on the landmarks instead: see Landmark smoothing. Raise it if markers or the mask "
+                   "jitter; 0 = raw boxes, 0.9 = very smooth (large moves are still followed at once)");
+  this->properties["smoothing"]->setLabel("Box smoothing");
+  this->properties["smoothing"]->setMin(0);
+  this->properties["smoothing"]->setMax(1);
   this->properties["landmark_smoothing"] =
       new Property(0.5,
                    "Steadies the landmarks the face modules align with (One-Euro filter): strong smoothing while the head is still, little "
                    "while it moves, so jitter goes without much lag. Reduces flicker of swapped/restored faces, mostly around the eyes. "
-                   "0 = raw landmarks of each frame, 1 = strongest");
-  this->properties["max_missed"] = new Property(5, "Frames a lost face keeps its ID (not reported while missing)");
+                   "0 = raw landmarks of each frame, 1 = strongest. 0.5 suits most video; raise it if the eyes still flicker on "
+                   "a steady head, lower it if a fast-moving face lags");
+  this->properties["landmark_smoothing"]->setLabel("Landmark smoothing (face modules)");
+  this->properties["landmark_smoothing"]->setMin(0);
+  this->properties["landmark_smoothing"]->setMax(1);
+  this->properties["max_missed"] =
+      new Property(5,
+                   "How many frames a face may go undetected (behind a hand, in a fast turn) and still come back as the same face, keeping "
+                   "its ID and the swap/restore state that goes with it. Not reported while missing. Raise it if IDs change after short "
+                   "occlusions; lower it if a face that left is mixed up with a new one. A video loop or seek starts tracking afresh");
+  this->properties["max_missed"]->setLabel("Keep lost face (frames)");
   this->properties["max_missed"]->setMin(0);
   this->properties["max_missed"]->setMax(60);
 
@@ -447,6 +463,13 @@ std::string FaceDetectorModule::statusText() {
 
 void FaceDetectorModule::applyFilter(cv::Mat &image) {
   if(!this->model_loaded) this->loadModel();
+  // the video looped or was seeked back: the previous frames are not this
+  // face's past, so neither smoothing nor IDs carry over the cut
+  if(this->input_seq > 0 && this->input_seq < this->last_seq) {
+    this->tracked.clear();
+    this->last_tick = 0;
+  }
+  if(this->input_seq > 0) this->last_seq = this->input_seq;
   this->clearFaces();
 
   cv::Mat color;

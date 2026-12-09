@@ -97,6 +97,7 @@ class FaceFxBase : public ImageFilterModule {
   struct BySeq {
     std::deque<std::pair<long, T> > items;
     void add(long seq, const T &v) {
+      if(!items.empty() && seq < items.back().first) items.clear();  // looped / seeked back
       items.push_back(std::make_pair(seq, v));
       while(items.size() > 16) items.pop_front();
     }

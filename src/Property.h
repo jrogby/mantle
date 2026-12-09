@@ -84,6 +84,10 @@ class Property {
 
   // GUI shows the property only when another one matches: "key=value",
   // "key!=value" or "key~text" (contains); "" = always
+  // name shown in the GUI instead of the key ("" = derived from the key)
+  void setLabel(const std::string &l) { this->label = l; }
+  const std::string &getLabel() const { return this->label; }
+
   void setShowIf(const std::string &cond) { this->show_if = cond; }
   const std::string &getShowIf() const { return this->show_if; }
 
@@ -109,6 +113,7 @@ class Property {
   std::string val_choices;
   std::string group;
   std::string show_if;
+  std::string label;
   int order{};
 
   void free();

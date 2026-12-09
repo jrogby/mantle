@@ -457,6 +457,8 @@ export class PropertyEditor {
 
     formatLabel(key, node) {
         const labels = { use_thread: 'Run in own thread', bypass: 'Bypass (pass input through)' };
+        const own = node?.propertiesInfos?.[key]?.label;  // the module names it itself
+        if (own) return own;
         // face modules: 'preset' picks the model, 'model' is its file
         const infos = node?.propertiesInfos || {};
         if (infos.model && (infos.preset || infos.detector)) Object.assign(labels, { preset: 'Model', detector: 'Model', model: 'Model file' });
