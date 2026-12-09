@@ -34,6 +34,9 @@ class FaceDetectorModule : public ImageFilterModule {
   };
 
   void applyFilter(cv::Mat &image);
+  virtual std::string statusText();
+  // raw Nx15 detections on 'img' (see detectOnnx), empty if none
+  void detectRaw(const cv::Mat &img, cv::Mat &out);
   void loadModel();
   void clearFaces();
   void track(const std::vector<Face> &detections);
@@ -51,6 +54,8 @@ class FaceDetectorModule : public ImageFilterModule {
   cv::Size detector_size;
   std::vector<Face> tracked;
   int next_id;
+  int rot_angle;
+  unsigned rot_frame;  // frames since start, for periodic angle rescans  // auto_rotate: angle (deg, clockwise) that last found faces
 
   DataGenericList faces;
   DataStream *output_faces;

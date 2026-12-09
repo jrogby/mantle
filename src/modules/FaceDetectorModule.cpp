@@ -69,6 +69,8 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
 
   this->model_loaded = false;
   this->next_id = 1;
+  this->rot_angle = 0;
+  this->rot_frame = 0;
 
   if(this->input_infos.count(0)) this->input_infos[0]->setDescription("Camera image: color (3-channel BGR) or grayscale, 8-bit");
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Input image with face boxes and landmarks drawn on top (BGR)");
@@ -123,6 +125,12 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
   this->properties["mask_shape"] = new Property("ellipse", "Shape of each face in the mask output");
   this->properties["mask_shape"]->setChoices("ellipse;box");
   this->properties["mask_margin"] = new Property(0.1, "Grow each face region in the mask by this fraction");
+
+  this->properties["auto_rotate"] = new Property("90s",
+                                                 "When no face is found upright, retry on rotated copies: 90s = 90, 270, 180 deg "
+                                                 "(sideways or upside-down video), all = also +-45 deg (steeply tilted heads). "
+                                                 "The angle that worked is tried first on the next frames");
+  this->properties["auto_rotate"]->setChoices("off;90s;all");
 
   this->properties["markers"] = new Property(true, "Draw boxes/landmarks on the image output (off = clean image)");
   this->properties["show_landmarks"] = new Property(true, "Marker: eye, nose and mouth points");
@@ -360,6 +368,26 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
   this->tracked.swap(kept);
 }
 
+void FaceDetectorModule::detectRaw(const cv::Mat &img, cv::Mat &out) {
+  out.release();
+  try {
+    if(!this->net.empty()) {
+      this->detectOnnx(img, out);
+    } else {
+      if(img.size() != this->detector_size) {
+        this->detector->setInputSize(img.size());
+        this->detector_size = img.size();
+      }
+      this->detector->detect(img, out);
+    }
+  } catch(std::exception &e) { LOGM(MANTLE_ERROR, "face detection failed: " << e.what()); }
+}
+
+std::string FaceDetectorModule::statusText() {
+  int a = this->rot_angle;
+  return a == 0 ? "" : "rotated " + std::to_string(a > 180 ? a - 360 : a) + "\u00b0";
+}
+
 void FaceDetectorModule::applyFilter(cv::Mat &image) {
   if(!this->model_loaded) this->loadModel();
   this->clearFaces();
@@ -382,39 +410,96 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
       cv::resize(color, small, cv::Size(), scale, scale, cv::INTER_AREA);
     else
       small = color;
-    cv::Mat out;
-    try {
-      if(!this->net.empty()) {
-        this->detectOnnx(small, out);
-      } else {
-        if(small.size() != this->detector_size) {
-          this->detector->setInputSize(small.size());
-          this->detector_size = small.size();
-        }
-        this->detector->detect(small, out);
-      }
-    } catch(std::exception &e) { LOGM(MANTLE_ERROR, "face detection failed: " << e.what()); }
+    // Detectors also "find" upside-down or sideways faces upright, with landmarks
+    // placed as if upright (eyes on the mouth): first hit is not enough. Every
+    // 30 frames, or when the current angle finds nothing, try all angles and keep
+    // the one with the best score; in between only the current angle runs.
+    std::string ar = this->property("auto_rotate").asString();
+    std::vector<int> cand = {0};
+    if(ar != "off") cand.insert(cand.end(), {90, 270, 180});
+    if(ar == "all") cand.insert(cand.end(), {45, 315});
+    if(std::find(cand.begin(), cand.end(), this->rot_angle) == cand.end()) this->rot_angle = 0;
+    bool scan = cand.size() > 1 && this->rot_frame++ % 30 == 0;
     float inv = (float)(1.0 / scale);
     int maxf = this->property("max_faces").asInteger();
-    for(int i = 0; i < out.rows && (int)det.size() < maxf; i++) {
-      const float *r = out.ptr<float>(i);
-      Face f;
-      f.id = 0;
-      f.age = 0;
-      f.missed = 0;
-      f.box = cv::Rect2f(r[0] * inv, r[1] * inv, r[2] * inv, r[3] * inv);
-      // YuNet order: right eye, left eye, nose, right mouth, left mouth (subject's sides);
-      // store by image position instead (index 0 = image left)
-      cv::Point2f e1(r[4] * inv, r[5] * inv), e2(r[6] * inv, r[7] * inv);
-      cv::Point2f m1(r[10] * inv, r[11] * inv), m2(r[12] * inv, r[13] * inv);
-      f.lm[0] = e1.x <= e2.x ? e1 : e2;
-      f.lm[1] = e1.x <= e2.x ? e2 : e1;
-      f.lm[2] = cv::Point2f(r[8] * inv, r[9] * inv);
-      f.lm[3] = m1.x <= m2.x ? m1 : m2;
-      f.lm[4] = m1.x <= m2.x ? m2 : m1;
-      f.score = r[14];
-      for(int j = 0; j < 5; j++) f.lm_raw[j] = f.lm[j];
-      det.push_back(f);
+    auto affine = [](double a, double b, double c, double d, double e, double f) { return cv::Mat(cv::Matx23d(a, b, c, d, e, f), true); };
+    auto detectAt = [&](int angle, cv::Mat &out, cv::Mat &back) {
+      cv::Mat rot;
+      double W = small.cols, H = small.rows;
+      if(angle == 0) {
+        rot = small;
+        back = affine(1, 0, 0, 0, 1, 0);
+      } else if(angle == 90) {  // x' = H-1-y, y' = x
+        cv::rotate(small, rot, cv::ROTATE_90_CLOCKWISE);
+        back = affine(0, 1, 0, -1, 0, H - 1);
+      } else if(angle == 270) {  // x' = y, y' = W-1-x
+        cv::rotate(small, rot, cv::ROTATE_90_COUNTERCLOCKWISE);
+        back = affine(0, -1, W - 1, 1, 0, 0);
+      } else if(angle == 180) {
+        cv::rotate(small, rot, cv::ROTATE_180);
+        back = affine(-1, 0, W - 1, 0, -1, H - 1);
+      } else {  // free angle on a canvas big enough for the whole frame
+        double r = angle * CV_PI / 180, c = std::abs(std::cos(r)), sn = std::abs(std::sin(r));
+        cv::Size sz((int)std::ceil(W * c + H * sn), (int)std::ceil(W * sn + H * c));
+        cv::Mat fwd = cv::getRotationMatrix2D(cv::Point2f((float)(W - 1) / 2, (float)(H - 1) / 2), -angle, 1.0);
+        fwd.at<double>(0, 2) += (sz.width - W) / 2;
+        fwd.at<double>(1, 2) += (sz.height - H) / 2;
+        cv::warpAffine(small, rot, fwd, sz, cv::INTER_LINEAR, cv::BORDER_CONSTANT);
+        cv::invertAffineTransform(fwd, back);
+      }
+      this->detectRaw(rot, out);
+    };
+    auto best = [](const cv::Mat &o) {
+      float m = 0;
+      for(int i = 0; i < o.rows; i++) m = std::max(m, o.at<float>(i, 14));
+      return m;
+    };
+    cv::Mat out, back;
+    detectAt(this->rot_angle, out, back);
+    if(scan || out.rows == 0) {
+      for(int angle : cand) {
+        if(angle == this->rot_angle) continue;
+        cv::Mat o, bk;
+        detectAt(angle, o, bk);
+        if(best(o) > best(out) + 0.02f) {  // small margin: no flip-flopping on ties
+          out = o;
+          back = bk;
+          this->rot_angle = angle;
+        }
+      }
+    }
+    {
+      const double *b = back.ptr<double>(0);
+      auto map = [&](float x, float y) {
+        return cv::Point2f((float)(b[0] * x + b[1] * y + b[2]) * inv, (float)(b[3] * x + b[4] * y + b[5]) * inv);
+      };
+      for(int i = 0; i < out.rows && (int)det.size() < maxf; i++) {
+        const float *r = out.ptr<float>(i);
+        Face f;
+        f.id = 0;
+        f.age = 0;
+        f.missed = 0;
+        // box: bounds of the rotated box's corners
+        cv::Point2f c[4] = {map(r[0], r[1]), map(r[0] + r[2], r[1]), map(r[0], r[1] + r[3]), map(r[0] + r[2], r[1] + r[3])};
+        float x0 = c[0].x, x1 = c[0].x, y0 = c[0].y, y1 = c[0].y;
+        for(int k = 1; k < 4; k++) {
+          x0 = std::min(x0, c[k].x), x1 = std::max(x1, c[k].x);
+          y0 = std::min(y0, c[k].y), y1 = std::max(y1, c[k].y);
+        }
+        f.box = cv::Rect2f(x0, y0, x1 - x0, y1 - y0);
+        // YuNet order: right eye, left eye, nose, right mouth, left mouth (subject's sides);
+        // stored as left/right of the upright face (index 0 = image left when upright),
+        // so sort in the detection image, where the face is upright
+        bool eye_sw = r[4] > r[6], mouth_sw = r[10] > r[12];
+        f.lm[0] = eye_sw ? map(r[6], r[7]) : map(r[4], r[5]);
+        f.lm[1] = eye_sw ? map(r[4], r[5]) : map(r[6], r[7]);
+        f.lm[2] = map(r[8], r[9]);
+        f.lm[3] = mouth_sw ? map(r[12], r[13]) : map(r[10], r[11]);
+        f.lm[4] = mouth_sw ? map(r[10], r[11]) : map(r[12], r[13]);
+        f.score = r[14];
+        for(int j = 0; j < 5; j++) f.lm_raw[j] = f.lm[j];
+        det.push_back(f);
+      }
     }
   }
   this->track(det);
