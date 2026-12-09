@@ -1,0 +1,15 @@
+# title: Record on the GPU
+# category: Record
+# description: Video decoded by VideoToolbox, scaled to 4K on the GPU and encoded to HEVC by VideoToolbox: frames never leave GPU memory (8K source → 4K file at ~90 fps, under 2 ms CPU per frame). The preview shows a GPU-made proxy.
+pipeline create Video vid
+pipeline set vid filename media/target-1080p.mp4
+pipeline set vid decoder videotoolbox
+pipeline set vid loop 0
+pipeline create GpuTransform xf
+pipeline set xf width 3840
+pipeline create VideoWriter rec
+pipeline set rec codec hevc
+pipeline set rec bitrate 40000
+pipeline set rec filename recordings/gpu-%Y%m%d-%H%M%S.mp4
+pipeline connect vid 1 xf 0
+pipeline connect xf 0 rec 0

@@ -10,11 +10,13 @@
 
 #include "../Module.h"
 #include "OpenCVCompat.h"
+#include "../Frame.h"
 
 namespace mantle {
 
 class DataStream;
 class VideoModule;
+class VtEncoder;
 
 /*
  * VideoWriter: records the incoming image stream to a video file.
@@ -38,9 +40,15 @@ class VideoWriterModule : public Module {
   bool isRecording() const { return this->recording_flag; }
 
  private:
-  bool openWriter(const cv::Size &size);  // worker thread
-  void closeWriter();                     // worker thread
-  bool writeFrame(const cv::Mat &frame);  // worker thread
+  // a queued frame: an image (copied) or a GPU frame (shared, never copied)
+  struct Item {
+    cv::Mat mat;
+    FramePtr frame;
+  };
+  bool openWriter(const cv::Size &size, bool gpu);  // worker thread; gpu: frames are Frames
+  void closeWriter();                               // worker thread
+  bool writeFrame(const cv::Mat &frame);            // worker thread
+  bool writeItem(const Item &item);                 // worker thread
   void worker();
   void startRecording();
   void stopRecording();
@@ -55,6 +63,7 @@ class VideoWriterModule : public Module {
   // writer state (worker thread only)
   FILE *pipe;               // ffmpeg + VideoToolbox
   cv::VideoWriter *writer;  // OpenCV (AVFoundation / FFmpeg)
+  VtEncoder *vt;            // AVFoundation on GPU frames (no copy)
   cv::Size size;
   std::string path;
   std::string engine;
@@ -70,7 +79,7 @@ class VideoWriterModule : public Module {
   std::thread thread;
   std::mutex mtx;
   std::condition_variable cv;
-  std::deque<cv::Mat> queue;
+  std::deque<Item> queue;
   bool running;
   bool recording;
   std::atomic<bool> recording_flag{false};  // = recording, readable without the lock

@@ -74,6 +74,7 @@ libmantle_src = [
   'src/modules/VideoWriterModule.cpp',
   'src/modules/WindowSize.mm',
   'src/modules/VtDecoder.mm',
+  'src/modules/VtEncoder.mm',
   'src/Frame.mm',
   'src/modules/ImageFilterModule.cpp',
   'src/modules/ImageModule.cpp',

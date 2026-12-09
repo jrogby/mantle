@@ -13,6 +13,11 @@
  * stored in is replaced (.mp4 for H.264/HEVC, .mov for ProRes/MJPEG/UtVideo/
  * raw, .mkv for FFV1).
  *
+ * GPU frames (input type Frame, e.g. Video's 'frame' output or GpuTransform)
+ * are handed to VideoToolbox through AVAssetWriter for h264, hevc and prores:
+ * no copy and no CPU colour conversion (VtEncoder). Other codecs get them
+ * converted to images on the GPU.
+ *
  * Encoders for h264/hevc ('encoder' property; the other codecs always use ffmpeg):
  *   videotoolbox  frames are piped to ffmpeg using the VideoToolbox hardware
  *                 encoders. Needs ffmpeg.
@@ -52,6 +57,7 @@
 #include "../Pipeline.h"
 #include "../Utils.h"
 #include "VideoModule.h"
+#include "VtEncoder.h"
 
 namespace mantle {
 
@@ -67,6 +73,7 @@ VideoWriterModule::VideoWriterModule() : Module(MANTLE_MODULE_INPUT) {
   this->input = nullptr;
   this->pipe = nullptr;
   this->writer = nullptr;
+  this->vt = nullptr;
   this->running = false;
   this->recording = false;
   this->start_frame = 0;
@@ -77,7 +84,10 @@ VideoWriterModule::VideoWriterModule() : Module(MANTLE_MODULE_INPUT) {
   this->src_fps = 0;
   this->src_loop = false;
 
-  this->declareInput(0, &this->input, new DataStreamInfo("image", "cv::Mat", "Image to record (color or grayscale)"));
+  this->declareInput(0, &this->input,
+                     new DataStreamInfo("image", "cv::Mat,Frame",
+                                        "Image to record (color or grayscale), or GPU frames: those are encoded by VideoToolbox "
+                                        "without any copy (h264, hevc, prores)"));
 
   this->properties["filename"] = new Property("recordings/mantle-%Y%m%d-%H%M%S.mp4",
                                               "Output file; strftime codes (%Y%m%d-%H%M%S...) are expanded when a recording starts. The "
@@ -266,16 +276,20 @@ void VideoWriterModule::notifyData(DataStream *input) {
     LOGM(MANTLE_INFO, "recording starts at frame " << seq);
   }
 
-  cv::Mat frame;
+  Item frame;
   this->input->lock();
-  cv::Mat *src = static_cast<cv::Mat *>(this->input->getData());
-  if(src != nullptr && !src->empty()) frame = src->clone();
+  if(this->input->getFormat() == "Frame") {
+    if(this->input->getData() != nullptr) frame.frame = *static_cast<FramePtr *>(this->input->getData());  // shared, no copy
+  } else {
+    cv::Mat *src = static_cast<cv::Mat *>(this->input->getData());
+    if(src != nullptr && !src->empty()) frame.mat = src->clone();
+  }
   this->input->unlock();
   if(Module::export_mode && this->last_seq > 0 && seq != this->last_seq + 1)
     LOGM(MANTLE_WARNING,
          "export: frame " << seq << " follows frame " << this->last_seq << (seq <= this->last_seq ? " (repeated)" : " (frames missing)"));
   if(seq > 0) this->last_seq = seq;
-  if(frame.empty()) {
+  if(frame.mat.empty() && !frame.frame) {
     if(video != nullptr) video->frameRecorded(seq);
     return;
   }
@@ -306,7 +320,7 @@ void VideoWriterModule::notifyData(DataStream *input) {
 void VideoWriterModule::worker() {
   bool failed = false;
   for(;;) {
-    cv::Mat frame;
+    Item frame;
     {
       std::unique_lock<std::mutex> lk(this->mtx);
       this->cv.wait(lk, [this] { return !this->running || !this->queue.empty(); });
@@ -316,9 +330,10 @@ void VideoWriterModule::worker() {
     }
     this->cv.notify_all();  // room in the queue
     if(failed) continue;
-    if(this->pipe == nullptr && this->writer == nullptr) {
-      cv::Size sz(frame.cols & ~1, frame.rows & ~1);
-      if(sz.width < 2 || sz.height < 2 || !this->openWriter(sz)) {
+    if(this->pipe == nullptr && this->writer == nullptr && this->vt == nullptr) {
+      cv::Size full = frame.frame ? cv::Size(frame.frame->width(), frame.frame->height()) : frame.mat.size();
+      cv::Size sz(full.width & ~1, full.height & ~1);
+      if(sz.width < 2 || sz.height < 2 || !this->openWriter(sz, (bool)frame.frame)) {
         failed = true;
         this->failed_flag = true;
         std::lock_guard<std::mutex> lk(this->mtx);
@@ -329,7 +344,7 @@ void VideoWriterModule::worker() {
       }
     }
     double t0 = Utils::time();
-    bool ok = this->writeFrame(frame);
+    bool ok = this->writeItem(frame);
     double dt = Utils::time() - t0;
     // smoothed over ~1 s of frames, like the other modules' 1 s averages
     double prev = this->encode_time;
@@ -484,7 +499,7 @@ static std::string fixContainer(const std::string &path, const std::string &code
   return (has_ext ? path.substr(0, dot) : path) + "." + ok[0];
 }
 
-bool VideoWriterModule::openWriter(const cv::Size &sz) {
+bool VideoWriterModule::openWriter(const cv::Size &sz, bool gpu) {
   std::string encoder = this->property("encoder").asString();
   std::string codec = this->property("codec").asString();
 
@@ -496,6 +511,20 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
   double fps = this->property("fps").asDouble();
   if(fps <= 0) fps = this->src_fps > 0 && this->src_fps <= 240 ? this->src_fps : 30;
   int bitrate = (int)this->property("bitrate").asInteger();
+
+  if(gpu && vtEncoderCodec(codec)) {
+    // GPU frames: straight to VideoToolbox, no copy, no CPU conversion
+    VtEncoder *e = new VtEncoder();
+    if(e->open(this->path, sz.width, sz.height, fps, codec, bitrate, this->property("prores_profile").asString())) {
+      this->vt = e;
+      this->engine = "VideoToolbox " + codec + " (GPU frames, no copy)";
+      LOGM(MANTLE_INFO,
+           "recording " << sz.width << "x" << sz.height << " @ " << fps << " fps to " << this->path << " (" << this->engine << ")");
+      return true;
+    }
+    LOGM(MANTLE_WARNING, "VideoToolbox cannot record GPU frames (" << e->error() << "): converting them to images");
+    delete e;
+  }
 
   // try the chosen encoder first, then the others; only h264/hevc have
   // alternatives to ffmpeg
@@ -586,6 +615,17 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
   return false;
 }
 
+bool VideoWriterModule::writeItem(const Item &item) {
+  if(this->vt != nullptr) {
+    if(!item.frame) return true;  // an image while recording GPU frames (input changed): skipped
+    if(this->vt->write(item.frame)) return true;
+    LOGM(MANTLE_ERROR, "VideoToolbox: " << this->vt->error());
+    return false;
+  }
+  // image encoders: GPU frames are converted on the GPU first
+  return this->writeFrame(item.frame ? item.frame->bgr(1.0) : item.mat);
+}
+
 bool VideoWriterModule::writeFrame(const cv::Mat &in) {
   cv::Mat frame = in;
   if(frame.depth() != CV_8U) frame.convertTo(frame, CV_8U, frame.depth() == CV_32F || frame.depth() == CV_64F ? 255.0 : 1.0);
@@ -613,7 +653,12 @@ bool VideoWriterModule::writeFrame(const cv::Mat &in) {
 }
 
 void VideoWriterModule::closeWriter() {
-  bool had = this->pipe != nullptr || this->writer != nullptr;
+  bool had = this->pipe != nullptr || this->writer != nullptr || this->vt != nullptr;
+  if(this->vt != nullptr) {
+    if(!this->vt->close()) LOGM(MANTLE_WARNING, "VideoToolbox: " << this->vt->error() << " for " << this->path);
+    delete this->vt;
+    this->vt = nullptr;
+  }
   if(this->pipe != nullptr) {
     int rc = pclose(this->pipe);  // waits for ffmpeg to finish the file
     this->pipe = nullptr;
