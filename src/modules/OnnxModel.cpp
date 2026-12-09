@@ -31,7 +31,9 @@ struct OnnxModel::Impl {
 
 #ifdef HAVE_ONNXRUNTIME
 static Ort::Env &ortEnv() {
-  static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "mantle");
+  // ERROR: ORT's load-time warnings (initializers listed as graph inputs,
+  // partial CoreML coverage) are informational; real failures are logged here
+  static Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "mantle");
   return env;
 }
 #endif
@@ -92,6 +94,20 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
         } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
       im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
+      // CoreML rejects unbounded dims (e.g. batch "None"): pin symbolic dims to 1 and reload
+      bool pinned = false;
+      for(size_t i = 0; i < im->session->GetInputCount(); i++) {
+        Ort::ConstTensorTypeAndShapeInfo ti = im->session->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo();
+        std::vector<const char *> sym(ti.GetShape().size());
+        ti.GetSymbolicDimensions(sym.data(), sym.size());
+        std::vector<int64_t> shape = ti.GetShape();
+        for(size_t d = 0; d < shape.size(); d++)
+          if(shape[d] < 0 && sym[d] && *sym[d]) {
+            so.AddFreeDimensionOverrideByName(sym[d], 1);
+            pinned = true;
+          }
+      }
+      if(pinned && backend != "ort_cpu") im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
       Ort::AllocatorWithDefaultOptions alloc;
       for(size_t i = 0; i < im->session->GetInputCount(); i++) {
         im->in_names.push_back(im->session->GetInputNameAllocated(i, alloc).get());

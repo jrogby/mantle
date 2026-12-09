@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <cmath>
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/core/utils/logger.hpp>
 #include <opencv2/objdetect/face.hpp>
 #include "FaceSwapModule.h"
 #include "../Log.h"
@@ -278,8 +279,11 @@ void FaceSwapModule::loadSourceImage() {
   }
   cv::Mat det;
   try {
+    // FaceDetectorYN sets a dnn target internally: OpenCV 5 warns about it on every create
+    cv::utils::logging::LogLevel lvl = cv::utils::logging::setLogLevel(cv::utils::logging::LOG_LEVEL_ERROR);
     cv::Ptr<cv::FaceDetectorYN> yn =
         cv::FaceDetectorYN::create(this->property("source_detector").asString(), "", img.size(), 0.6f, 0.3f, 50);
+    cv::utils::logging::setLogLevel(lvl);
     yn->detect(img, det);
   } catch(cv::Exception &e) { LOGM(MANTLE_ERROR, "source face detection failed: " << e.what()); }
   int best = -1;
