@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelSettings.h"
+
 #include "FaceFxBase.h"
 
 namespace mantle {
@@ -20,6 +22,7 @@ class FaceMaskModule : public FaceFxBase {
   void applyPreset();
 
  protected:
+  ModelSettings msettings;  // per-model memory + profile (data/models/<model>.json)
   virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t);
   void loadModel();
   cv::Mat boxMask(int size);

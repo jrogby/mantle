@@ -1,0 +1,13 @@
+{
+  "title": "Occluder mask (256)",
+  "model": {
+    "model_size": 256,
+    "normalize": "0..1",
+    "color_order": "bgr"
+  },
+  "defaults": {
+    "threshold": 0.5,
+    "box_padding": 0.0,
+    "box_blur": 0.3
+  }
+}

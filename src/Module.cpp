@@ -91,6 +91,7 @@ static void stats_process(mo_module_stats_t *s) {
 std::atomic<bool> Module::export_mode{false};
 std::atomic<long> Module::export_epoch{0};
 std::atomic<bool> Module::paused{false};
+std::atomic<bool> Module::loading{false};
 std::atomic<long> Module::refresh_gen{0};
 static thread_local long tl_seq = 0;
 
@@ -601,7 +602,15 @@ bool Module::serializeCreation(std::ostringstream &oss, bool do_data) {
     oss << "pipeline create " << this->getName() << " " << id << std::endl;
 
     if(!this->properties.empty()) {
-      for(it = this->properties.begin(); it != this->properties.end(); it++) {
+      // creation order: a module creates 'preset'/'model' before the values that
+      // depend on them, so loading sets those first and the saved values last
+      std::vector<std::pair<std::string, Property *> > ordered(this->properties.begin(), this->properties.end());
+      std::stable_sort(ordered.begin(), ordered.end(),
+                       [](const std::pair<std::string, Property *> &a, const std::pair<std::string, Property *> &b) {
+                         return a.second->getOrder() < b.second->getOrder();
+                       });
+      for(auto it = ordered.begin(); it != ordered.end(); it++) {
+        if(((*it).second)->isReadOnly()) continue;  // module-owned info, set by the module itself
         if(((*it).second)->isText()) {
           oss << "pipeline settext " << id << " " << (*it).first << " " << id << "_" << (*it).first << std::endl;
         } else {

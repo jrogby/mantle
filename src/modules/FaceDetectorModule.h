@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelSettings.h"
+
 #include <vector>
 #include "../DataGenericContainer.h"
 #include "ImageFilterModule.h"
@@ -24,6 +26,7 @@ class FaceDetectorModule : public ImageFilterModule {
   void applyPreset();
 
  protected:
+  ModelSettings msettings;  // per-model memory + profile (data/models/<model>.json)
   struct Face {
     int id;
     int age;

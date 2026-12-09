@@ -175,6 +175,13 @@ std::string Pipeline::getLastError() {
   } while(0);
 
 bool Pipeline::parse(const std::string &filename) {
+  Module::loading = true;
+  bool ok = this->parseFile(filename);
+  Module::loading = false;
+  return ok;
+}
+
+bool Pipeline::parseFile(const std::string &filename) {
   Module *module1 = nullptr, *module2 = nullptr;
   std::string line;
   int line_idx = 0;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelSettings.h"
+
 #include <map>
 #include "FaceFxBase.h"
 
@@ -22,6 +24,7 @@ class FaceRestoreModule : public FaceFxBase {
   void applyPreset();
 
  protected:
+  ModelSettings msettings;  // per-model memory + profile (data/models/<model>.json)
   struct Cached {
     cv::Mat face;    // restored face, aligned space, 8UC3 BGR (input_size x input_size)
     int frames = 0;  // frames since the face was last restored

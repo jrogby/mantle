@@ -1,0 +1,12 @@
+{
+  "title": "SCRFD 320",
+  "notes": "this file failed to load with ONNX Runtime 1.32 (unknown exception in Initialize)",
+  "model": {
+    "model_type": "scrfd",
+    "input_size": 320
+  },
+  "defaults": {
+    "score_threshold": 0.5,
+    "nms_threshold": 0.3
+  }
+}

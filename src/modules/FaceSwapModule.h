@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ModelSettings.h"
+
 #include <map>
 #include "FaceFxBase.h"
 
@@ -22,6 +24,7 @@ class FaceSwapModule : public FaceFxBase {
   void applyPreset();
 
  protected:
+  ModelSettings msettings;  // per-model memory + profile (data/models/<model>.json)
   struct Target {
     cv::Mat face;        // swapped face, aligned 128 space, 8UC3 BGR
     cv::Mat latent;      // identity this face was swapped to (1 x 512) - redo on change

@@ -57,6 +57,7 @@ class Pipeline : public Module {
   /*! \brief Parse a file, and inject to the current pipeline
 	 */
   bool parse(const std::string &filename);
+  bool parseFile(const std::string &filename);
 
  private:
   std::vector<Module *> modules;

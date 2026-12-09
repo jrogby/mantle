@@ -1,0 +1,9 @@
+{
+  "title": "inswapper 128 (fp16)",
+  "notes": "~25 ms/face CoreML",
+  "defaults": {
+    "blend": 1.0,
+    "feather": 0.1,
+    "interval": 1
+  }
+}

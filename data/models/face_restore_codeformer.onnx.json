@@ -1,0 +1,16 @@
+{
+  "title": "CodeFormer (512)",
+  "notes": "CoreML compile times out on M3 Max: use backend ort_cpu (slow)",
+  "model": {
+    "input_size": 512,
+    "normalize": "-1..1",
+    "color_order": "rgb",
+    "template": "ffhq"
+  },
+  "defaults": {
+    "blend": 1.0,
+    "feather": 0.08,
+    "interval": 10,
+    "fidelity": 0.7
+  }
+}

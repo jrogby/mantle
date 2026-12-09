@@ -1,0 +1,15 @@
+{
+  "title": "GFPGAN v1.4 (512)",
+  "notes": "~86 ms/face on M3 Max CoreML GPU; restore every few frames for live use",
+  "model": {
+    "input_size": 512,
+    "normalize": "-1..1",
+    "color_order": "rgb",
+    "template": "ffhq"
+  },
+  "defaults": {
+    "blend": 1.0,
+    "feather": 0.08,
+    "interval": 10
+  }
+}

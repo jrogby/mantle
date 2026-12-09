@@ -60,7 +60,7 @@ static const RestorePreset PRESETS[] = {
     {"gpen_256", "data/models/face_restore_gpen256.onnx", 256, "-1..1", "rgb", "", "", "arcface_128"},
 };
 
-FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
+FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend", "feather", "fidelity", "interval"}) {
   MODULE_INIT();
   this->model_loaded = false;
   this->frame_no = 0;
@@ -116,6 +116,7 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
   this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
+  this->msettings.attach();
 }
 
 FaceRestoreModule::~FaceRestoreModule() {}
@@ -140,6 +141,7 @@ void FaceRestoreModule::applyPreset() {
     this->property("template").set(std::string(p.tmpl));
   }
   this->requestModelReload();
+  this->msettings.presetPicked();
 }
 
 void FaceRestoreModule::notifyData(DataStream *input) {

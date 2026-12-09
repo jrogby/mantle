@@ -1,0 +1,11 @@
+{
+  "title": "YuNet 2023mar",
+  "model": {
+    "model_type": "yunet",
+    "input_size": 640
+  },
+  "defaults": {
+    "score_threshold": 0.6,
+    "nms_threshold": 0.3
+  }
+}

@@ -247,6 +247,9 @@ class Module {
 	 * it again whenever refresh_gen changes (a property, connection or module
 	 * changed), so edits show on the paused frame. */
   static std::atomic<bool> paused;
+  /*! \brief A pipeline file is being loaded: its 'set' lines restore saved
+	 * values, so modules must not fill in defaults of their own meanwhile */
+  static std::atomic<bool> loading;
   static std::atomic<long> refresh_gen;
   static void requestRefresh() { refresh_gen++; }
 
@@ -442,6 +445,7 @@ class Module {
   /*! \brief Properties storage
 	 */
   std::map<std::string, Property *> properties;
+  friend class ModelSettings;
 
   /*! \brief Indicate if the module is a pipeline
 	 *

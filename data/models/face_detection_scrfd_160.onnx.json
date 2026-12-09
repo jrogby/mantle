@@ -1,0 +1,11 @@
+{
+  "title": "SCRFD 160",
+  "model": {
+    "model_type": "scrfd",
+    "input_size": 160
+  },
+  "defaults": {
+    "score_threshold": 0.5,
+    "nms_threshold": 0.3
+  }
+}

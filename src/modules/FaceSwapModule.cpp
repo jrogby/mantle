@@ -76,7 +76,7 @@ static const SwapPreset PRESETS[] = {
 static const int SWAP_SIZE = 128;  // inswapper in/out
 static const int ARC_SIZE = 112;   // ArcFace input
 
-FaceSwapModule::FaceSwapModule() : FaceFxBase() {
+FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feather", "interval"}) {
   MODULE_INIT();
   this->model_loaded = false;
   this->source_dirty = true;
@@ -145,6 +145,7 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase() {
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
   this->setPropertyGroup("Blend", {"blend", "feather"});
   this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
+  this->msettings.attach();
 }
 
 FaceSwapModule::~FaceSwapModule() {}
@@ -164,6 +165,7 @@ void FaceSwapModule::applyPreset() {
   for(size_t i = 0; i < sizeof(PRESETS) / sizeof(PRESETS[0]); i++)
     if(name == PRESETS[i].name) this->property("model").set(std::string(PRESETS[i].model));
   this->requestModelReload();
+  this->msettings.presetPicked();
 }
 
 void FaceSwapModule::notifyData(DataStream *input) {

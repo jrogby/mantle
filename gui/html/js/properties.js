@@ -65,7 +65,7 @@ export class PropertyEditor {
 
         // properties in creation order, in sections ('group'); Advanced and Module last, folded
         const keys = Object.keys(props)
-            .filter(k => !['x', 'y', 'id', 'gui_feedback'].includes(k))
+            .filter(k => !['x', 'y', 'id', 'gui_feedback'].includes(k) && props[k].group !== 'Internal')
             // nothing to pass through without inputs (sources)
             .filter(k => !(k === 'bypass' && !(node.inputs || []).length))
             .sort((a, b) => (props[a].order ?? 1e9) - (props[b].order ?? 1e9));

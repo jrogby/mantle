@@ -63,7 +63,7 @@ static void fd_model_changed(Property *property, void *userdata) {
   static_cast<FaceDetectorModule *>(userdata)->requestModelReload();
 }
 
-FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
+FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, {"score_threshold", "nms_threshold"}) {
   MODULE_INIT();
   this->property("use_thread").set(true);  // CNN: run in parallel by default
 
@@ -142,6 +142,7 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
   this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
   this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
   this->setPropertyGroup("Advanced", {"model_type", "input_size", "detect_width"});
+  this->msettings.attach();
 }
 
 FaceDetectorModule::~FaceDetectorModule() {
@@ -172,6 +173,7 @@ void FaceDetectorModule::applyPreset() {
     this->property("score_threshold").set(p.score);
   }
   this->requestModelReload();
+  this->msettings.presetPicked();
 }
 
 void FaceDetectorModule::loadModel() {

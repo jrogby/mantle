@@ -1,0 +1,15 @@
+{
+  "title": "GPEN-BFR 256",
+  "notes": "~43 ms/face, CPU and CoreML alike; fast enough to restore every frame",
+  "model": {
+    "input_size": 256,
+    "normalize": "-1..1",
+    "color_order": "rgb",
+    "template": "arcface_128"
+  },
+  "defaults": {
+    "blend": 1.0,
+    "feather": 0.08,
+    "interval": 1
+  }
+}

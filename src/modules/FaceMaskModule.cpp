@@ -52,7 +52,7 @@ static const MaskPreset PRESETS[] = {
     {"occluder", "data/models/face_mask_occluder.onnx", 256, "0..1", "bgr"},
 };
 
-FaceMaskModule::FaceMaskModule() : FaceFxBase() {
+FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "box_padding", "box_blur"}) {
   MODULE_INIT();
   this->model_loaded = false;
 
@@ -102,6 +102,7 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase() {
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->setPropertyGroup("Display", {"display"});
   this->setPropertyGroup("Advanced", {"model_size", "normalize", "color_order", "template"});
+  this->msettings.attach();
 }
 
 FaceMaskModule::~FaceMaskModule() { delete this->output_mask; }
@@ -119,6 +120,7 @@ void FaceMaskModule::applyPreset() {
     this->property("color_order").set(std::string(p.color_order));
   }
   this->requestModelReload();
+  this->msettings.presetPicked();
 }
 
 void FaceMaskModule::loadModel() {
