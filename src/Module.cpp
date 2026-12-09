@@ -86,6 +86,8 @@ static void stats_process(mo_module_stats_t *s) {
 
 std::atomic<bool> Module::export_mode{false};
 std::atomic<long> Module::export_epoch{0};
+std::atomic<bool> Module::paused{false};
+std::atomic<long> Module::refresh_gen{0};
 static thread_local long tl_seq = 0;
 
 long Module::currentSeq() { return tl_seq; }

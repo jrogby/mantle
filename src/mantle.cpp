@@ -442,6 +442,7 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
   cJSON_AddStringToObject(data, "version", MANTLE_VERSION);
   cJSON_AddNumberToObject(data, "size", pipeline->size());
   cJSON_AddNumberToObject(data, "running", pipeline->isStarted() ? 1 : 0);
+  cJSON_AddNumberToObject(data, "paused", Module::paused ? 1 : 0);
   cJSON_AddItemToObject(data, "modules", modules = cJSON_CreateObject());
 
   for(i = 0; i < pipeline->size(); i++) {
@@ -700,6 +701,7 @@ void web_pipeline_connect(struct evhttp_request *req, void *arg) {
     in->setInput(out->getOutput(outidx), inidx);
 
   evhttp_clear_headers(&headers);
+  Module::requestRefresh();
   web_message(req, "ok");
 }
 
@@ -766,6 +768,7 @@ void web_pipeline_set(struct evhttp_request *req, void *arg) {
     if(evhttp_find_header(&headers, "value") == nullptr) break;
 
     module->property(evhttp_find_header(&headers, "name")).set((const std::string &)evhttp_find_header(&headers, "value"));
+    Module::requestRefresh();  // paused: re-run the held frame with the new value
 
     evhttp_remove_header(&headers, "name");
     evhttp_remove_header(&headers, "value");
@@ -826,6 +829,7 @@ void web_pipeline_remove(struct evhttp_request *req, void *arg) {
 
   delete module;
 
+  Module::requestRefresh();
   web_message(req, "ok");
   evhttp_clear_headers(&headers);
 }
@@ -862,9 +866,31 @@ void web_pipeline_gui(struct evhttp_request *req, void *arg) {
 
 void web_pipeline_start(struct evhttp_request *req, void *arg) {
   LOG(MANTLE_INFO, "Pipeline start requested via API");
+  Module::paused = false;
   pipeline->start();
   LOG(MANTLE_INFO, "Pipeline started successfully");
   web_message(req, "ok");
+}
+
+// /pipeline/pause?state=on|off|toggle (default toggle): sources hold their frame
+void web_pipeline_pause(struct evhttp_request *req, void *arg) {
+  struct evkeyvalq headers;
+  const char *uri = evhttp_request_uri(req);
+  if(uri == nullptr) return web_error(req, "unable to retreive uri");
+  evhttp_parse_query(uri, &headers);
+  const char *st = evhttp_find_header(&headers, "state");
+  std::string state = st ? st : "toggle";
+  evhttp_clear_headers(&headers);
+  if(state == "on" || state == "1")
+    Module::paused = true;
+  else if(state == "off" || state == "0")
+    Module::paused = false;
+  else if(state == "toggle")
+    Module::paused = !Module::paused;
+  else
+    return web_error(req, "state must be on, off or toggle");
+  LOG(MANTLE_INFO, "Pipeline " << (Module::paused ? "paused" : "resumed"));
+  web_message(req, Module::paused ? "paused" : "running");
 }
 
 void web_pipeline_stop(struct evhttp_request *req, void *arg) {
@@ -1642,6 +1668,7 @@ int main(int argc, char **argv) {
     evhttp_set_cb(server, "/pipeline/stream", web_pipeline_stream, nullptr);
     evhttp_set_cb(server, "/pipeline/start", web_pipeline_start, nullptr);
     evhttp_set_cb(server, "/pipeline/stop", web_pipeline_stop, nullptr);
+    evhttp_set_cb(server, "/pipeline/pause", web_pipeline_pause, nullptr);
     evhttp_set_cb(server, "/pipeline/quit", web_pipeline_quit, nullptr);
     evhttp_set_cb(server, "/pipeline/dump", web_pipeline_dump, nullptr);
     evhttp_set_cb(server, "/pipeline/stats", web_pipeline_stats, nullptr);

@@ -130,6 +130,24 @@ body {
     background: #b52e31;
 }
 
+.btn-warning {
+    background: var(--warning-color);
+    color: white;
+}
+
+.btn-warning:hover {
+    background: #d97700;
+}
+
+.btn-warning.active {
+    background: var(--success-color);
+}
+
+.status-indicator.paused {
+    background: rgba(255, 140, 0, 0.2);
+    color: var(--warning-color);
+}
+
 .btn-secondary {
     background: var(--bg-tertiary);
 }

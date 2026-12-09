@@ -236,6 +236,13 @@ class Module {
   /*! \brief Incremented when an export starts: frame bookkeeping from earlier runs is dropped */
   static std::atomic<long> export_epoch;
 
+  /*! \brief Pause: sources stop reading and hold their last frame. They push
+	 * it again whenever refresh_gen changes (a property, connection or module
+	 * changed), so edits show on the paused frame. */
+  static std::atomic<bool> paused;
+  static std::atomic<long> refresh_gen;
+  static void requestRefresh() { refresh_gen++; }
+
   /*! \brief Frame number of the update running on this thread (stamped on pushes) */
   static long currentSeq();
   static void setCurrentSeq(long seq);

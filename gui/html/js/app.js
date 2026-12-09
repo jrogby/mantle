@@ -123,7 +123,8 @@ class MantleApp {
             if (epoch !== undefined && epoch !== (this.stateEpoch || 0)) return;
             // running is an integer: 0 or 1
             this.isRunning = status.status.running === 1;
-            this.ui.updateStatus(this.isRunning);
+            this.isPaused = status.status.paused === 1;
+            this.ui.updateStatus(this.isRunning, this.isPaused);
 
             // Update canvas with module positions
             this.canvas.updateNodes(status.status.modules);
@@ -148,6 +149,7 @@ class MantleApp {
         // Pipeline controls
         document.getElementById('btn-start').addEventListener('click', () => this.startPipeline());
         document.getElementById('btn-stop').addEventListener('click', () => this.stopPipeline());
+        document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
         document.getElementById('btn-autolayout').addEventListener('click', () => this.autoLayout());
         document.getElementById('btn-load').addEventListener('click', () => this.loadPipeline());
         document.getElementById('btn-presets').addEventListener('click', () => this.ui.showPresetDialog());
@@ -178,6 +180,11 @@ class MantleApp {
         document.addEventListener('keydown', (e) => {
             // Don't interfere with typing in form fields
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+                return;
+            }
+            if (e.key === ' ' && e.target.tagName !== 'BUTTON' && !e.metaKey && !e.ctrlKey && !e.altKey && this.isRunning) {
+                e.preventDefault();
+                this.togglePause();
                 return;
             }
             if (e.key === 'Escape') {
@@ -380,6 +387,17 @@ class MantleApp {
         } catch (error) {
             console.error('Failed to update property:', error);
             this.ui.showToast('Failed to update property', 'error');
+        }
+    }
+
+    async togglePause() {
+        try {
+            const res = await this.api.pausePipeline('toggle');
+            this.isPaused = res.message === 'paused';
+            this.ui.updateStatus(this.isRunning, this.isPaused);
+        } catch (error) {
+            console.error('Failed to pause pipeline:', error);
+            this.ui.showToast('Failed to pause pipeline', 'error');
         }
     }
 

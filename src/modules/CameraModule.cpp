@@ -48,6 +48,7 @@ void CameraModule::start() {
       this->camera = nullptr;
     }
   }
+  this->held.release();
   Module::start();
 }
 
@@ -62,6 +63,21 @@ void CameraModule::stop() {
 }
 
 void CameraModule::update() {
+  if(Module::paused && this->camera != nullptr) {
+    // hold the last frame; push it again when something in the pipeline changed
+    if(this->held.empty() || this->held_gen == Module::refresh_gen) {
+      this->statsNoFrame();
+      return;
+    }
+    this->held_gen = Module::refresh_gen;
+    DataStream *out = (this->held.channels() == 1) ? this->monochrome : this->stream;
+    out->lock();
+    this->frame = this->held.clone();  // a copy: downstream must not change the held frame
+    out->unlock();
+    out->push(&this->frame);
+    this->notifyUpdate();
+    return;
+  }
   if(this->camera != nullptr) {
     // push a new image on the stream
     LOGM(MANTLE_TRACE, "push a new image on the stream");
@@ -76,6 +92,8 @@ void CameraModule::update() {
       out->lock();
       this->frame = captured;
       out->unlock();
+      this->held = captured;
+      this->held_gen = Module::refresh_gen;
       if(captured.channels() == 3)
         this->stream->push(&this->frame);
       else if(captured.channels() == 1)

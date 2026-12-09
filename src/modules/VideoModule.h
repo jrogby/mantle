@@ -54,6 +54,9 @@ class VideoModule : public Module {
   std::atomic<double> src_fps{0};
   std::string playing;
   cv::Mat frame;  // must outlive update(): the stream holds a pointer to it
+  cv::Mat held;   // last frame read, re-pushed while paused
+  long held_gen = -1;
+  bool repushHeld();  // paused: push the held frame again if a refresh was requested
 
   MODULE_INTERNALS();
 };

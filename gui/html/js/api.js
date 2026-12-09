@@ -36,6 +36,11 @@ export class API {
         return await this.request('/pipeline/start');
     }
 
+    // state: 'on' | 'off' | 'toggle'
+    async pausePipeline(state = 'toggle') {
+        return await this.request(`/pipeline/pause?state=${state}`);
+    }
+
     async stopPipeline() {
         return await this.request('/pipeline/stop');
     }

@@ -23,6 +23,8 @@ class CameraModule : public Module {
   DataStream *stream;
   DataStream *monochrome;
   cv::Mat frame;  // must outlive update(): streams hold a pointer to it
+  cv::Mat held;   // last frame captured, re-pushed while paused
+  long held_gen = -1;
 
   MODULE_INTERNALS();
 };

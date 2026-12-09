@@ -22,6 +22,7 @@ export class UIManager {
             // Navigation
             startBtn: document.getElementById('btn-start'),
             stopBtn: document.getElementById('btn-stop'),
+            pauseBtn: document.getElementById('btn-pause'),
             layoutBtn: document.getElementById('btn-autolayout'),
             loadBtn: document.getElementById('btn-load'),
             saveBtn: document.getElementById('btn-save'),
@@ -346,14 +347,16 @@ export class UIManager {
         });
     }
 
-    updateStatus(status) {
+    updateStatus(status, paused = false) {
         // true/false, or 'starting' / 'offline'
-        const state = status === true ? 'running' : status === false ? 'stopped'
+        let state = status === true ? 'running' : status === false ? 'stopped'
             : (typeof status === 'string' ? status : (status?.status === 'running' ? 'running' : 'stopped'));
         const isRunning = state === 'running';
-        const text = { running: 'Running', stopped: 'Stopped', starting: 'Starting…', offline: 'Server offline' }[state];
+        if (isRunning && paused) state = 'paused';
+        const text = { running: 'Running', paused: 'Paused', stopped: 'Stopped', starting: 'Starting…', offline: 'Server offline' }[state];
         const tip = {
             running: 'Pipeline is running',
+            paused: 'Paused on one frame - property changes re-run it',
             stopped: 'Pipeline is stopped - press Start',
             starting: 'Starting the pipeline…',
             offline: 'Cannot reach the mantle server - is it running?'
@@ -368,6 +371,15 @@ export class UIManager {
 
         if (this.elements.startBtn) {
             this.elements.startBtn.disabled = state !== 'stopped';
+        }
+
+        if (this.elements.pauseBtn) {
+            const btn = this.elements.pauseBtn;
+            btn.disabled = !isRunning;
+            btn.classList.toggle('active', paused && isRunning);
+            const label = btn.querySelector('.btn-label');
+            const want = paused && isRunning ? 'Resume' : 'Pause';
+            if (label && label.textContent !== want) label.textContent = want;
         }
 
         if (this.elements.stopBtn) {

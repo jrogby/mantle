@@ -78,6 +78,7 @@ bool VideoModule::openVideo() {
   this->recorded_seq = 0;
   this->at_end = false;
   this->next_due = 0;
+  this->held.release();
   this->playing = filename;
   LOGM(MANTLE_INFO, "playing " << filename);
   return true;
@@ -113,7 +114,26 @@ bool VideoModule::exportRunning() {
   return false;
 }
 
+bool VideoModule::repushHeld() {
+  if(this->held.empty() || this->held_gen == Module::refresh_gen) return false;
+  this->held_gen = Module::refresh_gen;
+  // a copy: downstream modules must not change the held frame
+  this->stream->lock();
+  this->frame = this->held.clone();
+  this->stream->unlock();
+  Module::setCurrentSeq(this->pos_frame);
+  this->stream->push(&this->frame);
+  return true;
+}
+
 void VideoModule::update() {
+  if(Module::paused && this->video != nullptr) {
+    double now = Utils::time();
+    this->pushed_at = now;  // no export timeout while paused
+    this->next_due = now;   // resume without catching up
+    if(!this->repushHeld()) this->statsNoFrame();
+    return;
+  }
   if(this->video == nullptr || this->at_end) {
     this->statsNoFrame();  // no (valid) file, or played to the end
     return;
@@ -174,6 +194,8 @@ void VideoModule::update() {
   this->stream->lock();
   this->frame = captured;
   this->stream->unlock();
+  this->held = captured;
+  this->held_gen = Module::refresh_gen;
   this->pushed_at = now;
   Module::setCurrentSeq(this->pos_frame);  // frame number carried by the push
   this->stream->push(&this->frame);
@@ -182,7 +204,9 @@ void VideoModule::update() {
 std::string VideoModule::statusText() {
   if(this->video == nullptr) return "";
   std::ostringstream oss;
-  if(this->at_end)
+  if(Module::paused)
+    oss << "paused · ";
+  else if(this->at_end)
     oss << "ended · ";
   else if(this->exporting)
     oss << "export · ";
