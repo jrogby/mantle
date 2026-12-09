@@ -72,6 +72,12 @@ class Property {
   void setText(bool is_text);
   bool isText();
 
+  // GUI section the property is shown in ("" = the module's main section),
+  // and its position: properties keep the order they were created in
+  void setGroup(const std::string &group);
+  const std::string &getGroup() const { return this->group; }
+  int getOrder() const { return this->order; }
+
   void addCallback(PropertyCallback callback, void *userdata);
 
   friend std::ostream &operator<<(std::ostream &o, const Property &f);
@@ -92,6 +98,8 @@ class Property {
   int val_min{};
   int val_max{};
   std::string val_choices;
+  std::string group;
+  int order{};
 
   void free();
   void init(const std::string &description);

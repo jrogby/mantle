@@ -63,12 +63,52 @@ export class PropertyEditor {
             <form class="property-form">
         `;
 
-        // Generate form fields for each property
-        Object.entries(props).forEach(([key, info]) => {
-            // Skip internal properties
-            if (['x', 'y', 'id', 'gui_feedback'].includes(key)) return;
+        // properties in creation order, in sections ('group'); Advanced and Module last, folded
+        const keys = Object.keys(props)
+            .filter(k => !['x', 'y', 'id', 'gui_feedback'].includes(k))
             // nothing to pass through without inputs (sources)
-            if (key === 'bypass' && !(node.inputs || []).length) return;
+            .filter(k => !(k === 'bypass' && !(node.inputs || []).length))
+            .sort((a, b) => (props[a].order ?? 1e9) - (props[b].order ?? 1e9));
+        const groups = new Map();
+        keys.forEach(k => {
+            const g = props[k].group || '';
+            if (!groups.has(g)) groups.set(g, []);
+            groups.get(g).push(k);
+        });
+        const folded = ['Advanced', 'Module'];
+        const names = [...groups.keys()].sort((a, b) =>
+            (a === '' ? -1 : 0) - (b === '' ? -1 : 0) || folded.indexOf(a) - folded.indexOf(b));
+        if (!this.openGroups) this.openGroups = new Set();
+        const sectioned = names.length > 1;
+        names.forEach(g => {
+            if (sectioned) {
+                const open = folded.includes(g) ? this.openGroups.has(g) : !this.openGroups.has('-' + g);
+                html += `<details class="prop-group" data-group="${this.escape(g)}"${open ? ' open' : ''}>
+                    <summary>${this.escape(g || 'General')}</summary>`;
+            }
+            groups.get(g).forEach(key => { html += this.renderField(node, key, props[key], values); });
+            if (sectioned) html += `</details>`;
+        });
+
+        html += `
+            </form>
+            <small class="form-help">Changes apply instantly.</small>
+        `;
+
+        this.panel.innerHTML = html;
+        this.panel.querySelectorAll('details.prop-group').forEach(d => {
+            d.addEventListener('toggle', () => {
+                const g = d.dataset.group, f = folded.includes(g);
+                const key = f ? g : '-' + g;
+                if (d.open === f) this.openGroups.add(key); else this.openGroups.delete(key);
+            });
+        });
+        this.setupEventListeners();
+    }
+
+    renderField(node, key, info, values) {
+        let html = '';
+        {
 
             const value = values[key] !== undefined ? values[key] : info.default;
             // server sends choices as "a;b;c"; render those as a dropdown
@@ -115,15 +155,8 @@ export class PropertyEditor {
             }
 
             html += `</div>`;
-        });
-
-        html += `
-            </form>
-            <small class="form-help">Changes apply instantly.</small>
-        `;
-
-        this.panel.innerHTML = html;
-        this.setupEventListeners();
+        }
+        return html;
     }
 
     renderIntegerInput(key, value, info) {

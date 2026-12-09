@@ -139,6 +139,10 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
+  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend"});
+  this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
+  this->setPropertyGroup("Blend", {"blend", "feather"});
+  this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
 }
 
 FaceSwapModule::~FaceSwapModule() {}

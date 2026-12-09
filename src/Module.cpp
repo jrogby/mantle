@@ -272,6 +272,13 @@ void Module::statsEndUpdate() {
 
 std::string Module::statusText() { return ""; }
 
+void Module::setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys) {
+  for(const char *k : keys) {
+    auto it = this->properties.find(k);
+    if(it != this->properties.end()) it->second->setGroup(group);
+  }
+}
+
 std::string Module::infoText() {
   std::string out;
   for(const char *key : {"preset", "detector", "model", "backend"}) {
@@ -331,6 +338,8 @@ Module::Module(unsigned int capabilities) {
   // the gui_feedback will be formatted as [down|move|up];x;y
   this->properties["gui_feedback"] = new Property("", "Internal: mouse feedback from module GUIs");
   this->properties["gui_feedback"]->addCallback(module_gui_feedback_cb, this);
+  this->properties["bypass"]->setGroup("Module");
+  this->properties["use_thread"]->setGroup("Module");
 }
 
 Module::~Module() {

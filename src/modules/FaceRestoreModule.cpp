@@ -110,6 +110,10 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
+  this->setPropertyGroup("Model", {"preset", "model", "backend", "fidelity"});
+  this->setPropertyGroup("Blend", {"blend", "feather"});
+  this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
+  this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
 }
 
 FaceRestoreModule::~FaceRestoreModule() {}

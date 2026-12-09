@@ -464,7 +464,7 @@ export class UIManager {
             const infos = mod.propertiesInfos || {};
             const props = Object.keys(infos)
                 .filter(k => !['id', 'x', 'y', 'gui_feedback', 'use_thread', 'bypass'].includes(k))
-                .sort()
+                .sort((a, b) => (infos[a].order ?? 1e9) - (infos[b].order ?? 1e9))
                 .map(k => {
                     const pi = infos[k] || {};
                     const range = (pi.min !== undefined || pi.max !== undefined)

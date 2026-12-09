@@ -1,3 +1,4 @@
+#include <atomic>
 
 #include <assert.h>
 #include <stdio.h>
@@ -261,7 +262,11 @@ Property::Property(PointList value, const std::string &description) {
   this->set(value);
 }
 
+void Property::setGroup(const std::string &g) { this->group = g; }
+
 void Property::init(const std::string &description) {
+  static std::atomic<int> created{0};
+  this->order = created++;
   this->is_text = false;
   this->readonly = false;
   this->val = nullptr;

@@ -135,6 +135,11 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule() {
   this->properties["markers"] = new Property(true, "Draw boxes/landmarks on the image output (off = clean image)");
   this->properties["show_landmarks"] = new Property(true, "Marker: eye, nose and mouth points");
   this->properties["show_labels"] = new Property(true, "Marker: ID and confidence label");
+  this->setPropertyGroup("Model", {"detector", "model", "backend", "score_threshold", "nms_threshold"});
+  this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "smoothing", "max_missed"});
+  this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
+  this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
+  this->setPropertyGroup("Advanced", {"model_type", "input_size", "detect_width"});
 }
 
 FaceDetectorModule::~FaceDetectorModule() {

@@ -225,6 +225,9 @@ class Module {
 	 * Default: its preset/detector/model/backend properties, where present */
   virtual std::string infoText();
 
+  /*! \brief Put properties into a GUI section (e.g. "Model", "Advanced") */
+  void setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys);
+
   /*! \brief Average processing time per frame in seconds, as shown in the GUI.
 	 * Modules doing their work outside update() (e.g. on a worker thread) override it */
   virtual double processTime();

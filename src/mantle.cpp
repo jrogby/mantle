@@ -514,6 +514,8 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
       if(p->haveMax()) cJSON_AddNumberToObject(property, "max", p->getMax());
       if(p->haveMin()) cJSON_AddNumberToObject(property, "min", p->getMin());
       if(p->haveChoices()) cJSON_AddStringToObject(property, "choices", p->getChoices().c_str());
+      if(!p->getGroup().empty()) cJSON_AddStringToObject(property, "group", p->getGroup().c_str());
+      cJSON_AddNumberToObject(property, "order", p->getOrder());
     }
 
     if(module->getInputCount()) {

@@ -95,6 +95,11 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase() {
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(24, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
+  this->setPropertyGroup("Model", {"preset", "model", "backend", "threshold"});
+  this->setPropertyGroup("Box", {"box_padding", "box_blur"});
+  this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->setPropertyGroup("Display", {"display"});
+  this->setPropertyGroup("Advanced", {"model_size", "normalize", "color_order", "template"});
 }
 
 FaceMaskModule::~FaceMaskModule() { delete this->output_mask; }
