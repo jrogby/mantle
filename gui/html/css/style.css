@@ -1297,3 +1297,48 @@ body {
     margin-right: 0.35rem;
     padding: 0.25rem;
 }
+
+/* reset a property to its default (shown only when it differs) */
+.prop-reset {
+    margin-left: 0.4rem;
+    padding: 0 0.3rem;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.2;
+    cursor: pointer;
+    vertical-align: baseline;
+}
+
+.prop-reset:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.prop-reset[hidden] {
+    display: none;
+}
+
+.property-header {
+    position: relative;
+}
+
+.btn-reset-all {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.btn-reset-all:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}

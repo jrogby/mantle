@@ -42,6 +42,13 @@ class ModelSettings {
   // the model's profile title, "" without profile
   std::string title();
 
+  // value the loaded model's profile gives a property ("model" or "defaults"),
+  // formatted like the property's own asString(); false if it has none
+  bool profileValue(const std::string &name, std::string &out);
+
+  // drop everything remembered per model
+  void forget();
+
  private:
   void switchTo(const std::string &model);
   void applyProfile(const std::string &model, bool facts, bool defaults);
@@ -54,6 +61,8 @@ class ModelSettings {
   std::string current;  // model the module's tuned values belong to
   std::map<std::string, std::map<std::string, std::string> > memory;
   bool applying = false;
+  std::map<std::string, std::map<std::string, std::string> > profiles;  // model key -> property -> value (cache)
+  const std::map<std::string, std::string> &profile(const std::string &model);
 };
 
 }  // namespace mantle

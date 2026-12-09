@@ -11,6 +11,7 @@
 #include "pasync.h"
 
 #include "Module.h"
+#include "modules/ModelSettings.h"
 #include "Pipeline.h"
 #include "DataStream.h"
 #include "Log.h"
@@ -272,6 +273,42 @@ void Module::statsEndUpdate() {
 }
 
 std::string Module::statusText() { return ""; }
+
+void Module::captureDefaults() {
+  for(auto &kv : this->properties) this->defaults[kv.first] = kv.second->asString();
+}
+
+static bool resettable(const std::string &name, Property *p) {
+  return p != nullptr && !p->isReadOnly() && p->getGroup() != "Internal" && name != "id" && name != "x" && name != "y" &&
+         name != "gui_feedback" && name != "capture" && name != "calibrate" && name != "reset";
+}
+
+bool Module::propertyDefault(const std::string &name, std::string &out) {
+  auto pit = this->properties.find(name);
+  if(pit == this->properties.end() || !resettable(name, pit->second)) return false;
+  if(this->model_settings != nullptr && this->model_settings->profileValue(name, out)) return true;
+  auto it = this->defaults.find(name);
+  if(it == this->defaults.end()) return false;
+  out = it->second;
+  return true;
+}
+
+bool Module::resetProperty(const std::string &name) {
+  std::string v;
+  if(!this->propertyDefault(name, v)) return false;
+  if(this->property(name).asString() != v) this->property(name).set(v);
+  return true;
+}
+
+void Module::resetAll() {
+  std::vector<std::pair<std::string, Property *> > ordered(this->properties.begin(), this->properties.end());
+  std::stable_sort(ordered.begin(), ordered.end(),
+                   [](const std::pair<std::string, Property *> &a, const std::pair<std::string, Property *> &b) {
+                     return a.second->getOrder() < b.second->getOrder();
+                   });
+  for(auto &kv : ordered) this->resetProperty(kv.first);  // defaults follow the model chosen first
+  if(this->model_settings != nullptr) this->model_settings->forget();
+}
 
 void Module::setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys) {
   for(const char *k : keys) {

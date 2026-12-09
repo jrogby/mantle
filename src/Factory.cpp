@@ -96,7 +96,9 @@ Module *Factory::create(const std::string &name) {
   std::map<std::string, FactoryCreateCallback>::iterator it;
   it = this->database.find(sname);
   if(it == this->database.end()) return nullptr;
-  return (it->second)();
+  Module *m = (it->second)();
+  if(m != nullptr) m->captureDefaults();
+  return m;
 }
 
 std::vector<std::string> Factory::list() {

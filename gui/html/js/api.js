@@ -66,6 +66,13 @@ export class API {
         return await this.request(`/pipeline/set?${params.toString()}`);
     }
 
+    // one property (name) or every property of the module back to its default
+    async resetModuleProperties(moduleId, name) {
+        const params = new URLSearchParams({ objectname: moduleId });
+        if (name) params.append('name', name);
+        return await this.request(`/pipeline/reset?${params.toString()}`);
+    }
+
     async connect(outputModule, outputIdx, inputModule, inputIdx) {
         const params = new URLSearchParams({
             out: outputModule,

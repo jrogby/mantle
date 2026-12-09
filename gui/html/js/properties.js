@@ -59,6 +59,7 @@ export class PropertyEditor {
             <div class="property-header">
                 <h3>${node.name}</h3>
                 <span class="module-id">${node.id}</span>
+                <button type="button" class="btn-reset-all" title="Reset every setting of this module to its default (and forget the values remembered per model)">Reset all</button>
             </div>
             <form class="property-form">
         `;
@@ -103,7 +104,72 @@ export class PropertyEditor {
                 if (d.open === f) this.openGroups.add(key); else this.openGroups.delete(key);
             });
         });
+        this.panel.querySelectorAll('[data-reset]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.reset(btn.dataset.reset);
+            });
+        });
+        const all = this.panel.querySelector('.btn-reset-all');
+        if (all) all.addEventListener('click', () => {
+            if (confirm(`Reset every setting of ${node.id} to its default?`)) this.reset(null);
+        });
         this.setupEventListeners();
+    }
+
+    async reset(key) {
+        const module = this.currentModule;
+        if (!module) return;
+        try {
+            await this.app.api.resetModuleProperties(module.id, key);
+            if (key) this.setStatus(key, 'ok', module);
+        } catch (error) {
+            this.app.ui.showToast(`Reset failed: ${error.message}`, 'error');
+        }
+        await this.refreshValues(true);
+    }
+
+    // Re-read the module from the server: one change can change other values
+    // (a preset sets model, input size, remembered tuning...). Fields being
+    // edited are left alone; everything else, defaults included, is updated.
+    async refreshValues(force = false) {
+        const module = this.currentModule;
+        if (!module) return;
+        let status;
+        try {
+            status = await this.app.api.getPipelineStatus();
+        } catch (e) { return; }
+        if (module !== this.currentModule) return;
+        const mods = status?.status?.modules || [];
+        const fresh = Array.isArray(mods) ? mods.find(m => m.id === module.id || m.properties?.id === module.id)
+            : (mods[module.id] || Object.values(mods).find(m => m.properties?.id === module.id));
+        if (!fresh) return;
+        const oldProps = module.properties || {}, oldInfos = module.propertiesInfos || {};
+        module.properties = fresh.properties;
+        module.propertiesInfos = fresh.propertiesInfos;
+        const keys = Object.keys(fresh.properties || {});
+        const sameKeys = keys.length === Object.keys(oldProps).length;
+        if (!sameKeys) return this.render();
+        for (const key of keys) {
+            const info = fresh.propertiesInfos[key] || {};
+            const value = fresh.properties[key];
+            const choicesChanged = (oldInfos[key]?.choices || '') !== (info.choices || '');
+            if (choicesChanged) return this.render();
+            const btn = this.panel.querySelector(`[data-reset="${CSS.escape(key)}"]`);
+            if (btn) {
+                btn.hidden = !this.differs(value, info);
+                btn.title = `Reset to default: ${this.showValue(info.default, info)}`;
+            }
+            if (!force && oldProps[key] === value) continue;
+            if (this.timers.has(key) || this.inflight.get(`${module.id}\u0000${key}`)) continue;  // user is changing it
+            const input = this.panel.querySelector(`#prop-${CSS.escape(key)}`);
+            if (!input || (document.activeElement === input && !force)) continue;
+            if (input.type === 'checkbox') input.checked = value === 'true' || value === '1';
+            else if (input.tagName === 'SELECT' || input.type !== 'number') input.value = value;
+            else input.value = this.showValue(value, info);
+            const slider = this.panel.querySelector(`#slider-${CSS.escape(key)}`);
+            if (slider) slider.value = input.value;
+        }
     }
 
     renderField(node, key, info, values) {
@@ -115,7 +181,10 @@ export class PropertyEditor {
             const type = (typeof info.choices === 'string' && info.choices.length) ? 'choice' : (info.type || 'string');
 
             html += `<div class="form-group">`;
-            html += `<label for="prop-${key}">${this.formatLabel(key)}<span class="prop-status" data-status="${key}"></span></label>`;
+            const changed = this.differs(value, info);
+            html += `<label for="prop-${key}">${this.formatLabel(key, node)}<span class="prop-status" data-status="${key}"></span>`
+                + (info.default !== undefined ? `<button type="button" class="prop-reset" data-reset="${key}" title="Reset to default: ${this.escape(this.showValue(info.default, info))}"${changed ? '' : ' hidden'}>↺</button>` : '')
+                + `</label>`;
 
             switch (type) {
                 case 'integer':
@@ -293,8 +362,28 @@ export class PropertyEditor {
         return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     }
 
-    formatLabel(key) {
+    // value differs from the property's default (numbers compared as numbers)
+    differs(value, info) {
+        if (!info || info.default === undefined || value === undefined) return false;
+        const a = String(value), b = String(info.default);
+        if (['double', 'float', 'integer', 'int'].includes(info.type)) return Number(a) !== Number(b);
+        if (['boolean', 'bool'].includes(info.type)) {
+            const t = v => v === 'true' || v === '1';
+            return t(a) !== t(b);
+        }
+        return a !== b;
+    }
+
+    showValue(v, info) {
+        if (['double', 'float'].includes(info?.type) && Number.isFinite(Number(v))) return String(Number(Number(v).toFixed(6)));
+        return String(v);
+    }
+
+    formatLabel(key, node) {
         const labels = { use_thread: 'Run in own thread', bypass: 'Bypass (pass input through)' };
+        // face modules: 'preset' picks the model, 'model' is its file
+        const infos = node?.propertiesInfos || {};
+        if (infos.preset && infos.model) Object.assign(labels, { preset: 'Model', model: 'Model file', model_info: 'Loaded' });
         if (labels[key]) return labels[key];
         // Convert snake_case or camelCase to Title Case
         return key
@@ -468,6 +557,8 @@ export class PropertyEditor {
             await this.app.api.setModuleProperties(module.id, { [key]: value });
             if (module.properties) module.properties[key] = value;
             this.setStatus(key, 'ok', module);
+            clearTimeout(this.refreshTimer);
+            this.refreshTimer = setTimeout(() => this.refreshValues(), 150);
         } catch (error) {
             this.setStatus(key, 'error', module);
             this.app.ui.showToast(`Failed to set ${key}: ${error.message}`, 'error');

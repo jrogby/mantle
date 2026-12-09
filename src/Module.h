@@ -225,6 +225,16 @@ class Module {
 	 * Default: its preset/detector/model/backend properties, where present */
   virtual std::string infoText();
 
+  /*! \brief Remember every property's value as its default (Factory, right after construction) */
+  void captureDefaults();
+  /*! \brief Default of a property: from the loaded model's profile when it has one,
+	 * else the value the module was created with. False if none (or not resettable) */
+  bool propertyDefault(const std::string &name, std::string &out);
+  /*! \brief Back to the default; reset all: every resettable property, in creation
+	 * order (preset/model first), and the per-model memory */
+  bool resetProperty(const std::string &name);
+  void resetAll();
+
   /*! \brief Put properties into a GUI section (e.g. "Model", "Advanced") */
   void setPropertyGroup(const std::string &group, std::initializer_list<const char *> keys);
 
@@ -446,6 +456,8 @@ class Module {
 	 */
   std::map<std::string, Property *> properties;
   friend class ModelSettings;
+  std::map<std::string, std::string> defaults;
+  class ModelSettings *model_settings = nullptr;  // set by ModelSettings
 
   /*! \brief Indicate if the module is a pipeline
 	 *

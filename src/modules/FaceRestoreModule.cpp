@@ -33,10 +33,11 @@
 
 namespace mantle {
 
-MODULE_DECLARE(FaceRestore, "native",
-               "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each "
-               "face from its 5 landmarks, runs the model and blends the result back. Connect FaceDetector 'faces' and 'source', "
-               "optionally FaceMask 'mask' to keep occluders. Slow on CPU: use 'interval' to restore each face only every N frames.");
+MODULE_DECLARE(
+    FaceRestore, "native",
+    "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each "
+    "face from its 5 landmarks, runs the model and blends the result back. Connect FaceDetector 'faces' and 'source', "
+    "optionally FaceMask 'mask' to keep occluders. Live input too slow for the model: 'interval' restores each face only every N frames.");
 
 static void fr_model_changed(Property *property, void *userdata) {
   assert(userdata != nullptr);
@@ -104,7 +105,11 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
   this->properties["feather"] = new Property(0.08, "Soft edge of the pasted face, fraction of the crop size");
-  this->properties["interval"] = new Property(10, "Run the model on each face every N frames (reuses the last result in between)");
+  this->properties["interval"] = new Property(
+      1,
+      "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
+      "result at the face's new position in between (the face then lags expressions and head turns). 1 = every frame: "
+      "keep 1 for video files and recordings");
   this->properties["interval"]->setMin(1);
   this->properties["interval"]->setMax(300);
   this->properties["max_faces"] = new Property(2, "Restore at most this many faces per frame (largest first)");
@@ -112,9 +117,9 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"blend",
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "fidelity"});
-  this->setPropertyGroup("Blend", {"blend", "feather"});
-  this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
+  this->setPropertyGroup("Model", {"preset", "model", "backend", "model_info", "fidelity", "blend", "feather"});
+  this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->setPropertyGroup("Speed", {"interval"});
   this->setPropertyGroup("Advanced", {"input_size", "normalize", "color_order", "template", "input_name", "fidelity_input"});
   this->addDebugProperties();
   this->msettings.attach();

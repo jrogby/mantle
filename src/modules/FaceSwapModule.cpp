@@ -133,7 +133,11 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
   this->properties["feather"] = new Property(0.1, "Soft edge of the pasted face, fraction of the crop size");
-  this->properties["interval"] = new Property(1, "Run the swapper on each face every N frames (reuses the last result in between)");
+  this->properties["interval"] = new Property(
+      1,
+      "Speed trick for live input the model cannot keep up with: run it on each face only every N frames and re-paste the last "
+      "result at the face's new position in between (the face then lags expressions and head turns). 1 = every frame: "
+      "keep 1 for video files and recordings");
   this->properties["interval"]->setMin(1);
   this->properties["interval"]->setMax(300);
   this->properties["max_faces"] = new Property(2, "Swap at most this many faces per frame (largest first)");
@@ -141,10 +145,10 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->properties["max_faces"]->setMax(32);
   this->properties["min_face"] = new Property(32, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend", "model_info"});
+  this->setPropertyGroup("Model", {"preset", "model", "recognizer", "backend", "model_info", "blend", "feather"});
   this->setPropertyGroup("Source", {"source", "source_image", "capture", "source_refresh", "source_smoothing", "source_detector"});
-  this->setPropertyGroup("Blend", {"blend", "feather"});
-  this->setPropertyGroup("Faces", {"interval", "max_faces", "min_face"});
+  this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->setPropertyGroup("Speed", {"interval"});
   this->addDebugProperties();
   this->msettings.attach();
 }

@@ -11,6 +11,7 @@ namespace mantle {
 LOG_DECLARE("ModelSettings");
 
 ModelSettings::ModelSettings(Module *m, std::vector<std::string> keys) : module(m), tuned(std::move(keys)) {
+  this->module->model_settings = this;
   Property *p = new Property("{}", "Internal: tuned settings remembered per model (JSON)");
   p->setGroup("Internal");
   this->module->properties["model_settings"] = p;
@@ -130,6 +131,58 @@ void ModelSettings::applyProfile(const std::string &model, bool facts, bool defa
   }
   this->applying = false;
   cJSON_Delete(root);
+}
+
+void ModelSettings::forget() {
+  this->memory.clear();
+  this->saveMemory();
+}
+
+const std::map<std::string, std::string> &ModelSettings::profile(const std::string &model) {
+  std::string k = key(model);
+  auto it = this->profiles.find(k);
+  if(it != this->profiles.end()) return it->second;
+  std::map<std::string, std::string> &out = this->profiles[k];
+  std::ifstream f(Utils::resolvePath(model) + ".json");
+  if(!f) f.open(Utils::resolvePath("data/models/" + k) + ".json");
+  if(!f) return out;
+  std::stringstream ss;
+  ss << f.rdbuf();
+  cJSON *root = cJSON_Parse(ss.str().c_str());
+  for(const char *section : {"model", "defaults"}) {
+    cJSON *sec = root ? cJSON_GetObjectItem(root, section) : nullptr;
+    for(cJSON *v = sec ? sec->child : nullptr; v != nullptr; v = v->next) {
+      if(v->string == nullptr || !this->module->properties.count(v->string)) continue;
+      // format like the property itself (e.g. 1.0 -> "1.000000")
+      PropertyType t = this->module->properties[v->string]->getType();
+      Property *tmp = t == MANTLE_PROPERTY_DOUBLE    ? new Property(0.0)
+                      : t == MANTLE_PROPERTY_INTEGER ? new Property(0)
+                      : t == MANTLE_PROPERTY_BOOL    ? new Property(false)
+                                                     : new Property("");
+      if(cJSON_IsString(v))
+        tmp->set(std::string(v->valuestring));
+      else if(cJSON_IsBool(v))
+        tmp->set(cJSON_IsTrue(v) ? true : false);
+      else if(cJSON_IsNumber(v)) {
+        if(t == MANTLE_PROPERTY_INTEGER)
+          tmp->set((int)v->valueint);
+        else
+          tmp->set(v->valuedouble);
+      }
+      out[v->string] = tmp->asString();
+      delete tmp;
+    }
+  }
+  cJSON_Delete(root);
+  return out;
+}
+
+bool ModelSettings::profileValue(const std::string &name, std::string &out) {
+  const std::map<std::string, std::string> &p = this->profile(this->current);
+  auto it = p.find(name);
+  if(it == p.end()) return false;
+  out = it->second;
+  return true;
 }
 
 std::string ModelSettings::title() {

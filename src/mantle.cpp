@@ -515,6 +515,8 @@ void web_pipeline_status(struct evhttp_request *req, void *arg) {
       if(p->haveMin()) cJSON_AddNumberToObject(property, "min", p->getMin());
       if(p->haveChoices()) cJSON_AddStringToObject(property, "choices", p->getChoices().c_str());
       if(!p->getGroup().empty()) cJSON_AddStringToObject(property, "group", p->getGroup().c_str());
+      std::string def;
+      if(module->propertyDefault(it->first, def)) cJSON_AddStringToObject(property, "default", def.c_str());
       cJSON_AddNumberToObject(property, "order", p->getOrder());
     }
 
@@ -819,6 +821,31 @@ void web_pipeline_set(struct evhttp_request *req, void *arg) {
   }
 
   evhttp_clear_headers(&headers);
+  web_message(req, "ok");
+}
+
+// /pipeline/reset?objectname=X[&name=P]: P (or every property of X) back to its default
+void web_pipeline_reset(struct evhttp_request *req, void *arg) {
+  struct evkeyvalq headers;
+  const char *uri = evhttp_request_uri(req);
+  if(uri == nullptr) return web_error(req, "unable to retreive uri");
+  evhttp_parse_query(uri, &headers);
+  const char *obj = evhttp_find_header(&headers, "objectname");
+  Module *module = obj ? pipeline->getModuleById(obj) : nullptr;
+  if(module == nullptr) {
+    evhttp_clear_headers(&headers);
+    return web_error(req, obj ? "object not found" : "missing objectname");
+  }
+  const char *name = evhttp_find_header(&headers, "name");
+  bool ok = true;
+  if(name != nullptr)
+    ok = module->resetProperty(name);
+  else
+    module->resetAll();
+  evhttp_clear_headers(&headers);
+  if(!ok) return web_error(req, "property has no default");
+  Module::requestRefresh();
+  module->clearErrorText();
   web_message(req, "ok");
 }
 
@@ -1707,6 +1734,7 @@ int main(int argc, char **argv) {
     evhttp_set_cb(server, "/pipeline/status", web_pipeline_status, nullptr);
     evhttp_set_cb(server, "/pipeline/connect", web_pipeline_connect, nullptr);
     evhttp_set_cb(server, "/pipeline/set", web_pipeline_set, nullptr);
+    evhttp_set_cb(server, "/pipeline/reset", web_pipeline_reset, nullptr);
     evhttp_set_cb(server, "/pipeline/get", web_pipeline_get, nullptr);
     evhttp_set_cb(server, "/pipeline/gui", web_pipeline_gui, nullptr);
     evhttp_set_cb(server, "/pipeline/stream", web_pipeline_stream, nullptr);
