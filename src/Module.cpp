@@ -53,7 +53,9 @@ static void stats_wait(mo_module_stats_t *s) {
 // close the current 1 s period: averages over the frames processed in it
 static void stats_roll(mo_module_stats_t *s) {
   if((s->_process_time + s->_wait_time) <= 1.) return;
-  if(s->_process_frame > 0) {
+  if(Module::paused) {
+    // paused: keep the averages (stats_process sets the time of each re-run frame)
+  } else if(s->_process_frame > 0) {
     // average is on the last period
     s->average_process_time = s->_process_time / (double)s->_process_frame;
     s->average_wait_time = s->_wait_time / (double)s->_process_frame;
@@ -78,6 +80,8 @@ static void stats_roll(mo_module_stats_t *s) {
 
 static void stats_process(mo_module_stats_t *s) {
   double curtime = Utils::time();
+  // paused: a frame is re-run now and then, show its own time right away
+  if(Module::paused) s->average_process_time = curtime - s->_last_time;
   s->_process_time += curtime - s->_last_time;
   s->_last_time = curtime;
   s->_process_frame++;

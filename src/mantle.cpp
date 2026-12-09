@@ -409,7 +409,8 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
     cJSON_AddItemToObject(data, module->property("id").asString().c_str(), mod = cJSON_CreateObject());
 
     // a module that stopped receiving frames reports 0 instead of its last average
-    bool active = module->statsActive(2.0);
+    // paused: no frames flow, but the numbers of the held frame stay meaningful
+    bool active = module->statsActive(2.0) || (Module::paused && module->isStarted());
     cJSON_AddNumberToObject(mod, "active", active ? 1 : 0);
     cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
     cJSON_AddNumberToObject(mod, "average_process_time", active ? module->processTime() : 0);
