@@ -6,8 +6,8 @@
 
 namespace mantle {
 
-#define REGISTER_MODULE(name)                   \
-  extern Module *factory_create_##name();       \
+#define REGISTER_MODULE(name)                       \
+  extern Module *factory_create_##name();           \
   LOG(MANTLE_DEBUG, "register <" #name "> module"); \
   Factory::getInstance()->registerModule(#name, factory_create_##name);
 

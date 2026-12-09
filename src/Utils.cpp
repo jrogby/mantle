@@ -71,7 +71,6 @@ const std::string &Utils::userDir() {
   return dir;
 }
 
-
 std::vector<std::string> Utils::tokenize(const std::string &str, const std::string &delimiters) {
   std::string client = str;
   std::vector<std::string> result;

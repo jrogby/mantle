@@ -576,7 +576,8 @@ bool VideoWriterModule::openWriter(const cv::Size &sz) {
       }
     }
     if(e != encoder) LOGM(MANTLE_WARNING, encoder << " encoder unavailable, using " << this->engine);
-    LOGM(MANTLE_INFO, "recording " << sz.width << "x" << sz.height << " @ " << fps << " fps to " << this->path << " (" << this->engine << ")");
+    LOGM(MANTLE_INFO,
+         "recording " << sz.width << "x" << sz.height << " @ " << fps << " fps to " << this->path << " (" << this->engine << ")");
     return true;
   }
 
@@ -625,7 +626,7 @@ void VideoWriterModule::closeWriter() {
   }
   if(had)
     LOGM(MANTLE_INFO, "recording closed: " << this->path << " (last frame " << this->last_seq << ", " << this->frames_written << " frames, "
-                                       << this->frames_dropped << " dropped)");
+                                           << this->frames_dropped << " dropped)");
 }
 
 }  // namespace mantle

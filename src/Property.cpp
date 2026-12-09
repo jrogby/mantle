@@ -22,19 +22,19 @@ namespace mantle {
 
 #define AUTOCONVERT(typein, value)                                                 \
   switch(this->type) {                                                             \
-    case MANTLE_PROPERTY_BOOL:                                                         \
+    case MANTLE_PROPERTY_BOOL:                                                     \
       *(static_cast<bool *>(this->val)) = convertToBool(typein, &value);           \
       break;                                                                       \
-    case MANTLE_PROPERTY_STRING:                                                       \
+    case MANTLE_PROPERTY_STRING:                                                   \
       *(static_cast<std::string *>(this->val)) = convertToString(typein, &value);  \
       break;                                                                       \
-    case MANTLE_PROPERTY_INTEGER:                                                      \
+    case MANTLE_PROPERTY_INTEGER:                                                  \
       *(static_cast<int *>(this->val)) = convertToInteger(typein, &value);         \
       break;                                                                       \
-    case MANTLE_PROPERTY_DOUBLE:                                                       \
+    case MANTLE_PROPERTY_DOUBLE:                                                   \
       *(static_cast<double *>(this->val)) = convertToDouble(typein, &value);       \
       break;                                                                       \
-    case MANTLE_PROPERTY_POINTLIST:                                                    \
+    case MANTLE_PROPERTY_POINTLIST:                                                \
       *(static_cast<PointList *>(this->val)) = convertToPointList(typein, &value); \
       break;                                                                       \
     default:;                                                                      \

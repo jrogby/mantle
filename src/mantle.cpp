@@ -76,7 +76,7 @@ static bool config_httpserver = true;
 static int config_port = 7500;
 static bool test_mode = false;
 static std::string config_pipelinefn = "";
-static std::string config_guidir;   // default: <resource root>/gui/html
+static std::string config_guidir;  // default: <resource root>/gui/html
 static std::string config_pidfile = "/var/run/mantle.pid";
 static struct evhttp *server = nullptr;
 namespace mantle {

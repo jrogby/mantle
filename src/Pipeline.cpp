@@ -167,11 +167,11 @@ std::string Pipeline::getLastError() {
 // pipeline set id key value
 // pipeline connect out_id out_idx in_id in_idx
 
-#define PIPELINE_PARSE_ERROR(x)                                             \
-  do {                                                                      \
+#define PIPELINE_PARSE_ERROR(x)                                                 \
+  do {                                                                          \
     LOG(MANTLE_ERROR, __LINE__ << "] Error at line " << line_idx << ": " << x); \
-    this->clear();                                                          \
-    return false;                                                           \
+    this->clear();                                                              \
+    return false;                                                               \
   } while(0);
 
 bool Pipeline::parse(const std::string &filename) {
