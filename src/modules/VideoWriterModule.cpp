@@ -102,7 +102,7 @@ VideoWriterModule::VideoWriterModule() : Module(MANTLE_MODULE_INPUT) {
   this->properties["encoder"]->setChoices("videotoolbox;avfoundation;software");
   this->properties["codec"] = new Property(
       "h264",
-      "h264/hevc = small files (hardware), prores = editing (hardware), mjpeg = fast intra-only, utvideo = lossless + fast, ffv1 = "
+      "h264/hevc = small files (hardware; h264 up to 4096x2304, larger frames are recorded as hevc), prores = editing (hardware), mjpeg = fast intra-only, utvideo = lossless + fast, ffv1 = "
       "lossless + smaller, raw = uncompressed (fastest, ~6 MB per 1080p frame). The file extension is adapted to the codec");
   this->properties["codec"]->setChoices("h264;hevc;prores;mjpeg;utvideo;ffv1;raw");
   this->properties["prores_profile"] = new Property("standard", "ProRes flavour: proxy < lt < standard < hq < 4444 (quality and size)");
@@ -502,6 +502,12 @@ static std::string fixContainer(const std::string &path, const std::string &code
 bool VideoWriterModule::openWriter(const cv::Size &sz, bool gpu) {
   std::string encoder = this->property("encoder").asString();
   std::string codec = this->property("codec").asString();
+  // H.264 (level 5.2) stops at 4096x2304; the hardware encoder refuses larger
+  // frames (e.g. 4320x2160 VR): HEVC handles up to 8K
+  if(codec == "h264" && (sz.width > 4096 || sz.height > 2304)) {
+    LOGM(MANTLE_WARNING, "h264 cannot encode " << sz.width << "x" << sz.height << " (max 4096x2304): recording hevc instead");
+    codec = "hevc";
+  }
 
   this->size = sz;
   std::string wanted = this->expandFilename();
