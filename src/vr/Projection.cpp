@@ -9,7 +9,7 @@ static const double kDeg = M_PI / 180.0;
 
 Proj projFromString(const std::string &s) {
   if(s == "fisheye") return PROJ_FISHEYE;
-  if(s == "equisolid") return PROJ_EQUISOLID;
+  if(s == "equisolid" || s == "fisheye_equisolid") return PROJ_EQUISOLID;
   if(s == "flat") return PROJ_FLAT;
   return PROJ_EQUIRECT;
 }

@@ -70,6 +70,8 @@ void Factory::init() {
   REGISTER_MODULE(Tuio);
   REGISTER_MODULE(Tuio2);
   REGISTER_MODULE(Video);
+  REGISTER_MODULE(VRFaceRewarp);
+  REGISTER_MODULE(VRFaceUnwarp);
   REGISTER_MODULE(YCrCbThreshold);
   //DoNotRemoveThisComment
   LOG(MANTLE_INFO, "registered " << Factory::getInstance()->list().size() << " modules");

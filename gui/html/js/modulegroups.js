@@ -12,6 +12,7 @@ export const MODULE_GROUPS = [
     ['Blobs & markers', ['BlobFinder', 'GreedyBlobTracker', 'MunkresBlobTracker', 'FiducialFinder', 'FingerTipFinder', 'PeakFinder', 'HuObjectFinder']],
     ['Face & eye tracking', ['FaceDetector', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap']],
+    ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
     ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
     ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
     ['Network (TUIO)', ['Tuio', 'Tuio2']],
@@ -69,6 +70,9 @@ export const MODULE_SUMMARIES = {
     FaceMask: 'Per-face masks that keep hands, hair and glasses in front',
     FaceRestore: 'Sharpens and restores faces (GFPGAN, CodeFormer, GPEN)',
     FaceSwap: 'Swaps faces to an identity from an image or live source',
+    // VR
+    VRFaceUnwarp: 'Straight face views from VR video (both eyes) for the face modules; detects the lens',
+    VRFaceRewarp: 'Puts the processed VR face views back into the full frame (GPU)',
     // Fun effects
     AsciiMirror: 'Live ASCII art / Matrix glyph rain of the camera',
     Disguise: 'Drawn-on hats, glasses and masks that follow your head',

@@ -28,7 +28,7 @@ Layout layoutFromString(const std::string &s);  // mono, sbs, sbs_rl, tb
 // projection of one eye's image
 struct Lens {
   Proj proj = PROJ_EQUIRECT;
-  double hfov = 180, vfov = 180;       // degrees. equirect: both; flat: hfov (vfov 0 = from aspect); fisheye: hfov = circle fov
+  double hfov = 180, vfov = 180;  // degrees. equirect: both; flat: hfov (vfov 0 = from aspect); fisheye: hfov = circle fov
   // fisheye image circle: centre (fraction of eye width/height), radii (fraction of eye width / height).
   // ry 0 = round (ry follows rx); an oval circle comes from footage scaled to another aspect
   double cx = 0.5, cy = 0.5, rx = 0.5, ry = 0;
@@ -58,9 +58,9 @@ struct Crop {
   cv::Matx33d R = cv::Matx33d::eye();  // camera -> eye ray: ray = R * (u * tan_half, v * tan_half, 1)
   double tan_half = 0.5;               // tan(half the crop's field of view)
   int cell_x = 0, cell_y = 0, cell = 256;
-  int taps = 1;          // supersampling per axis when the cell is coarser than the source
-  cv::Rect bbox;         // frame pixels the crop covers
-  cv::Rect2f face_box;   // the face inside the cell (cell pixels)
+  int taps = 1;         // supersampling per axis when the cell is coarser than the source
+  cv::Rect bbox;        // frame pixels the crop covers
+  cv::Rect2f face_box;  // the face inside the cell (cell pixels)
 };
 
 // everything VRFaceRewarp needs to put the atlas back into the frame it came from
