@@ -25,6 +25,9 @@ static double flatTanY(const Lens &l, double w, double h) {
   return l.vfov > 0 ? std::tan(l.vfov * kDeg / 2) : std::tan(l.hfov * kDeg / 2) * h / w;
 }
 
+// vertical radius of the image circle in pixels
+static double radiusY(const Lens &l, double w, double h) { return l.ry > 0 ? l.ry * h : l.rx * w; }
+
 bool toRay(const Lens &l, double w, double h, double px, double py, cv::Vec3d &ray) {
   double x = 2 * px / w - 1, y = 2 * py / h - 1;
   if(l.proj == PROJ_EQUIRECT) {
@@ -36,7 +39,7 @@ bool toRay(const Lens &l, double w, double h, double px, double py, cv::Vec3d &r
     ray = cv::normalize(cv::Vec3d(x * std::tan(l.hfov * kDeg / 2), y * flatTanY(l, w, h), 1));
     return std::fabs(x) <= 1 && std::fabs(y) <= 1;
   }
-  double u = (px - l.cx * w) / (l.r * w), v = (py - l.cy * h) / (l.r * w);
+  double u = (px - l.cx * w) / (l.rx * w), v = (py - l.cy * h) / radiusY(l, w, h);
   double rho = std::hypot(u, v);
   double half = l.hfov * kDeg / 2;
   double th = l.proj == PROJ_FISHEYE ? rho * half : 2 * std::asin(std::min(1.0, rho * std::sin(half / 2)));
@@ -65,8 +68,8 @@ bool fromRay(const Lens &l, double w, double h, const cv::Vec3d &r0, double &px,
   double rho = l.proj == PROJ_FISHEYE ? th / half : std::sin(th / 2) / std::sin(half / 2);
   double n = std::hypot(r[0], r[1]);
   double dx = n > 1e-12 ? r[0] / n : 0, dy = n > 1e-12 ? r[1] / n : 0;
-  px = l.cx * w + rho * dx * l.r * w;
-  py = l.cy * h + rho * dy * l.r * w;
+  px = l.cx * w + rho * dx * l.rx * w;
+  py = l.cy * h + rho * dy * radiusY(l, w, h);
   return rho <= 1;
 }
 

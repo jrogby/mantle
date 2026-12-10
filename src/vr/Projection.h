@@ -29,7 +29,9 @@ Layout layoutFromString(const std::string &s);  // mono, sbs, sbs_rl, tb
 struct Lens {
   Proj proj = PROJ_EQUIRECT;
   double hfov = 180, vfov = 180;       // degrees. equirect: both; flat: hfov (vfov 0 = from aspect); fisheye: hfov = circle fov
-  double cx = 0.5, cy = 0.5, r = 0.5;  // fisheye circle: centre (fraction of eye width/height), radius (fraction of eye width)
+  // fisheye image circle: centre (fraction of eye width/height), radii (fraction of eye width / height).
+  // ry 0 = round (ry follows rx); an oval circle comes from footage scaled to another aspect
+  double cx = 0.5, cy = 0.5, rx = 0.5, ry = 0;
 };
 
 struct Eye {
