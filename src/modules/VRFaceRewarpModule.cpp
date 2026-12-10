@@ -31,8 +31,10 @@ VRFaceRewarpModule::VRFaceRewarpModule() : Module(MANTLE_MODULE_INPUT | MANTLE_M
   this->in_atlas = this->in_crops = this->in_mask = nullptr;
   this->fout = new DataStream("Frame");
   this->mout = new DataStream("cv::Mat");
-  this->crops.max_items = 8;  // each holds its source frame (a GPU buffer): keep few
-  this->masks.max_items = 8;
+  // each crop set holds its source frame (a GPU buffer) until its processed
+  // atlas comes back: enough for ~0.6 s of face-model latency at 50 fps
+  this->crops.max_items = 32;
+  this->masks.max_items = 32;
   this->declareInput(0, &this->in_atlas,
                      new DataStreamInfo("atlas", "cv::Mat", "The atlas after processing (e.g. FaceSwap / FaceRestore)"));
   this->declareInput(1, &this->in_crops, new DataStreamInfo("crops", "VRCrops", "VRFaceUnwarp 'crops'"));

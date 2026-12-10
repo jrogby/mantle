@@ -1,0 +1,44 @@
+# title: Swap VR180 / fisheye (one person)
+# category: Swap
+# description: Face swap on side-by-side VR video (equirect or fisheye, lens detected automatically). VRFaceUnwarp renders an upright view of the face from each eye, the face modules work on those views, VRFaceRewarp puts them back at full resolution on the GPU. Puts the face from media/source-face.jpg on the person in media/target-vr.mp4 (add your own files). Connect 'preview' of unwarp to a display to check the detected lens. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-vr.mp4
+pipeline set vid loop 1
+pipeline set vid proxy 1920
+pipeline create FaceDetector vrfaces
+pipeline set vrfaces markers 0
+pipeline set vrfaces auto_rotate off
+pipeline set vrfaces max_faces 2
+pipeline create VRFaceUnwarp unwarp
+pipeline set unwarp max_faces 1
+pipeline create FaceDetector faces
+pipeline set faces markers 0
+pipeline set faces auto_rotate off
+pipeline set faces max_faces 2
+pipeline create FaceMask mask
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline create FaceSwap swap
+pipeline set swap source image
+pipeline set swap source_image media/source-face.jpg
+pipeline create FaceRestore restore
+pipeline set restore preset gpen_256
+pipeline create VRFaceRewarp rewarp
+pipeline create ImageDisplay out
+pipeline set out name "Swap VR (one person)"
+pipeline connect vid 1 unwarp 0
+pipeline connect vid 0 vrfaces 0
+pipeline connect vrfaces 1 unwarp 1
+pipeline connect unwarp 0 faces 0
+pipeline connect faces 2 mask 0
+pipeline connect faces 1 mask 1
+pipeline connect faces 2 swap 0
+pipeline connect faces 1 swap 1
+pipeline connect mask 1 swap 2
+pipeline connect swap 0 restore 0
+pipeline connect faces 1 restore 1
+pipeline connect mask 1 restore 2
+pipeline connect restore 0 rewarp 0
+pipeline connect unwarp 2 rewarp 1
+pipeline connect mask 1 rewarp 2
+pipeline connect rewarp 1 out 0

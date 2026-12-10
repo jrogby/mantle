@@ -21,6 +21,14 @@ Build order (model selection §9):
 6. Benchmark (model selection §8); decide AlphaFace as default and the 512 near path.
 7. Fold the projection into the alignment/paste-back warp in `FaceFxBase`; retire the atlas resample.
 
+Status 2026-12-10 (step 1 done, phase-1 atlas):
+- `src/vr/`: projection core (equirect, fisheye equidistant/equisolid with oval image circle, flat; mono/sbs/sbs_rl/tb), Metal unwarp/rewarp kernels, lens auto-detection (`Probe`).
+- `VRFaceUnwarp` (GPU, ~0.6 ms) → face modules on the atlas → `VRFaceRewarp` (GPU, ~1.5 ms at 4320x2160). Preset `presets/swap-vr.txt`.
+- Measured, fisheye 4320x2160 @ 50 fps: detect + unwarp + fine detect + mask keep 50 fps; swap ~36 ms and GPEN restore ~40 ms per frame (both eyes) → ~14 fps. Next speed win: one model call for both eyes (batch 2), or hero-eye restore + detail transfer.
+- Fisheye FOV from stereo is low/medium confidence (~222° on the test clip); equirect is reliable.
+
+Scope (answered 2026-12-10): one person seen by both eyes first; 1440p–2160p SBS common, up to 5.7K; non-commercial, warn about licences.
+
 Open questions (model selection, end): two people or one person × two eyes; target lenses and
 resolutions; personal use or distributed (licences).
 
