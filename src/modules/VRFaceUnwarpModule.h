@@ -51,6 +51,9 @@ class VRFaceUnwarpModule : public Module {
     long seen;
   };
   std::map<int, Track> tracks;
+  std::vector<Det> pending_faces;  // copied when they arrive (normalized coordinates)
+  long pending_seq = 0;
+  bool have_faces = false;
   long frame_no = 0;
   int cell_size = 0;     // current cell size (hysteresis)
   int small_frames = 0;  // frames the faces needed clearly less than cell_size

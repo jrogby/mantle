@@ -83,7 +83,7 @@ void VRFaceRewarpModule::notifyData(DataStream *source) {
   if(source == this->in_mask) {
     cv::Mat m;
     source->lock();
-    if(source->getData() != nullptr) m = *static_cast<cv::Mat *>(source->getData());  // shared: the producer replaces, never edits it
+    if(source->getData() != nullptr) m = static_cast<cv::Mat *>(source->getData())->clone();  // the producer may reuse its buffer
     long seq = source->getSeq();
     source->unlock();
     if(!m.empty()) {
@@ -146,7 +146,7 @@ void VRFaceRewarpModule::update() {
   if(in == nullptr) return;
   cv::Mat atlas;
   in->lock();
-  if(in->getData() != nullptr) atlas = *static_cast<cv::Mat *>(in->getData());  // read only, the producer replaces it
+  if(in->getData() != nullptr) atlas = static_cast<cv::Mat *>(in->getData())->clone();  // the producer may reuse its buffer
   long seq = in->getSeq();
   in->unlock();
 

@@ -160,7 +160,18 @@ void VRFaceUnwarpModule::notifyData(DataStream *source) {
     if(this->in_faces == nullptr) this->notifyUpdate();  // no faces: still detect the lens and show the preview
     return;
   }
-  this->notifyUpdate();  // faces: crop the frame they belong to
+  // faces: copy them now, in the producer's thread (it frees the list when it
+  // makes the next one), then crop the frame they belong to
+  std::vector<Det> dets;
+  long seq = 0;
+  this->readFaces(dets, 1, 1, seq);  // normalized; scaled to the frame in update()
+  {
+    std::lock_guard<std::mutex> lk(this->mtx);
+    this->pending_faces = dets;
+    this->pending_seq = seq;
+    this->have_faces = true;
+  }
+  this->notifyUpdate();
 }
 
 vr::Lens VRFaceUnwarpModule::lensFromProperties() {
@@ -524,12 +535,12 @@ void VRFaceUnwarpModule::update() {
   FramePtr f;
   {
     // which frame: the one the faces were found on
-    long fseq = 0;
-    if(this->in_faces != nullptr) {
-      readFaces(raw, 1, 1, fseq);  // normalized for now
-      seq = fseq;
-    }
     std::lock_guard<std::mutex> lk(this->mtx);
+    if(this->in_faces != nullptr) {
+      if(!this->have_faces) return;
+      raw = this->pending_faces;
+      seq = this->pending_seq;
+    }
     if(this->in_faces == nullptr && !this->frames.items.empty()) {
       seq = this->frames.items.back().first;
       f = this->frames.items.back().second;
