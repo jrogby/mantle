@@ -129,7 +129,9 @@ void ImageFilterModule::update() {
     this->output_buffer = published;
     publishMat(this->output_dispatcher, *published, work);
 
-    // push the filtered data
+    // push the filtered data, stamped with the image's own frame number (not
+    // a newer one from a side input such as faces): consumers pair by it
+    if(this->input_seq > 0) Module::setCurrentSeq(this->input_seq);
     this->output_dispatcher->push(published);
   } else {
     in->unlock();

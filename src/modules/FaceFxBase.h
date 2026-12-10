@@ -7,6 +7,7 @@
 #include "ImageFilterModule.h"
 #include <opencv2/dnn.hpp>
 #include "OnnxModel.h"
+#include "../SeqHistory.h"
 
 namespace mantle {
 
@@ -94,27 +95,7 @@ class FaceFxBase : public ImageFilterModule {
   // frame N is paired with the data of frame N, not with whatever arrived last
   // (a slow module on its own thread would paste faces a frame off: ghosting).
   template <class T>
-  struct BySeq {
-    std::deque<std::pair<long, T> > items;
-    void add(long seq, const T &v) {
-      if(!items.empty() && seq < items.back().first) items.clear();  // looped / seeked back
-      items.push_back(std::make_pair(seq, v));
-      while(items.size() > 16) items.pop_front();
-    }
-    // the item for frame 'seq'; else the newest before it; else the oldest.
-    // off = frames between the item and 'seq'. False if empty
-    bool pick(long seq, T &out, long *off = nullptr) const {
-      if(items.empty()) return false;
-      const std::pair<long, T> *best = nullptr;
-      for(const auto &it : items)
-        if(it.first <= seq && (best == nullptr || it.first >= best->first)) best = &it;
-      if(best == nullptr) best = &items.front();
-      out = best->second;
-      if(off) *off = seq - best->first;
-      return true;
-    }
-    void clear() { items.clear(); }
-  };
+  using BySeq = SeqHistory<T>;
   static void toPixels(Person &p, float W, float H);
   static cv::Scalar sc(const cv::Vec3f &c, float k = 1.f) { return cv::Scalar(c[0] * k, c[1] * k, c[2] * k); }
 

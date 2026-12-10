@@ -76,6 +76,7 @@ libmantle_src = [
   'src/modules/VtDecoder.mm',
   'src/modules/VtEncoder.mm',
   'src/Frame.mm',
+  'src/vr/Projection.cpp',
   'src/modules/ImageFilterModule.cpp',
   'src/modules/ImageModule.cpp',
   'src/modules/InvertModule.cpp',

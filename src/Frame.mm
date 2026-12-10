@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <unistd.h>
 #include "Frame.h"
+#include "GpuContext.h"
 #include "Log.h"
 
 namespace mantle {
@@ -333,6 +334,22 @@ bool renderInto(CVPixelBufferRef pb, const float m[6], int ow, int oh, cv::Mat *
   return ok;
 }
 }  // namespace
+
+// ---------------------------------------------------------------- shared context (GpuContext.h)
+
+bool gpuAvailable() { return gpu().ok; }
+id<MTLDevice> gpuDevice() { return gpu().device; }
+id<MTLCommandQueue> gpuQueue() { return gpu().queue; }
+std::mutex &gpuMutex() { return gpu().mtx; }
+CVMetalTextureRef gpuPlaneTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat fmt) { return planeTexture(pb, plane, fmt); }
+CVPixelBufferRef gpuNewBGRA(int w, int h) { return gpu().newBGRA(w, h); }
+void gpuYuvCoefficients(CVPixelBufferRef pb, float k[4]) {
+  Params p = {};
+  coefficients(pb, p);
+  k[0] = p.kr, k[1] = p.kgu, k[2] = p.kgv, k[3] = p.kb;
+}
+void gpuFlushTextures() { CVMetalTextureCacheFlush(gpu().cache, 0); }
+size_t gpuRoundPages(size_t n) { return roundPages(n); }
 
 // ---------------------------------------------------------------- Frame
 
