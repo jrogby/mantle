@@ -6,6 +6,7 @@ import { API } from './api.js';
 import { UIManager } from './ui.js';
 import { PropertyEditor } from './properties.js';
 import { MODULE_GROUPS, MODULE_SUMMARIES } from './modulegroups.js';
+import { TransportBar } from './transport.js';
 
 class MantleApp {
     constructor() {
@@ -37,6 +38,9 @@ class MantleApp {
 
         // Start update loop
         this.startUpdateLoop();
+
+        // play/step/seek/in-out bar for video files
+        this.transport = new TransportBar(this);
 
         console.log('MANTLE GUI 2.0 initialized successfully');
     }
@@ -182,11 +186,19 @@ class MantleApp {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
                 return;
             }
-            if (e.key === ' ' && e.target.tagName !== 'BUTTON' && !e.metaKey && !e.ctrlKey && !e.altKey && this.isRunning) {
-                e.preventDefault();
-                this.togglePause();
-                return;
+            if (e.key === ' ' && e.target.tagName !== 'BUTTON' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                if (this.transport?.visible()) {
+                    e.preventDefault();
+                    this.transport.playPause();   // also starts, and replays after the end
+                    return;
+                }
+                if (this.isRunning) {
+                    e.preventDefault();
+                    this.togglePause();
+                    return;
+                }
             }
+            if (this.transport?.handleKey(e)) return;
             if (e.key === 'Escape') {
                 this.canvas.cancelInteraction();
                 return;

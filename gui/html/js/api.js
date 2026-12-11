@@ -41,6 +41,16 @@ export class API {
         return await this.request(`/pipeline/pause?state=${state}`);
     }
 
+    // video file sources: state, or a command (cmd=seek&frame=N, step&delta=D, in, out, clear)
+    async getTransport() {
+        return await this.request('/pipeline/transport');
+    }
+
+    async transport(moduleId, params) {
+        const q = new URLSearchParams({ objectname: moduleId, ...params });
+        return await this.request(`/pipeline/transport?${q.toString()}`);
+    }
+
     async stopPipeline() {
         return await this.request('/pipeline/stop');
     }

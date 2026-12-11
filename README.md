@@ -57,8 +57,11 @@ pass its input straight through.
   properties can be typed, dropped from Finder or picked in a file browser.
 - Presets have categories you can filter on in the preset dialog. Ten save
   slots keep your own pipelines.
+- Video files get a transport bar: frame-exact seek and step, jump to a time,
+  in/out points, and recording of just the in → out range
+  ([gui/html/README.md](gui/html/README.md)).
 - Every GUI action is a plain HTTP call (`/pipeline/create`, `/pipeline/set`,
-  `/pipeline/connect`, `/pipeline/stats`, ...), so pipelines can be scripted
+  `/pipeline/connect`, `/pipeline/stats`, `/pipeline/transport`, ...), so pipelines can be scripted
   too. The server only listens on localhost.
 
 ---

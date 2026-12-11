@@ -1386,3 +1386,173 @@ body {
 .form-group {
     margin-bottom: 1rem;
 }
+
+/* Transport bar (video file sources): play, step, seek, in/out, record */
+.transport {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.75rem;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    flex: 0 0 auto;
+    user-select: none;
+}
+
+.transport[hidden] {
+    display: none;
+}
+
+.canvas-container.has-transport .minimap {
+    bottom: calc(1rem + 46px);
+}
+
+.tr-buttons {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.transport .btn-icon:disabled,
+.transport .btn:disabled,
+.transport input:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: transparent;
+}
+
+.tr-play {
+    background: var(--bg-tertiary);
+}
+
+.tr-play .icon-pause,
+.tr-play.playing .icon-play {
+    display: none;
+}
+
+.tr-play.playing .icon-pause {
+    display: inline;
+}
+
+.tr-source {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.8rem;
+    max-width: 9rem;
+}
+
+.tr-time {
+    width: 6.5rem;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.25rem 0.4rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.tr-time:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+
+.tr-timeline {
+    position: relative;
+    flex: 1;
+    min-width: 120px;
+    height: 24px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.tr-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 10px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bg-hover);
+}
+
+.tr-range {
+    position: absolute;
+    top: 7px;
+    height: 10px;
+    border-radius: 2px;
+    background: rgba(0, 120, 212, 0.45);
+    border-left: 2px solid var(--primary-color);
+    border-right: 2px solid var(--primary-color);
+}
+
+.tr-range[hidden] {
+    display: none;
+}
+
+.tr-head {
+    position: absolute;
+    top: 2px;
+    width: 3px;
+    height: 20px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: #ffffff;
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+}
+
+.tr-frame {
+    min-width: 6.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    text-align: right;
+}
+
+.tr-mark.set {
+    background: rgba(0, 120, 212, 0.35);
+    color: #ffffff;
+}
+
+.tr-clear {
+    width: 24px;
+    height: 24px;
+}
+
+.tr-rec[hidden] {
+    display: none;
+}
+
+.tr-rec .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.tr-rec.armed {
+    color: #ffffff;
+    background: rgba(209, 52, 56, 0.35);
+}
+
+.tr-rec.armed .dot {
+    background: var(--danger-color);
+}
+
+.tr-rec.running .dot {
+    animation: tr-blink 1s steps(2, start) infinite;
+}
+
+@keyframes tr-blink {
+    to { visibility: hidden; }
+}
+
+.transport.locked .tr-timeline {
+    cursor: default;
+    opacity: 0.6;
+}

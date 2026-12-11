@@ -157,6 +157,41 @@
 
             <canvas id="pipeline-canvas"></canvas>
 
+            <!-- Transport: video file sources only (transport.js) -->
+            <div class="transport" id="transport" hidden>
+                <select id="tr-source" class="tr-source" title="Video source the bar controls" hidden></select>
+                <div class="tr-buttons">
+                    <button id="tr-start" class="btn-icon" title="To the in point; again: the first frame (Home)">
+                        <svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zm10 0v12L6 8z"/></svg>
+                    </button>
+                    <button id="tr-back" class="btn-icon" title="Back one frame (Left; Shift: one second)">
+                        <svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM10 2v12L3 8z"/></svg>
+                    </button>
+                    <button id="tr-play" class="btn-icon tr-play" title="Play (Space)">
+                        <svg class="icon-play" viewBox="0 0 16 16"><path d="M4 2v12l10-6z"/></svg>
+                        <svg class="icon-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg>
+                    </button>
+                    <button id="tr-fwd" class="btn-icon" title="Forward one frame (Right; Shift: one second)">
+                        <svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zm3 0v12l7-6z"/></svg>
+                    </button>
+                    <button id="tr-end" class="btn-icon" title="To the out point; again: the last frame (End)">
+                        <svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM3 2v12l7-6z"/></svg>
+                    </button>
+                </div>
+                <input id="tr-time" class="tr-time" type="text" spellcheck="false"
+                       title="Shown time. Type 1:23.45 or 83.4 (seconds) or #2075 (frame), then Enter to jump">
+                <div class="tr-timeline" id="tr-timeline">
+                    <div class="tr-track"></div>
+                    <div class="tr-range" id="tr-range" hidden></div>
+                    <div class="tr-head" id="tr-head"></div>
+                </div>
+                <span class="tr-frame" id="tr-frame" title="Shown frame / frames in the file">- / -</span>
+                <button id="tr-in" class="btn btn-secondary btn-sm tr-mark" title="Set the in point at the shown frame (I)">In</button>
+                <button id="tr-out" class="btn btn-secondary btn-sm tr-mark" title="Set the out point at the shown frame (O)">Out</button>
+                <button id="tr-clear" class="btn-icon tr-clear" title="Clear the in and out points">&times;</button>
+                <button id="tr-rec" class="btn btn-secondary btn-sm tr-rec" title="Arm recording" hidden><span class="dot"></span>Rec</button>
+            </div>
+
             <!-- Minimap -->
             <div class="minimap" id="minimap">
                 <canvas id="minimap-canvas" width="200" height="150"></canvas>
