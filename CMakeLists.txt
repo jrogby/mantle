@@ -99,6 +99,7 @@ set(LIBMANTLE_SOURCES
     src/modules/GazeShooterModule.cpp
     src/modules/ParticleMirrorModule.cpp
     src/modules/FaceRestoreModule.cpp
+    src/modules/FaceAgeModule.cpp
     src/modules/FaceMaskModule.cpp
     src/modules/OnnxModel.cpp
     src/modules/FaceSwapModule.cpp

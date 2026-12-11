@@ -11,7 +11,7 @@ export const MODULE_GROUPS = [
     ['GPU (Metal)', ['GpuTransform', 'ProxyComposite']],
     ['Blobs & markers', ['BlobFinder', 'GreedyBlobTracker', 'MunkresBlobTracker', 'FiducialFinder', 'FingerTipFinder', 'PeakFinder', 'HuObjectFinder']],
     ['Face & eye tracking', ['FaceDetector', 'FaceLandmarks', 'HeadPose', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
-    ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap']],
+    ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap', 'FaceAge']],
     ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
     ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
     ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
@@ -69,6 +69,7 @@ export const MODULE_SUMMARIES = {
     // Face AI (ONNX)
     FaceMask: 'Per-face masks that keep hands, hair and glasses in front',
     FaceRestore: 'Sharpens and restores faces (GFPGAN, CodeFormer, GPEN)',
+    FaceAge: 'Makes faces older or younger (FRAN)',
     FaceSwap: 'Swaps faces to an identity from an image or live source',
     // VR
     VRFaceUnwarp: 'Straight face views from VR video (both eyes) for the face modules; detects the lens',

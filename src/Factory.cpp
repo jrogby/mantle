@@ -62,6 +62,7 @@ void Factory::init() {
   REGISTER_MODULE(GazeShooter);
   REGISTER_MODULE(ParticleMirror);
   REGISTER_MODULE(FaceRestore);
+  REGISTER_MODULE(FaceAge);
   REGISTER_MODULE(FaceMask);
   REGISTER_MODULE(FaceSwap);
   REGISTER_MODULE(MunkresBlobTracker);
