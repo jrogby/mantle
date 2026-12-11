@@ -6,4 +6,4 @@ pipeline create EyeTracker eyes
 pipeline create ImageDisplay out
 pipeline connect cam 0 eyes 0
 pipeline connect eyes 0 out 0
-pipeline set out name "Eye tracker"
+pipeline set out name "Face, Eye and Iris Tracker with Gaze Estimate"

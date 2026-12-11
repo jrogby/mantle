@@ -6,4 +6,4 @@ pipeline create FaceDetector faces
 pipeline create ImageDisplay out
 pipeline connect cam 0 faces 0
 pipeline connect faces 0 out 0
-pipeline set out name "Faces"
+pipeline set out name "Fast CNN face detection"

@@ -14,5 +14,5 @@ pipeline connect mask 1 raw 0
 pipeline set faces markers 0
 pipeline set mask mask_type box+occlusion
 pipeline set mask display overlay
-pipeline set view name "Face mask overlay"
-pipeline set raw name "Mask"
+pipeline set view name "Face occlusion mask overlay"
+pipeline set raw name "Face occlusion mask"

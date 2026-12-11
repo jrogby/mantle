@@ -8,5 +8,5 @@ pipeline create ImageDisplay view
 pipeline connect cam 0 faces 0
 pipeline connect faces 3 mask 0
 pipeline connect faces 0 view 0
-pipeline set mask name "Face mask"
+pipeline set mask name "Face mask segmentation"
 pipeline set view name "Detections"

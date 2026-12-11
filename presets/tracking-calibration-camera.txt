@@ -31,5 +31,5 @@ pipeline set smooth filter median
 pipeline set calib calibrate 1
 pipeline set calib cols 3
 pipeline set calib rows 3
-pipeline set win name "Calibration (camera) (win)"
-pipeline set win2 name "Calibration (camera) (win2)"
+pipeline set win name "Calibration (3×3, calibrating)"
+pipeline set win2 name "Calibration (3×3, calibrating) - Threshold"
