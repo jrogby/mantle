@@ -37,6 +37,36 @@ Findings from the 2D test runs (input for a settings helper later):
 - Without restore, inswapper_128 output is too blurry on a 720p face.
 - Swap seams on cheeks: fixed with `color_match`. Some flicker/ghosting remains on the hard clip.
 
+## Current: robust detection at hard angles + face editing (2026-12-11)
+Goal: tracking that is not lost at hard angles (2D and VR), then a camera preset with face editing.
+Research: ml-models-ops `catalog/head-pose/README.md` and the 2026-12-11 updates in face-detection,
+face-landmarks, face-parsing, face-swap, face-editing.
+
+Measured (Python prototype, CPU):
+- VR fisheye `target-vr-71933` (201 frames): YuNet on the whole SBS frame squeezed into 640 px
+  misses 20 frames (330–385, 830–935); per eye it misses 0 (L) / 3 (R, far profile). SCRFD,
+  YOLOv9-t and DEIMv2-S head detectors per eye miss none. Main fix: detect per eye.
+- Head detectors are not more robust to roll than YuNet (trained upright); their gain is
+  profile/back views. Roll stays with auto-rotate and landmark tracking.
+- HFHPE vitt 128 agrees with 6DRepNet360 within ~5–8° yaw; the 64 px variant drifts.
+
+Models (`~/ml-models`, linked into `data/models`): YOLOv9-t Wholebody34 (MIT, 8 MB), DEIMv2
+HGNetV2-N / DINOv3-S Wholebody49, HRFFA hg0/vitt 68 pts + visibility, HFHPE vitt/hgnetv2 ypr+κ,
+6DRepNet360, FRAN (age, 1024 px), LivePortrait (FaceFusion export). Licences: HFHPE/HRFFA
+weights not stated, FRAN MIT per FaceFusion, LivePortrait MIT, 6DRepNet360 research data.
+
+Build order:
+1. `FaceDetector`: `tiles` (whole / per eye SBS / TB / 2x2) and an optional head detector that
+   keeps tracks alive (head-only faces carry `head_*`, no landmarks).
+2. `FaceLandmarks` (HRFFA): 68 points + visibility on the head (or enlarged face) crop, fills the
+   5 points for head-only tracks, One-Euro smoothing per ID.
+3. `HeadPose` (HFHPE, 6DRepNet360 selectable): `head_yaw/pitch/roll`, κ, `pose_weight` gate with
+   hysteresis; FaceSwap/FaceRestore/FaceAge/FaceEdit scale their blend by `pose_weight`.
+4. `FaceAge` (FRAN): age slider, per-track current age.
+5. `FaceEdit` (LivePortrait): smile, eyes/lips open, eyebrows, gaze, mouth, head rotation sliders.
+6. Presets: camera + detection + landmarks + pose + age + expression; VR presets per eye + heads.
+7. Later: stereo-triangulated HRFFA points for VR near tier (metric pose + distance), SegFace export.
+
 ## 2.1 Threading performance
 - Measure: no modules threaded / some / all threaded.
 - Compare fps, per-module millis, latency.
@@ -54,5 +84,9 @@ Findings from the 2D test runs (input for a settings helper later):
 - For example, all modules that do face detection should inherit from a base class `FaceDetectionModule` or simply `DetectionModule`. This will make it easier to find and use modules that do similar things, let UI have a list of all modules that do face detection, different icons and so on.
 - With grouped settings in each module we can also reduce the number of modules, for example the simple modules like 'Erode', 'Dilate', 'Blur' can be grouped into a single module with a setting to choose which operation to perform. This will make it easier to find and use modules that do similar things.
 
-## 6. Add expression and morph modules
-- More info from FACE_EDITING_RECOMMENDATIONS.md - ASK! (file not found yet)
+## Later
+- New imgui like my other multigrid project, with better layout, graph editor, and more features.
+- More shader modules, e.g. for color grading, LUTs, and other effects. (also from my other multigrid project)
+- Can performance for ML modules be improved by using advanced teqniques like
+  - model quantization, pruning, or distillation?
+  - multig

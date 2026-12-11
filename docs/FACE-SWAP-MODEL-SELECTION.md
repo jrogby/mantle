@@ -1,8 +1,8 @@
 # Model selection for a MANTLE face-swap graph (multi-face, stereo VR)
 
-Last updated: 2026-12-10 · Target app: MANTLE (`~/repos-labs/mantle-pipeline`, C++17 + OpenCV + ONNX Runtime/CoreML on Apple silicon) · Built on: research.md (ml-models-ops `catalog/face-swap/research.md`), VR processing (ml-models-ops `catalog/face-swap/vr-processing.md`), extreme pose & occlusion (ml-models-ops `catalog/face-swap/extreme-pose-occlusion.md`), [VR-MODULES-PLAN.md](VR-MODULES-PLAN.md)
+Last updated: 2026-12-11 · Target app: MANTLE (`~/repos-labs/mantle-pipeline`, C++17 + OpenCV + ONNX Runtime/CoreML on Apple silicon) · Built on: research.md (ml-models-ops `catalog/face-swap/research.md`), VR processing (ml-models-ops `catalog/face-swap/vr-processing.md`), extreme pose & occlusion (ml-models-ops `catalog/face-swap/extreme-pose-occlusion.md`), [VR-MODULES-PLAN.md](VR-MODULES-PLAN.md)
 
-Copy of ml-models-ops `catalog/face-swap/mantle-model-selection.md` (2026-12-10); that catalog is the source, update it there first.
+Copy of ml-models-ops `catalog/face-swap/mantle-model-selection.md` (2026-12-11); that catalog is the source, update it there first.
 
 > ⚠️ **Not web-verified:** model facts come from the catalog docs linked above (same caveats apply). Timings marked *est.* are estimates for an M3 Max, not measurements. The stereo numbers in §4 are computed, not measured. Benchmark before committing.
 
@@ -16,7 +16,7 @@ Copy of ml-models-ops `catalog/face-swap/mantle-model-selection.md` (2026-12-10)
 |-----------------------|--------------------------------------------------|-------------------------------------------------------------------------|------------------------------------------|
 | Coarse detect (ERP)   | YuNet or SCRFD-2.5G @ 320 on a downscaled eye    | SCRFD-10G-KPS @ 640 on perspective tiles                                | YuNet, SCRFD 160/640 (320 fails to load) |
 | Fine detect / align   | Detector 5 kps on the crop atlas                 | 5 kps + 2d106det / HRFFA refinement                                     | 5 kps yes                                |
-| Head pose / gating    | 6DRepNet360                                      | 6DRepNet360 + stereo-triangulated landmarks                             | no                                       |
+| Head pose / gating    | HFHPE vitt 128 (6DRepNet360 as check)            | HFHPE + stereo-triangulated HRFFA landmarks                             | planned (2026-12-11)                     |
 | ID routing (who→whom) | Small recognizer (buffalo_s MBF / EdgeFace-XS)   | Same, plus w600k_r50 confirmation                                       | w600k_r50 only                           |
 | Swapper               | inswapper_128 fp16 → **HyperSwap 1a/1c 256**     | **AlphaFace 256** (hard angles) / HyperSwap 1b / SimSwap 512 (near POV) | inswapper_128, moderno_core v1.1         |
 | Mask                  | occluder + BiSeNet-18 parsing, EMA               | XSeg ∩ occluder ∩ parsing, EdgeTAM/SAM 2.1 for props, MatAnyone hair    | occluder                                 |
