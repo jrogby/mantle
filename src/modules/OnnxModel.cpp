@@ -140,9 +140,38 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
       so.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
       std::string eng = "onnxruntime/cpu";
       if(backend != "ort_cpu") {
-        // compiled CoreML models are cached next to the models: later loads are fast
-        std::string cache = "data/models/.coreml-cache";
+        // CoreML rejects unbounded dims (e.g. batch "N"): read the symbolic input
+        // dims from a plain CPU session and pin them to 1 before CoreML compiles
+        // (modules run batches item by item then, see runBatch)
+        std::string pinned;
+        {
+          Ort::SessionOptions plain;
+          plain.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_DISABLE_ALL);
+          Ort::Session probe(ortEnv(), path.c_str(), plain);
+          for(size_t i = 0; i < probe.GetInputCount(); i++) {
+            Ort::TypeInfo info = probe.GetInputTypeInfo(i);  // the shape info below is a view into it
+            Ort::ConstTensorTypeAndShapeInfo ti = info.GetTensorTypeAndShapeInfo();
+            std::vector<int64_t> shape = ti.GetShape();
+            std::vector<const char *> sym(shape.size());
+            ti.GetSymbolicDimensions(sym.data(), sym.size());
+            for(size_t d = 0; d < shape.size(); d++)
+              if(shape[d] < 0 && sym[d] && *sym[d] && pinned.find(std::string(sym[d]) + "=") == std::string::npos) {
+                so.AddFreeDimensionOverrideByName(sym[d], 1);
+                pinned += std::string(sym[d]) + "=1;";
+              }
+          }
+        }
+        // compiled CoreML models are cached next to the models: later loads are fast.
+        // ONNX Runtime keys its cache by the model's path only, so each model file
+        // (real path, size, date) and its pinned dims get their own folder: else a
+        // replaced file or other pinning silently reuses a stale compiled model
         std::error_code ec;
+        std::filesystem::path real = std::filesystem::canonical(path, ec);
+        std::string id = (ec ? path : real.string()) + "|" + std::to_string(std::filesystem::file_size(path, ec)) + "|" +
+                         std::to_string((long long)std::filesystem::last_write_time(path, ec).time_since_epoch().count()) + "|" + pinned +
+                         "|" + backend;
+        std::string cache = "data/models/.coreml-cache/" + std::to_string(std::hash<std::string>()(id));
+        ec.clear();
         std::filesystem::create_directories(cache, ec);
         // ALL by default: alone a model is as fast on the GPU only, but in a face chain
         // ALL lets CoreML move detector/mask/restore to the Neural Engine and roughly
@@ -158,39 +187,10 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
         try {
           so.AppendExecutionProvider("CoreML", opt);
           eng = "onnxruntime/" + (backend == "auto" ? std::string("coreml") : backend);
+          if(!pinned.empty()) eng += " (batch 1)";
         } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
-      // CoreML rejects unbounded dims (e.g. batch "N"): pin symbolic input dims to 1 and
-      // reload. Some models fail to build at all with them: then read the dims from a
-      // plain CPU session first.
-      auto pin = [&](Ort::Session &sess) {
-        bool pinned = false;
-        for(size_t i = 0; i < sess.GetInputCount(); i++) {
-          Ort::TypeInfo info = sess.GetInputTypeInfo(i);  // the shape info below is a view into it
-          Ort::ConstTensorTypeAndShapeInfo ti = info.GetTensorTypeAndShapeInfo();
-          std::vector<const char *> sym(ti.GetShape().size());
-          ti.GetSymbolicDimensions(sym.data(), sym.size());
-          std::vector<int64_t> shape = ti.GetShape();
-          for(size_t d = 0; d < shape.size(); d++)
-            if(shape[d] < 0 && sym[d] && *sym[d]) {
-              so.AddFreeDimensionOverrideByName(sym[d], 1);
-              pinned = true;
-            }
-        }
-        return pinned;
-      };
-      try {
-        im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
-        if(pin(*im->session) && backend != "ort_cpu") im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
-      } catch(Ort::Exception &e) {
-        if(backend == "ort_cpu") throw;
-        Ort::SessionOptions plain;
-        plain.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_DISABLE_ALL);
-        Ort::Session probe(ortEnv(), path.c_str(), plain);
-        if(!pin(probe)) throw;
-        LOG(MANTLE_INFO, path << ": CoreML needs fixed input sizes, running with batch 1");
-        im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
-      }
+      im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
       Ort::AllocatorWithDefaultOptions alloc;
       for(size_t i = 0; i < im->session->GetInputCount(); i++) {
         im->in_names.push_back(im->session->GetInputNameAllocated(i, alloc).get());
