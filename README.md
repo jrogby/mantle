@@ -84,15 +84,19 @@ pass its input straight through.
 
 All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 
-| Module               | What it does                                                            |
-|----------------------|-------------------------------------------------------------------------|
-| `FaceDetector`       | Fast CNN face detection (YuNet / SCRFD) with landmarks and tracking IDs |
-| `EyeTracker`         | Eyes, irises and gaze direction of one person                           |
-| `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)      |
-| `MultiPersonTracker` | Several people with IDs, irises and gaze                                |
-| `FaceMask`           | Per-face masks that keep hands, hair and glasses in front               |
-| `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)   |
-| `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)              |
+| Module               | What it does                                                                           |
+|----------------------|----------------------------------------------------------------------------------------|
+| `FaceDetector`       | Face detection (YuNet / SCRFD) with landmarks and IDs; per-eye VR tiles, head detector |
+| `FaceLandmarks`      | 68 landmarks from the head crop (HRFFA), robust at extreme angles                      |
+| `HeadPose`           | Full-range head yaw/pitch/roll (HFHPE); fades face effects at hard angles              |
+| `EyeTracker`         | Eyes, irises and gaze direction of one person                                          |
+| `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)                     |
+| `MultiPersonTracker` | Several people with IDs, irises and gaze                                               |
+| `FaceMask`           | Per-face masks that keep hands, hair and glasses in front                              |
+| `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)                  |
+| `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)                             |
+| `FaceAge`            | Makes faces older or younger (FRAN, ~0.5 s per face, beside the video)                 |
+| `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~1 s per face)                    |
 
 ### Layered effects
 
