@@ -1,0 +1,559 @@
+/*
+ * FaceEdit: expression and head-rotation editing with LivePortrait (Guo et
+ * al. 2024, MIT; ONNX export from FaceFusion 3.0). The edits follow
+ * FaceFusion's face_editor: each slider (-1..1) moves some of LivePortrait's
+ * 21 implicit keypoints.
+ *
+ * Input 0 "image": camera image (best: FaceDetector's clean 'source').
+ * Input 1 "faces": FaceDetector 'faces', better through FaceLandmarks: its
+ *                  68 points are needed for eye_open / lip_open.
+ *
+ * Per face: align to the FFHQ template at 512 px with the landmarks spread
+ * 1.5x around the nose (the crop shows the whole head), then at 256 px:
+ *   feature_extractor -> appearance volume; motion_extractor -> head angles,
+ *   scale, translation, expression and canonical keypoints;
+ *   target keypoints = scale * (kp R^T + expression) + translation;
+ *   source keypoints: the same with the edited expression and angles, plus
+ *   eye/lip retargeting, then the stitcher;
+ *   generator(volume, source, target) -> 512 px face, pasted back with a
+ *   feathered square.
+ * The generator takes ~1 s per face (M3 Max, its 3-D warp runs on the CPU), so
+ * the models run on a worker thread like FaceAge: live input shows each
+ * face's latest result (faded out while the face has moved on), 'wait' makes
+ * every frame wait (video files, recording).
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include "FaceEditModule.h"
+#include "../Log.h"
+
+namespace mantle {
+
+MODULE_DECLARE(FaceEdit, "native",
+               "Changes facial expressions and head rotation (LivePortrait): smile, eyebrows, gaze, mouth, eye and lip opening. "
+               "Connect FaceDetector 'source' and FaceLandmarks 'faces' (68 points for eye/lip opening). Slow (~1 s per face): live, "
+               "the edited face updates about once a second; turn on 'wait' for video files and recordings.");
+
+static void fe_model_changed(Property *property, void *userdata) { static_cast<FaceEditModule *>(userdata)->requestModelReload(); }
+
+static const char *EDIT_NAMES[14] = {"smile",  "grim",   "pout",     "purse",    "mouth_x",    "mouth_y",  "eyebrow",
+                                     "gaze_x", "gaze_y", "eye_open", "lip_open", "head_pitch", "head_yaw", "head_roll"};
+static const char *EDIT_HELP[14] = {
+    "Smile (+) or frown (-)",
+    "Grimace: bare teeth (+) or press the lips (-)",
+    "Pout: push the lips out (+) or in (-)",
+    "Purse the lips (+) or stretch them (-)",
+    "Move the mouth left (-) or right (+)",
+    "Move the mouth up (+) or down (-)",
+    "Raise (+) or lower (-) the eyebrows",
+    "Look left (-) or right (+)",
+    "Look up (+) or down (-)",
+    "Open (+) or close (-) the eyes (needs FaceLandmarks)",
+    "Open (+) or close (-) the lips (needs FaceLandmarks)",
+    "Tilt the head up (+) or down (-), up to 20 degrees",
+    "Turn the head, up to 60 degrees",
+    "Roll the head, up to 15 degrees",
+};
+enum { SMILE, GRIM, POUT, PURSE, MOUTH_X, MOUTH_Y, EYEBROW, GAZE_X, GAZE_Y, EYE_OPEN, LIP_OPEN, HEAD_PITCH, HEAD_YAW, HEAD_ROLL };
+
+static const char *MODEL_FILES[6] = {
+    "data/models/face_edit_liveportrait_feature_extractor.onnx", "data/models/face_edit_liveportrait_motion_extractor.onnx",
+    "data/models/face_edit_liveportrait_stitcher.onnx",          "data/models/face_edit_liveportrait_eye_retargeter.onnx",
+    "data/models/face_edit_liveportrait_lip_retargeter.onnx",    "data/models/face_edit_liveportrait_generator.onnx",
+};
+
+// LivePortrait expression range (FaceFusion live_portrait.py): edits are clipped to it
+static const float EXPR_MIN[21][3] = {
+    {-2.88067125e-02f, -8.12731311e-02f, -1.70541159e-03f}, {-4.88598682e-02f, -3.32196616e-02f, -1.67431499e-04f},
+    {-6.75425082e-02f, -4.28681746e-02f, -1.98950816e-04f}, {-7.23103955e-02f, -3.28503326e-02f, -7.31324719e-04f},
+    {-3.87073644e-02f, -6.01546466e-02f, -5.50269964e-04f}, {-6.38048723e-02f, -2.23840728e-01f, -7.13261834e-04f},
+    {-3.02710701e-02f, -3.93195450e-02f, -8.24086510e-06f}, {-2.95799859e-02f, -5.39318882e-02f, -1.74219604e-04f},
+    {-2.92359516e-02f, -1.53050944e-02f, -6.30460854e-05f}, {-5.56493877e-03f, -2.34344602e-02f, -1.26858242e-04f},
+    {-4.37593013e-02f, -2.77768299e-02f, -2.70503685e-02f}, {-1.76926646e-02f, -1.91676542e-02f, -1.15090821e-04f},
+    {-8.34268332e-03f, -3.99775570e-03f, -3.27481248e-05f}, {-3.40162888e-02f, -2.81868968e-02f, -1.96679524e-04f},
+    {-2.91855410e-02f, -3.97511162e-02f, -2.81230678e-05f}, {-1.50395725e-02f, -2.49494594e-02f, -9.42573533e-05f},
+    {-1.67938769e-02f, -2.00953931e-02f, -4.00750607e-04f}, {-1.86435618e-02f, -2.48535164e-02f, -2.74416432e-02f},
+    {-4.61211195e-03f, -1.21660791e-02f, -2.93173041e-04f}, {-4.10017073e-02f, -7.43824020e-02f, -4.42762971e-02f},
+    {-1.90370996e-02f, -3.74363363e-02f, -1.34740388e-02f}};
+static const float EXPR_MAX[21][3] = {
+    {4.46682945e-02f, 7.08772913e-02f, 4.08344204e-04f}, {2.14308221e-02f, 6.15894832e-02f, 4.85319615e-05f},
+    {3.02363783e-02f, 4.45043296e-02f, 1.28298725e-05f}, {3.05869691e-02f, 3.79812494e-02f, 6.57040102e-04f},
+    {4.45670523e-02f, 3.97259220e-02f, 7.10966764e-04f}, {9.43699256e-02f, 9.85926315e-02f, 2.02551950e-04f},
+    {1.61131397e-02f, 2.92906128e-02f, 3.44733417e-06f}, {5.23825921e-02f, 1.07065082e-01f, 6.61510974e-04f},
+    {2.85718683e-03f, 8.32320191e-03f, 2.39314613e-04f}, {2.57947259e-02f, 1.60935968e-02f, 2.41853559e-05f},
+    {4.90833223e-02f, 3.43903080e-02f, 3.22353356e-02f}, {1.44766076e-02f, 3.39248963e-02f, 1.42291479e-04f},
+    {8.75749043e-04f, 6.82212645e-03f, 2.76097053e-05f}, {1.86958015e-02f, 3.84016186e-02f, 7.33085908e-05f},
+    {2.01714113e-02f, 4.90544215e-02f, 2.34028921e-05f}, {2.46518422e-02f, 3.29151377e-02f, 3.48571630e-05f},
+    {2.22457591e-02f, 1.21796541e-02f, 1.56396593e-04f}, {1.72109623e-02f, 3.01626958e-02f, 1.36556877e-02f},
+    {1.83460284e-02f, 1.61141958e-02f, 2.87440169e-04f}, {3.57594155e-02f, 1.80554688e-01f, 2.75554154e-02f},
+    {2.17450950e-02f, 8.66811201e-02f, 3.34241726e-02f}};
+
+typedef float Kp[21][3];
+
+// FaceFusion face_editor edits (numpy.interp(v, [-1, 1], [-a, a]) == a * v)
+static void editExpression(Kp &e, const double *v) {
+  double gx = v[GAZE_X], gy = v[GAZE_Y];
+  if(gx > 0) {
+    e[11][0] += 0.015 * gx;
+    e[15][0] += 0.020 * gx;
+  } else {
+    e[11][0] += 0.020 * gx;
+    e[15][0] += 0.015 * gx;
+  }
+  e[1][1] += 0.0025 * gy;
+  e[2][1] -= 0.0025 * gy;
+  e[11][1] -= 0.010 * gy;
+  e[13][1] -= 0.005 * gy;
+  e[15][1] -= 0.010 * gy;
+  e[16][1] -= 0.005 * gy;
+
+  double g = v[GRIM];
+  if(g > 0) {
+    e[17][2] -= 0.005 * g;
+    e[19][2] += 0.01 * g;
+    e[20][1] -= 0.06 * g;
+    e[20][2] -= 0.03 * g;
+  } else {
+    e[19][1] -= 0.05 * g;
+    e[19][2] -= 0.02 * g;
+    e[20][2] -= 0.03 * g;
+  }
+
+  double mx = v[MOUTH_X], my = v[MOUTH_Y];
+  e[19][0] += 0.05 * mx;
+  e[20][0] += 0.04 * mx;
+  if(my > 0) {
+    e[19][1] -= 0.04 * my;
+    e[20][1] -= 0.02 * my;
+  } else {
+    e[19][1] -= 0.05 * my;
+    e[20][1] -= 0.04 * my;
+  }
+
+  double po = v[POUT];
+  if(po > 0) {
+    e[19][1] -= 0.022 * po;
+    e[19][2] += 0.025 * po;
+    e[20][2] -= 0.002 * po;
+  } else {
+    e[19][1] += 0.022 * po;
+    e[19][2] += 0.025 * po;
+    e[20][2] -= 0.002 * po;
+  }
+
+  double pu = v[PURSE];
+  if(pu > 0) {
+    e[19][1] -= 0.04 * pu;
+    e[19][2] -= 0.02 * pu;
+  } else {
+    e[14][1] -= 0.02 * pu;
+    e[17][2] += 0.01 * pu;
+    e[19][2] -= 0.015 * pu;
+    e[20][2] -= 0.002 * pu;
+  }
+
+  double s = v[SMILE];
+  if(s > 0) {
+    e[20][1] -= 0.015 * s;
+    e[14][1] -= 0.025 * s;
+    e[17][1] += 0.01 * s;
+    e[17][2] += 0.004 * s;
+    e[3][1] -= 0.0045 * s;
+    e[7][1] -= 0.0045 * s;
+  } else {
+    e[14][1] -= 0.02 * s;
+    e[17][1] += 0.003 * s;
+    e[19][1] += 0.02 * s;
+    e[19][2] -= 0.005 * s;
+    e[20][2] += 0.01 * s;
+    e[3][1] += 0.0045 * s;
+    e[7][1] += 0.0045 * s;
+  }
+
+  double b = v[EYEBROW];
+  if(b > 0) {
+    e[1][1] += 0.015 * b;
+    e[2][1] -= 0.020 * b;
+  } else {
+    e[1][0] -= 0.015 * b;
+    e[2][0] += 0.020 * b;
+    e[1][1] += 0.005 * b;
+    e[2][1] -= 0.005 * b;
+  }
+
+  for(int k = 0; k < 21; k++)
+    for(int c = 0; c < 3; c++) e[k][c] = std::min(EXPR_MAX[k][c], std::max(EXPR_MIN[k][c], e[k][c]));
+}
+
+// scipy Rotation.from_euler('xyz', [pitch, yaw, roll], degrees=True): Rz * Ry * Rx
+static cv::Matx33d rotation(double pitch, double yaw, double roll) {
+  double p = pitch * CV_PI / 180, y = yaw * CV_PI / 180, r = roll * CV_PI / 180;
+  cv::Matx33d Rx(1, 0, 0, 0, std::cos(p), -std::sin(p), 0, std::sin(p), std::cos(p));
+  cv::Matx33d Ry(std::cos(y), 0, std::sin(y), 0, 1, 0, -std::sin(y), 0, std::cos(y));
+  cv::Matx33d Rz(std::cos(r), -std::sin(r), 0, std::sin(r), std::cos(r), 0, 0, 0, 1);
+  return Rz * Ry * Rx;
+}
+
+// out = scale * (kp R^T + expr) + t
+static void transformKp(const Kp &kp, const cv::Matx33d &R, const Kp &expr, double scale, const float *t, Kp &out) {
+  for(int k = 0; k < 21; k++)
+    for(int c = 0; c < 3; c++) {
+      double s = R(c, 0) * kp[k][0] + R(c, 1) * kp[k][1] + R(c, 2) * kp[k][2];
+      out[k][c] = (float)(scale * (s + expr[k][c]) + t[c]);
+    }
+}
+
+static float ratio(const std::vector<cv::Point2f> &p, int top, int bottom, int left, int right) {
+  return (float)(cv::norm(p[top] - p[bottom]) / (cv::norm(p[left] - p[right]) + 1e-6));
+}
+
+static float first(const std::map<std::string, cv::Mat> &o, const char *name) {
+  std::map<std::string, cv::Mat>::const_iterator it = o.find(name);
+  if(it == o.end() || it->second.empty()) throw std::runtime_error(std::string("motion extractor has no output '") + name + "'");
+  return it->second.ptr<float>()[0];
+}
+
+static void copyKp(const std::map<std::string, cv::Mat> &o, const char *name, Kp &out) {
+  std::map<std::string, cv::Mat>::const_iterator it = o.find(name);
+  if(it == o.end() || it->second.total() < 63) throw std::runtime_error(std::string("motion extractor has no output '") + name + "'");
+  std::memcpy(out, it->second.ptr<float>(), sizeof(Kp));
+}
+
+static cv::Mat kpMat(Kp &k) {
+  int sz[3] = {1, 21, 3};
+  return cv::Mat(3, sz, CV_32F, &k[0][0]);
+}
+
+// the 5 landmarks in aligned space, as a fraction of the crop size
+static void alignedShape(const FaceFxBase::Person &p, const cv::Mat &M, int N, cv::Point2f out[5]) {
+  std::vector<cv::Point2f> src = {p.eye[0], p.eye[1], p.nose, p.mouth[0], p.mouth[1]}, dst;
+  cv::transform(src, dst, M);
+  for(int k = 0; k < 5; k++) out[k] = dst[k] * (1.f / N);
+}
+
+FaceEditModule::FaceEditModule() : FaceFxBase() {
+  MODULE_INIT();
+  if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with edited faces (3-channel BGR)");
+  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
+  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
+  this->properties["backend"]->addCallback(fe_model_changed, this);
+  this->properties["model_info"] = new Property("", "Loaded models: engine and load time");
+  this->properties["model_info"]->setReadOnly(true);
+  for(int i = 0; i < 14; i++) {
+    this->properties[EDIT_NAMES[i]] = new Property(0.0, std::string(EDIT_HELP[i]) + ", -1..1. Speed: no cost");
+    this->properties[EDIT_NAMES[i]]->setMin(-1);
+    this->properties[EDIT_NAMES[i]]->setMax(1);
+  }
+  this->properties["smile"]->set(0.6);
+  this->properties["blend"] = new Property(1.0, "Strength of the effect 0..1");
+  this->properties["blend"]->setMin(0);
+  this->properties["blend"]->setMax(1);
+  this->properties["feather"] = new Property(0.15, "Soft edge of the pasted square, as a fraction of its size");
+  this->properties["wait"] = new Property(false,
+                                          "Wait for the models on every frame: for video files and recordings (~1 s per face and "
+                                          "frame). Off = live: frames keep flowing and each face's edit updates when the models "
+                                          "get to it");
+  this->properties["max_faces"] = new Property(1, "Edit at most this many faces (largest first). Speed: each face runs the models");
+  this->properties["max_faces"]->setMin(1);
+  this->properties["max_faces"]->setMax(8);
+  this->properties["min_face"] = new Property(48, "Skip faces narrower than this (px)");
+  this->properties["min_face"]->setMin(0);
+  this->setPropertyGroup("Model", {"backend", "model_info"});
+  this->setPropertyGroup("Expression",
+                         {"smile", "grim", "pout", "purse", "mouth_x", "mouth_y", "eyebrow", "gaze_x", "gaze_y", "eye_open", "lip_open"});
+  this->setPropertyGroup("Head", {"head_pitch", "head_yaw", "head_roll"});
+  this->setPropertyGroup("Paste", {"blend", "feather", "wait"});
+  this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->addDebugProperties();
+}
+
+FaceEditModule::~FaceEditModule() { this->stopWorker(); }
+
+void FaceEditModule::stop() {
+  this->stopWorker();
+  FaceFxBase::stop();
+  std::lock_guard<std::mutex> g(this->wm);
+  this->results.clear();
+}
+
+void FaceEditModule::startWorker() {
+  if(this->worker.joinable()) return;
+  this->quit = false;
+  this->has_job = false;
+  this->worker = std::thread(&FaceEditModule::workerLoop, this);
+}
+
+void FaceEditModule::stopWorker() {
+  {
+    std::lock_guard<std::mutex> g(this->wm);
+    this->quit = true;
+  }
+  this->wcv.notify_all();
+  if(this->worker.joinable()) this->worker.join();
+}
+
+bool FaceEditModule::loadModels() {
+  this->reload = false;
+  std::string backend = this->property("backend").asString(), info;
+  int64 t0 = cv::getTickCount();
+  for(int i = 0; i < NMODELS; i++) {
+    if(!this->nets[i].load(MODEL_FILES[i], backend)) {
+      this->setError(std::string("Unable to load ") + MODEL_FILES[i] +
+                     " (scripts/download-models.sh liveportrait): " + this->nets[i].error());
+      this->nets[GENERATOR].release();
+      return false;
+    }
+  }
+  std::string eng = this->nets[GENERATOR].engine();
+  this->property("model_info")
+      .setInfo("LivePortrait, 6 models, " + eng + ", loaded in " + std::to_string((int)std::lround(msSince(t0))) + " ms");
+  std::lock_guard<std::mutex> g(this->wm);
+  this->engine_name = eng;
+  this->results.clear();
+  return true;
+}
+
+cv::Mat FaceEditModule::generate(const Job &j) {
+  if(this->reload && !this->loadModels()) return cv::Mat();
+  if(this->nets[GENERATOR].empty()) return cv::Mat();
+  const double *v = j.edit.v;
+
+  cv::Mat small;
+  cv::resize(j.crop, small, cv::Size(256, 256), 0, 0, cv::INTER_AREA);
+  cv::Mat blob = cv::dnn::blobFromImage(small, 1.0 / 255, small.size(), cv::Scalar(), true, false, CV_32F);
+  cv::Mat volume = this->nets[FEATURE].run({std::make_pair(std::string(), blob)});
+  std::map<std::string, cv::Mat> m = this->nets[MOTION].runAll({std::make_pair(std::string(), blob)});
+  double pitch = first(m, "pitch"), yaw = first(m, "yaw"), roll = first(m, "roll"), scale = first(m, "scale");
+  float t[3];
+  std::memcpy(t, m["translation"].ptr<float>(), sizeof(t));
+  Kp expr, kp, target, source;
+  copyKp(m, "expression", expr);
+  copyKp(m, "motion_points", kp);
+
+  transformKp(kp, rotation(pitch, yaw, roll), expr, scale, t, target);
+
+  // edited expression and angles (FaceFusion's limits: the head may not leave
+  // pitch +-30, yaw +-60, roll +-20 unless it already is further)
+  editExpression(expr, v);
+  double ep = pitch - 20 * v[HEAD_PITCH], ey = yaw - 60 * v[HEAD_YAW], er = roll + 15 * v[HEAD_ROLL];
+  ep = std::min(std::max(30.0, pitch), std::max(std::min(-30.0, pitch), ep));
+  ey = std::min(std::max(60.0, yaw), std::max(std::min(-60.0, yaw), ey));
+  er = std::min(std::max(20.0, roll), std::max(std::min(-20.0, roll), er));
+  transformKp(kp, rotation(ep, ey, er), expr, scale, t, source);
+
+  // eye / lip opening: retargeting nets from the target keypoints and the current ratios
+  if(j.pts68.size() == 68) {
+    if(v[EYE_OPEN] != 0) {
+      cv::Mat in(1, 66, CV_32F);
+      std::memcpy(in.ptr<float>(), &target[0][0], 63 * sizeof(float));
+      in.at<float>(63) = ratio(j.pts68, 37, 40, 39, 36);
+      in.at<float>(64) = ratio(j.pts68, 43, 46, 45, 42);
+      in.at<float>(65) = v[EYE_OPEN] < 0 ? 0.f : 0.6f;
+      cv::Mat d = this->nets[EYE].run({std::make_pair(std::string(), in)});
+      for(int k = 0; k < 63; k++) (&source[0][0])[k] += d.ptr<float>()[k] * (float)std::abs(v[EYE_OPEN]);
+    }
+    if(v[LIP_OPEN] != 0) {
+      cv::Mat in(1, 65, CV_32F);
+      std::memcpy(in.ptr<float>(), &target[0][0], 63 * sizeof(float));
+      in.at<float>(63) = ratio(j.pts68, 62, 66, 54, 48);
+      in.at<float>(64) = v[LIP_OPEN] < 0 ? 0.f : 1.f;
+      cv::Mat d = this->nets[LIP].run({std::make_pair(std::string(), in)});
+      for(int k = 0; k < 63; k++) (&source[0][0])[k] += d.ptr<float>()[k] * (float)std::abs(v[LIP_OPEN]);
+    }
+  }
+
+  cv::Mat stitched = this->nets[STITCHER].run(
+      {std::make_pair(std::string("source"), kpMat(source)), std::make_pair(std::string("target"), kpMat(target))});
+  if(stitched.total() < 63) throw std::runtime_error("unexpected stitcher output");
+  std::memcpy(&source[0][0], stitched.ptr<float>(), sizeof(Kp));
+
+  cv::Mat out = this->nets[GENERATOR].run({std::make_pair(std::string("feature_volume"), volume),
+                                           std::make_pair(std::string("source"), kpMat(source)),
+                                           std::make_pair(std::string("target"), kpMat(target))});
+  if(out.dims != 4 || out.size[1] != 3) throw std::runtime_error("unexpected generator output");
+  int H = out.size[2], W = out.size[3];
+  std::vector<cv::Mat> ch(3);
+  for(int c = 0; c < 3; c++) cv::Mat(H, W, CV_32F, out.ptr<float>(0, c)).convertTo(ch[2 - c], CV_8U, 255.0);  // RGB 0..1 -> BGR
+  cv::Mat face;
+  cv::merge(ch, face);
+  if(face.size() != j.crop.size()) cv::resize(face, face, j.crop.size(), 0, 0, cv::INTER_LINEAR);
+  return face;
+}
+
+void FaceEditModule::workerLoop() {
+  std::unique_lock<std::mutex> lk(this->wm);
+  while(true) {
+    this->wcv.wait(lk, [this] { return this->quit || this->has_job; });
+    if(this->quit) break;
+    Job j = this->job;
+    lk.unlock();
+    int64 t0 = cv::getTickCount();
+    cv::Mat face;
+    try {
+      face = this->generate(j);
+    } catch(std::exception &e) {
+      LOGM(MANTLE_ERROR, "LivePortrait failed: " << e.what());
+      this->setError(std::string("LivePortrait failed: ") + e.what());
+      this->nets[GENERATOR].release();
+    }
+    double ms = msSince(t0);
+    lk.lock();
+    if(!face.empty()) {
+      Result &r = this->results[j.id];
+      r.face = face;
+      r.edit = j.edit;
+      for(int k = 0; k < 5; k++) r.shape[k] = j.shape[k];
+      r.done = j.frame;
+      this->last_ms = ms;
+    }
+    this->has_job = false;
+    this->wcv.notify_all();
+  }
+}
+
+void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) {
+  this->startWorker();
+  this->frame_no++;
+  const int N = 512;
+  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
+  float min_face = (float)this->property("min_face").asDouble();
+  double blend = this->property("blend").asDouble();
+  bool wait = this->property("wait").asBool();
+  Edit edit;
+  bool any = false;
+  for(int i = 0; i < 14; i++) {
+    edit.v[i] = std::min(1.0, std::max(-1.0, this->property(EDIT_NAMES[i]).asDouble()));
+    any = any || edit.v[i] != 0;
+  }
+  if(!any || blend <= 0) {
+    std::lock_guard<std::mutex> g(this->wm);
+    this->shown = 0;
+    this->pending = 0;
+    return;
+  }
+
+  std::vector<const Person *> order;
+  for(const Person &p : people)
+    if(p.box.width >= min_face && p.pose_weight > 0.01) order.push_back(&p);
+  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
+  if(order.size() > max_faces) order.resize(max_faces);
+  this->debugSkipped(people, order, min_face, true);
+
+  double feather = this->property("feather").asDouble();
+  int key = (int)std::lround(feather * 1000) + 1;
+  if(this->paste_mask_key != key) {
+    this->paste_mask_key = key;
+    this->paste_mask = featherMask(N, feather);
+  }
+
+  // crops: FFHQ template at 512 with the landmarks spread 1.5x around the nose
+  std::vector<cv::Mat> Ms(order.size()), crops(order.size());
+  for(size_t i = 0; i < order.size(); i++) {
+    Person q = *order[i];
+    for(int k = 0; k < 2; k++) {
+      q.eye[k] = q.nose + (q.eye[k] - q.nose) * 1.5f;
+      q.mouth[k] = q.nose + (q.mouth[k] - q.nose) * 1.5f;
+    }
+    if(!alignFace(q, "ffhq", N, Ms[i])) continue;
+    cv::warpAffine(frame, crops[i], Ms[i], cv::Size(N, N), cv::INTER_LINEAR, cv::BORDER_REFLECT);
+  }
+
+  int pending = 0;
+  std::unique_lock<std::mutex> lk(this->wm);
+  auto submit = [&](size_t i) {
+    this->job.id = order[i]->id;
+    this->job.crop = crops[i];
+    this->job.pts68 = order[i]->pts68;
+    this->job.edit = edit;
+    alignedShape(*order[i], Ms[i], N, this->job.shape);
+    this->job.frame = this->frame_no;
+    this->has_job = true;
+    this->wcv.notify_all();
+  };
+  for(size_t i = 0; i < order.size(); i++) {
+    if(crops[i].empty()) continue;
+    Result &r = this->results[order[i]->id];
+    r.seen = (int)this->frame_no;
+    if(wait) {
+      this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
+      submit(i);
+      this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
+    } else if(r.face.empty() || !(r.edit == edit)) {
+      pending++;
+    }
+  }
+  if(!wait && !this->has_job) {
+    // live: the face whose result is oldest (or missing / for other slider values)
+    int best = -1;
+    long best_done = 0;
+    for(size_t i = 0; i < order.size(); i++) {
+      if(crops[i].empty()) continue;
+      const Result &r = this->results[order[i]->id];
+      long done = (r.face.empty() || !(r.edit == edit)) ? -1 : r.done;
+      if(best < 0 || done < best_done) {
+        best = (int)i;
+        best_done = done;
+      }
+    }
+    if(best >= 0) submit((size_t)best);
+  }
+  std::vector<std::pair<size_t, Result> > paste;
+  for(size_t i = 0; i < order.size(); i++)
+    if(!crops[i].empty()) {
+      const Result &r = this->results[order[i]->id];
+      if(!r.face.empty()) paste.push_back(std::make_pair(i, r));
+    }
+  for(std::map<int, Result>::iterator it = this->results.begin(); it != this->results.end();) {
+    if((int)this->frame_no - it->second.seen > 60)
+      this->results.erase(it++);
+    else
+      ++it;
+  }
+  double ms = this->last_ms;
+  this->shown = (int)paste.size();
+  this->pending = pending;
+  lk.unlock();
+
+  for(size_t k = 0; k < paste.size(); k++) {
+    size_t i = paste[k].first;
+    const Result &r = paste[k].second;
+    const Person &p = *order[i];
+    // a result from another pose or expression no longer fits: fade it out until the models catch up
+    double fade = 1;
+    if(r.done != this->frame_no) {
+      cv::Point2f now[5];
+      alignedShape(p, Ms[i], N, now);
+      double d = 0;
+      for(int q = 0; q < 5; q++) d += cv::norm(now[q] - r.shape[q]) / 5;
+      double x = std::min(1.0, std::max(0.0, (d - 0.008) / (0.025 - 0.008)));
+      fade = 1 - x * x * (3 - 2 * x);
+      if(fade <= 0.01) continue;
+    }
+    pasteAligned(frame, r.face, Ms[i], this->paste_mask, blend * p.pose_weight * fade);
+    if(this->debugOn())
+      this->debugFace(p, Ms[i], N, r.done == this->frame_no ? DEBUG_RAN : DEBUG_REUSED,
+                      "edited " + std::to_string((int)std::lround(ms)) + " ms, " + std::to_string(this->frame_no - r.done) + " frames old");
+  }
+}
+
+std::string FaceEditModule::statusText() {
+  std::lock_guard<std::mutex> g(this->wm);
+  std::string s = std::to_string(this->shown) + (this->shown == 1 ? " face" : " faces") + " edited";
+  if(this->pending) s += " · " + std::to_string(this->pending) + " waiting";
+  if(this->last_ms > 0) s += " · " + std::to_string((int)std::lround(this->last_ms)) + " ms";
+  return s;
+}
+
+std::string FaceEditModule::infoText() {
+  std::string eng;
+  {
+    std::lock_guard<std::mutex> g(this->wm);
+    eng = this->engine_name;
+  }
+  std::string base = Module::infoText();
+  return eng.empty() ? base : base + " · " + eng;
+}
+
+}  // namespace mantle

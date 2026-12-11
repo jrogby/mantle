@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include "FaceFxBase.h"
 #include "../Log.h"
 
@@ -353,6 +354,13 @@ void FaceFxBase::readPeople(DataStream *input, std::vector<Person> &people, long
       p.pitch = num(c, "pitch");
       p.blink = c->hasProperty("blink") && c->properties["blink"]->asBool();
       p.pose_weight = std::min(1.0, std::max(0.0, num(c, "pose_weight", 1)));
+      if(c->hasProperty("points68")) {
+        // "x y v" per point, normalized
+        std::istringstream ss(c->properties["points68"]->asString());
+        float x, y, v;
+        while(p.pts68.size() < 68 && (ss >> x >> y >> v)) p.pts68.push_back(cv::Point2f(x, y));
+        if(p.pts68.size() != 68) p.pts68.clear();
+      }
       if(c->hasProperty("left_open")) p.openness = 0.5 * (num(c, "left_open") + num(c, "right_open"));
       people.push_back(p);
     }
@@ -365,6 +373,7 @@ void FaceFxBase::toPixels(Person &p, float W, float H) {
   for(int k = 0; k < 2; k++) p.eye[k] = cv::Point2f(p.eye[k].x * W, p.eye[k].y * H);
   p.nose = cv::Point2f(p.nose.x * W, p.nose.y * H);
   for(int k = 0; k < 2; k++) p.mouth[k] = cv::Point2f(p.mouth[k].x * W, p.mouth[k].y * H);
+  for(cv::Point2f &q : p.pts68) q = cv::Point2f(q.x * W, q.y * H);
 }
 
 }  // namespace mantle
