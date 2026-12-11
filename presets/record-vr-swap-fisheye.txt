@@ -1,0 +1,51 @@
+# title: Record VR swap: fisheye
+# category: Recording
+# description: VR face swap on media/target-vr-71933.mp4 (fisheye, side by side, lens detected automatically), recorded at full resolution with VideoToolbox HEVC to recordings/ straight from the GPU frame. The display is bypassed for speed: un-bypass 'out' to watch. Source face: media/training/source-face.jpg. Only swap faces of people who consented.
+pipeline create Video vid
+pipeline set vid filename media/target-vr-71933.mp4
+pipeline set vid loop 1
+pipeline set vid proxy 1920
+pipeline create FaceDetector vrfaces
+pipeline set vrfaces markers 0
+pipeline set vrfaces auto_rotate off
+pipeline set vrfaces max_faces 2
+pipeline create VRFaceUnwarp unwarp
+pipeline set unwarp max_faces 1
+pipeline create FaceDetector faces
+pipeline set faces markers 0
+pipeline set faces auto_rotate off
+pipeline set faces max_faces 2
+pipeline create FaceMask mask
+pipeline set mask display original
+pipeline set mask template arcface_128
+pipeline create FaceSwap swap
+pipeline set swap source image
+pipeline set swap source_image media/training/source-face.jpg
+pipeline create FaceRestore restore
+pipeline set restore preset gpen_256
+pipeline create VRFaceRewarp rewarp
+pipeline create ImageDisplay out
+pipeline set out name "Record VR swap: fisheye"
+pipeline connect vid 1 unwarp 0
+pipeline connect vid 0 vrfaces 0
+pipeline connect vrfaces 1 unwarp 1
+pipeline connect unwarp 0 faces 0
+pipeline connect faces 2 mask 0
+pipeline connect faces 1 mask 1
+pipeline connect faces 2 swap 0
+pipeline connect faces 1 swap 1
+pipeline connect mask 1 swap 2
+pipeline connect swap 0 restore 0
+pipeline connect faces 1 restore 1
+pipeline connect mask 1 restore 2
+pipeline connect restore 0 rewarp 0
+pipeline connect unwarp 2 rewarp 1
+pipeline connect mask 1 rewarp 2
+pipeline connect rewarp 1 out 0
+pipeline set out bypass true
+pipeline create VideoWriter rec
+pipeline set rec codec hevc
+pipeline set rec bitrate 40000
+pipeline set rec filename recordings/vr-swap-%Y%m%d-%H%M%S.mp4
+pipeline set rec record true
+pipeline connect rewarp 0 rec 0
