@@ -1,0 +1,18 @@
+# title: Face tracking at hard angles (camera)
+# category: Tracking
+# description: Face tracking that holds through profiles, looking down and turning away: FaceDetector with the YOLOv9 head detector keeps the track when the face detector loses it, FaceLandmarks (HRFFA) adds 68 points from the head crop, HeadPose (HFHPE) draws the head axes with yaw/pitch/roll over the full circle and the weight face effects get (they fade out from 55 degrees of turn).
+pipeline create Camera cam
+pipeline create FaceDetector faces
+pipeline set faces head_detector yolov9_t
+pipeline create FaceLandmarks landmarks
+pipeline set landmarks markers 1
+pipeline create HeadPose pose
+pipeline set pose markers 1
+pipeline create ImageDisplay out
+pipeline set out name "Tracking at hard angles"
+pipeline connect cam 0 faces 0
+pipeline connect faces 0 landmarks 0
+pipeline connect faces 1 landmarks 1
+pipeline connect landmarks 0 pose 0
+pipeline connect landmarks 1 pose 1
+pipeline connect pose 0 out 0
