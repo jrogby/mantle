@@ -10,7 +10,7 @@ export const MODULE_GROUPS = [
     ['Geometry & combine', ['MirrorImage', 'Roi', 'Justify', 'Calibration', 'Combine']],
     ['GPU (Metal)', ['GpuTransform', 'ProxyComposite']],
     ['Blobs & markers', ['BlobFinder', 'GreedyBlobTracker', 'MunkresBlobTracker', 'FiducialFinder', 'FingerTipFinder', 'PeakFinder', 'HuObjectFinder']],
-    ['Face & eye tracking', ['FaceDetector', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
+    ['Face & eye tracking', ['FaceDetector', 'FaceLandmarks', 'HeadPose', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap']],
     ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
     ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
@@ -72,6 +72,8 @@ export const MODULE_SUMMARIES = {
     FaceSwap: 'Swaps faces to an identity from an image or live source',
     // VR
     VRFaceUnwarp: 'Straight face views from VR video (both eyes) for the face modules; detects the lens',
+    FaceLandmarks: '68 face points (HRFFA), robust to profile; fills in points for heads',
+    HeadPose: 'Head yaw/pitch/roll and a weight that fades effects at hard angles',
     VRFaceRewarp: 'Puts the processed VR face views back into the full frame (GPU)',
     // Fun effects
     AsciiMirror: 'Live ASCII art / Matrix glyph rain of the camera',

@@ -314,6 +314,10 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
       this->debugSkipped({p}, {}, 0, true);
       continue;
     }
+    if(p.pose_weight <= 0.01) {  // HeadPose: turned too far, keep the original
+      if(this->debugOn()) this->debugFace(p, M, N, DEBUG_SKIPPED, "skipped: head turned away");
+      continue;
+    }
     Cached &c = this->cache[p.id];
     c.seen = this->frame_no;
     if(c.face.empty() || c.face.cols != N || ++c.frames >= interval) {
@@ -338,7 +342,7 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
     } else if(this->debugOn()) {
       this->debugFace(p, M, N, DEBUG_REUSED, "reused " + std::to_string(c.frames) + "/" + std::to_string(interval));
     }
-    this->paste(frame, c.face, M, blend, frame_mask);
+    this->paste(frame, c.face, M, blend * p.pose_weight, frame_mask);
   }
 
   // forget faces not seen for a while

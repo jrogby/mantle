@@ -38,7 +38,8 @@ class FaceFxBase : public ImageFilterModule {
     cv::Point2f gaze;           // gaze point on the screen, 0..1 (viewer's screen)
     double yaw = 0, pitch = 0;  // deg, image-right / up positive
     bool blink = false;
-    double openness = 1;  // eyelid opening (0 closed .. ~0.3 open), 1 if unknown
+    double openness = 1;     // eyelid opening (0 closed .. ~0.3 open), 1 if unknown
+    double pose_weight = 1;  // HeadPose: 0..1, effects fade out as the head turns away (1 without HeadPose)
   };
 
   struct Particle {

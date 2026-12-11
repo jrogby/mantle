@@ -48,8 +48,8 @@ head_detection_deimv2_n_wholebody49.onnx   15984571  $HP/deimv2_hgnetv2_n_wholeb
 head_detection_deimv2_s_wholebody49.onnx   42446950  $HP/deimv2_dinov3_s_wholebody49_boxes_only.onnx
 face_landmarks_hrffa_hg0_256.onnx          6880606   $HP/hrffa_hg0_ibug68_Nx3x256x256.onnx
 face_landmarks_hrffa_vitt_256.onnx         35805656  $HP/hrffa_vitt_ibug68_Nx3x256x256.onnx
-head_pose_hfhpe_vitt_128.onnx              22572653  $HP/vitt_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#vitt_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_vitt_ypr_kappa_Nx3x128x128.onnx
-head_pose_hfhpe_hgnetv2_128.onnx           7478141   $HP/hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_hgnetv2_ypr_kappa_Nx3x128x128.onnx
+head_pose_hfhpe_vitt_128.onnx              22559426  $HP/vitt_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#vitt_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_vitt_ypr_kappa_1x3x128x128.onnx
+head_pose_hfhpe_hgnetv2_128.onnx           7470269   $HP/hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_hgnetv2_ypr_kappa_1x3x128x128.onnx
 head_pose_6drepnet360.onnx                 94022523  $HP/sixdrepnet360_1x3x224x224_full.onnx
 face_age_fran.onnx                         130785959 $FF36/fran.onnx
 face_edit_liveportrait_feature_extractor.onnx 3354251   $FF/live_portrait_feature_extractor.onnx

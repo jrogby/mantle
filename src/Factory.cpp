@@ -33,10 +33,12 @@ void Factory::init() {
   REGISTER_MODULE(EyeTracker);
   REGISTER_MODULE(EyeTracker2);
   REGISTER_MODULE(FaceDetector);
+  REGISTER_MODULE(FaceLandmarks);
   REGISTER_MODULE(FiducialFinder);
   REGISTER_MODULE(FingerTipFinder);
   REGISTER_MODULE(GrayScale);
   REGISTER_MODULE(GreedyBlobTracker);
+  REGISTER_MODULE(HeadPose);
   REGISTER_MODULE(Highpass);
   REGISTER_MODULE(Hsv);
   REGISTER_MODULE(HuObjectFinder);

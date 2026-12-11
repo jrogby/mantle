@@ -352,6 +352,7 @@ void FaceFxBase::readPeople(DataStream *input, std::vector<Person> &people, long
       p.yaw = num(c, "yaw");
       p.pitch = num(c, "pitch");
       p.blink = c->hasProperty("blink") && c->properties["blink"]->asBool();
+      p.pose_weight = std::min(1.0, std::max(0.0, num(c, "pose_weight", 1)));
       if(c->hasProperty("left_open")) p.openness = 0.5 * (num(c, "left_open") + num(c, "right_open"));
       people.push_back(p);
     }

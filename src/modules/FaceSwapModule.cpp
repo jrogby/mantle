@@ -474,6 +474,10 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       }
       cv::Mat M;
       if(!alignFace(p, "arcface_128", SWAP_SIZE, M)) continue;
+      if(p.pose_weight <= 0.01) {  // HeadPose: turned too far, keep the original
+        if(this->debugOn()) this->debugFace(p, M, SWAP_SIZE, DEBUG_SKIPPED, "skipped: head turned away");
+        continue;
+      }
       bool new_id = tg.latent.empty() || cv::norm(tg.latent, latents[i]) > 1e-3;
       if(tg.face.empty() || new_id || ++tg.frames >= interval) {
         int64 t0 = cv::getTickCount();
@@ -496,7 +500,7 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
         cv::warpAffine(frame, orig, M, cv::Size(SWAP_SIZE, SWAP_SIZE), cv::INTER_LINEAR, cv::BORDER_REFLECT);
         face = this->colorMatch(tg.face, orig, tg, std::min(1.0, cm));
       }
-      pasteAligned(frame, face, M, this->paste_mask, blend, frame_mask);
+      pasteAligned(frame, face, M, this->paste_mask, blend * p.pose_weight, frame_mask);
     }
   } catch(std::exception &e) {
     LOGM(MANTLE_ERROR, "face swap failed: " << e.what());

@@ -19,7 +19,9 @@
  *                  face_x, face_y              face top-left
  *                  left_eye_x/_y, right_eye_x/_y   eye centers (image left/right)
  *                  nose_x/_y, mouth_left_x/_y, mouth_right_x/_y
- *                  landmarks = 1, frame_width, frame_height (px)
+ *                  landmarks = 1 (0: head found, no face landmarks this frame)
+ *                  head_x/_y, head_width/_height, head_score  (head detector on)
+ *                  frame_width, frame_height (px)
  *   2 "source" : clean input frame (BGR) matching the face data.
  *   3 "mask"   : 1-channel segmentation mask, 255 inside faces (ellipse or box).
  */
@@ -159,13 +161,32 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
                    "The angle that worked is tried first on the next frames. Speed: each extra angle is one more detector run, "
                    "done every 30 frames and while no face is found");
   this->properties["auto_rotate"]->setChoices("off;90s;all");
+  this->properties["tiles"] =
+      new Property("whole",
+                   "Where to look: whole = the frame in one detector pass; sbs / tb = each eye of side-by-side / top-bottom VR "
+                   "video on its own (faces stay twice as large in the 640 px model input: far fewer lost faces); 2x2 = four overlapping "
+                   "quarters, for small faces in large frames. max_faces counts per tile. Speed: one detector pass per tile");
+  this->properties["tiles"]->setChoices("whole;sbs;tb;2x2");
+  this->properties["head_detector"] =
+      new Property("off",
+                   "Also detect heads, so a person stays tracked when the face is not visible: profile, looking away, from behind. A "
+                   "head without a detected face is reported without landmarks (FaceLandmarks adds them). yolov9_t: fast, MIT licence; "
+                   "deimv2_n: small DEIMv2; deimv2_s: most robust to tilted heads, slowest. Speed: one more model pass per tile");
+  this->properties["head_detector"]->setChoices("off;yolov9_t;deimv2_n;deimv2_s");
+  this->properties["head_detector"]->setLabel("Head detector");
+  this->properties["head_detector"]->addCallback(fd_model_changed, this);
+  this->properties["head_score"] = new Property(0.4, "Minimum head detector confidence 0..1");
+  this->properties["head_score"]->setMin(0);
+  this->properties["head_score"]->setMax(1);
 
   this->properties["markers"] = new Property(true, "Draw boxes/landmarks on the image output (off = clean image)");
   this->properties["show_landmarks"] = new Property(true, "Marker: eye, nose and mouth points");
   this->properties["show_labels"] = new Property(true, "Marker: ID and confidence label");
   this->setPropertyGroup("Model", {"backend", "detector", "model"});
   this->setPropertyGroup("Model settings", {"score_threshold", "nms_threshold"});
-  this->setPropertyGroup("Tracking", {"max_faces", "auto_rotate", "landmark_smoothing", "smoothing", "max_missed"});
+  this->setPropertyGroup("Tracking", {"max_faces", "tiles", "auto_rotate", "landmark_smoothing", "smoothing", "max_missed"});
+  this->setPropertyGroup("Head detection", {"head_detector", "head_score"});
+  this->setPropertyShowIf("head_detector!=off", {"head_score"});
   this->setPropertyGroup("Mask", {"mask_shape", "mask_margin"});
   this->setPropertyGroup("Display", {"markers", "show_landmarks", "show_labels"});
   this->setPropertyGroup("Custom model input", {"model_type", "input_size"});
@@ -399,6 +420,7 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
   for(size_t t = 0; t < this->tracked.size(); t++)
     for(size_t d = 0; d < det.size(); d++) {
       double o = mantle::Face::iou(this->tracked[t].box, det[d].box);
+      if(this->tracked[t].has_head && det[d].has_head) o = std::max(o, mantle::Face::iou(this->tracked[t].head, det[d].head));
       if(o > 0.2) pairs.push_back({o, t, d});
     }
   std::sort(pairs.begin(), pairs.end(), [](const Pair &a, const Pair &b) { return a.o > b.o; });
@@ -406,16 +428,32 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
     if(used_trk[pairs[i].t] || used_det[pairs[i].d]) continue;
     used_trk[pairs[i].t] = used_det[pairs[i].d] = true;
     Face &f = this->tracked[pairs[i].t];
-    const Face &d = det[pairs[i].d];
+    Face d = det[pairs[i].d];
+    if(!d.has_lm && f.has_head) {
+      // head only: keep the face where it sat in the tracked head, moved and scaled with it
+      float k = d.head.width / std::max(1.f, f.head.width);
+      d.box = cv::Rect2f(d.head.x + (f.box.x - f.head.x) * k, d.head.y + (f.box.y - f.head.y) * k, f.box.width * k, f.box.height * k);
+    }
     // follow large moves immediately, damp jitter
     float move = (float)(cv::norm((f.box.tl() + f.box.br()) * 0.5f - (d.box.tl() + d.box.br()) * 0.5f) / std::max(1.f, f.box.width));
     float k = 1.f - (move > 0.25f ? s * 0.3f : s);
     f.box = cv::Rect2f(f.box.x + (d.box.x - f.box.x) * k, f.box.y + (d.box.y - f.box.y) * k, f.box.width + (d.box.width - f.box.width) * k,
                        f.box.height + (d.box.height - f.box.height) * k);
-    for(int j = 0; j < 5; j++) {
-      f.lm[j] += (d.lm[j] - f.lm[j]) * k;
-      f.lm_raw[j] = d.lm[j];
+    if(d.has_lm) {
+      for(int j = 0; j < 5; j++) {
+        f.lm[j] += (d.lm[j] - f.lm[j]) * k;
+        f.lm_raw[j] = d.lm[j];
+      }
     }
+    if(d.has_head) {
+      f.head = f.has_head
+                   ? cv::Rect2f(f.head.x + (d.head.x - f.head.x) * k, f.head.y + (d.head.y - f.head.y) * k,
+                                f.head.width + (d.head.width - f.head.width) * k, f.head.height + (d.head.height - f.head.height) * k)
+                   : d.head;
+      f.head_score = d.head_score;
+    }
+    f.has_head = d.has_head;
+    f.has_lm = d.has_lm;
     f.score = d.score;
     f.missed = 0;
     f.age++;
@@ -441,7 +479,7 @@ void FaceDetectorModule::track(const std::vector<Face> &det) {
   this->last_tick = now;
   dt = std::min(0.2, std::max(1.0 / 240, dt));
   for(Face &f : this->tracked)
-    if(f.missed == 0) this->filterLandmarks(f, dt);
+    if(f.missed == 0 && f.has_lm) this->filterLandmarks(f, dt);
 }
 
 void FaceDetectorModule::detectRaw(const cv::Mat &img, cv::Mat &out) {
@@ -459,9 +497,168 @@ void FaceDetectorModule::detectRaw(const cv::Mat &img, cv::Mat &out) {
   } catch(std::exception &e) { LOGM(MANTLE_ERROR, "face detection failed: " << e.what()); }
 }
 
+std::vector<cv::Rect> FaceDetectorModule::tileRects(cv::Size sz) {
+  std::string t = this->property("tiles").asString();
+  int W = sz.width, H = sz.height;
+  if(t == "sbs" && W >= 2) return {cv::Rect(0, 0, W / 2, H), cv::Rect(W / 2, 0, W - W / 2, H)};
+  if(t == "tb" && H >= 2) return {cv::Rect(0, 0, W, H / 2), cv::Rect(0, H / 2, W, H - H / 2)};
+  if(t == "2x2" && W >= 8 && H >= 8) {
+    // quarters grown by 1/8 of the frame towards the middle: a face on a seam is whole in one of them
+    int w = W / 2 + W / 8, h = H / 2 + H / 8;
+    return {cv::Rect(0, 0, w, h), cv::Rect(W - w, 0, w, h), cv::Rect(0, H - h, w, h), cv::Rect(W - w, H - h, w, h)};
+  }
+  return {cv::Rect(0, 0, W, H)};
+}
+
+void FaceDetectorModule::mergeTiles(std::vector<Face> &det, bool overlap) {
+  if(!overlap || det.size() < 2) return;
+  std::sort(det.begin(), det.end(), [](const Face &a, const Face &b) { return a.score > b.score; });
+  std::vector<Face> kept;
+  for(const Face &f : det) {
+    bool dup = false;
+    for(const Face &k : kept)
+      if(mantle::Face::iou(f.box, k.box) > 0.4) dup = true;
+    if(!dup) kept.push_back(f);
+  }
+  det.swap(kept);
+}
+
+void FaceDetectorModule::loadHeadModel() {
+  this->head_loaded = true;
+  this->head_net.release();
+  std::string h = this->property("head_detector").asString();
+  if(h == "off") return;
+  std::string file = h == "yolov9_t"   ? "data/models/head_detection_yolov9_t_wholebody34.onnx"
+                     : h == "deimv2_n" ? "data/models/head_detection_deimv2_n_wholebody49.onnx"
+                                       : "data/models/head_detection_deimv2_s_wholebody49.onnx";
+  this->head_kind = h == "yolov9_t" ? "yolo" : "deim";
+  this->head_imagenet = h == "deimv2_s";  // DINOv3 backbone: ImageNet mean/std; the others take 0..1
+  if(!this->head_net.load(file, this->property("backend").asString()))
+    this->setError("Unable to load head detection model " + file + " (scripts/download-models.sh head): " + this->head_net.error());
+}
+
+void FaceDetectorModule::detectHeads(const cv::Mat &img, std::vector<cv::Rect2f> &boxes, std::vector<float> &scores) {
+  // both models take the image stretched to 640x640 (as trained), RGB
+  const int S = 640;
+  cv::Mat blob = cv::dnn::blobFromImage(img, 1.0 / 255, cv::Size(S, S), cv::Scalar(), true, false, CV_32F);
+  if(this->head_imagenet) {
+    const float mean[3] = {0.485f, 0.456f, 0.406f}, sd[3] = {0.229f, 0.224f, 0.225f};
+    for(int c = 0; c < 3; c++) {
+      cv::Mat plane(S, S, CV_32F, blob.ptr<float>(0, c));
+      plane = (plane - mean[c]) / sd[c];
+    }
+  }
+  cv::Mat o;
+  try {
+    o = this->head_net.run({std::make_pair(std::string(), blob)});
+  } catch(std::exception &e) {
+    LOGM(MANTLE_ERROR, "head detection failed: " << e.what());
+    return;
+  }
+  float th = (float)this->property("head_score").asDouble();
+  float sx = img.cols / (float)S, sy = img.rows / (float)S;
+  std::vector<cv::Rect2d> cand;
+  std::vector<float> cs;
+  const int HEAD = 7;  // class "head" in both Wholebody34 and Wholebody49
+  if(this->head_kind == "yolo" && o.dims == 3 && o.size[1] >= 4 + HEAD + 1) {
+    // [1, 4 + classes, anchors]: cx, cy, w, h in input pixels, then class scores (0..1)
+    int n = o.size[2];
+    const float *p = o.ptr<float>(0);
+    for(int i = 0; i < n; i++) {
+      float sc = p[(4 + HEAD) * n + i];
+      if(sc < th) continue;
+      float cx = p[i] * sx, cy = p[n + i] * sy, w = p[2 * n + i] * sx, h = p[3 * n + i] * sy;
+      cand.push_back(cv::Rect2d(cx - w / 2, cy - h / 2, w, h));
+      cs.push_back(sc);
+    }
+  } else if(o.dims == 3 && o.size[2] == 6) {
+    // [1, queries, 6]: label, x1, y1, x2, y2 (normalized), score; no NMS needed
+    const float *p = o.ptr<float>(0);
+    for(int i = 0; i < o.size[1]; i++, p += 6) {
+      if((int)std::lround(p[0]) != HEAD || p[5] < th) continue;
+      cand.push_back(cv::Rect2d(p[1] * img.cols, p[2] * img.rows, (p[3] - p[1]) * img.cols, (p[4] - p[2]) * img.rows));
+      cs.push_back(p[5]);
+    }
+  }
+  std::vector<int> keep;
+  cv::dnn::NMSBoxes(cand, cs, th, 0.45f, keep);
+  for(int k : keep) {
+    boxes.push_back(cv::Rect2f(cand[k]));
+    scores.push_back(cs[k]);
+  }
+}
+
+void FaceDetectorModule::addHeads(const cv::Mat &img, const std::vector<cv::Rect> &tiles, std::vector<Face> &det) {
+  if(!this->head_loaded) this->loadHeadModel();
+  this->heads_found = this->head_only = 0;
+  if(this->head_net.empty()) return;
+  std::vector<cv::Rect2f> heads;
+  std::vector<float> scores;
+  for(const cv::Rect &t : tiles) {
+    std::vector<cv::Rect2f> b;
+    std::vector<float> sc;
+    this->detectHeads(img(t), b, sc);
+    for(size_t i = 0; i < b.size(); i++) {
+      heads.push_back(b[i] + cv::Point2f((float)t.x, (float)t.y));
+      scores.push_back(sc[i]);
+    }
+  }
+  if(tiles.size() > 1) {  // overlapping tiles: drop duplicates
+    std::vector<cv::Rect> ib;
+    for(const cv::Rect2f &r : heads) ib.push_back(r);
+    std::vector<int> keep;
+    cv::dnn::NMSBoxes(ib, scores, 0.f, 0.45f, keep);
+    std::vector<cv::Rect2f> h2;
+    std::vector<float> s2;
+    for(int k : keep) h2.push_back(heads[k]), s2.push_back(scores[k]);
+    heads.swap(h2);
+    scores.swap(s2);
+  }
+  this->heads_found = (int)heads.size();
+  // each face takes the head that holds most of it
+  std::vector<bool> used(heads.size(), false);
+  for(Face &f : det) {
+    int best = -1;
+    float best_in = 0.6f;  // at least 60% of the face inside the head box
+    for(size_t h = 0; h < heads.size(); h++) {
+      if(used[h]) continue;
+      float in = (f.box & heads[h]).area() / std::max(1.f, f.box.area());
+      if(in > best_in) best_in = in, best = (int)h;
+    }
+    if(best < 0) continue;
+    used[best] = true;
+    f.has_head = true;
+    f.head = heads[best];
+    f.head_score = scores[best];
+  }
+  // heads without a face: a person seen from the side or behind. Estimated face
+  // box (the track() replaces it with the tracked face's place in its head)
+  int maxf = this->property("max_faces").asInteger() * (int)tiles.size();
+  for(size_t h = 0; h < heads.size() && (int)det.size() < maxf; h++) {
+    if(used[h]) continue;
+    const cv::Rect2f &b = heads[h];
+    Face f;
+    f.id = f.age = f.missed = 0;
+    f.box = cv::Rect2f(b.x + 0.16f * b.width, b.y + 0.24f * b.height, 0.68f * b.width, 0.72f * b.height);
+    f.score = scores[h];
+    f.has_lm = false;
+    f.has_head = true;
+    f.head = b;
+    f.head_score = scores[h];
+    det.push_back(f);
+    this->head_only++;
+  }
+}
+
 std::string FaceDetectorModule::statusText() {
-  int a = this->rot_angle;
-  return a == 0 ? "" : "rotated " + std::to_string(a > 180 ? a - 360 : a) + "\u00b0";
+  int a = this->rot_angle, n = this->faces_shown;
+  std::string st = std::to_string(n) + (n == 1 ? " face" : " faces");
+  if(a != 0) st += " \u00b7 rotated " + std::to_string(a > 180 ? a - 360 : a) + "\u00b0";
+  if(!this->head_net.empty()) {
+    st += " \u00b7 " + std::to_string(this->heads_found) + (this->heads_found == 1 ? " head" : " heads");
+    if(this->head_only > 0) st += ", " + std::to_string(this->head_only) + " without face";
+  }
+  return st;
 }
 
 void FaceDetectorModule::applyFilter(cv::Mat &image) {
@@ -506,20 +703,22 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
     float inv = (float)(1.0 / scale);
     int maxf = this->property("max_faces").asInteger();
     auto affine = [](double a, double b, double c, double d, double e, double f) { return cv::Mat(cv::Matx23d(a, b, c, d, e, f), true); };
+    cv::Mat tile;
+    std::vector<cv::Rect> tiles = this->tileRects(small.size());
     auto detectAt = [&](int angle, cv::Mat &out, cv::Mat &back) {
       cv::Mat rot;
-      double W = small.cols, H = small.rows;
+      double W = tile.cols, H = tile.rows;
       if(angle == 0) {
-        rot = small;
+        rot = tile;
         back = affine(1, 0, 0, 0, 1, 0);
       } else if(angle == 90) {  // x' = H-1-y, y' = x
-        cv::rotate(small, rot, cv::ROTATE_90_CLOCKWISE);
+        cv::rotate(tile, rot, cv::ROTATE_90_CLOCKWISE);
         back = affine(0, 1, 0, -1, 0, H - 1);
       } else if(angle == 270) {  // x' = y, y' = W-1-x
-        cv::rotate(small, rot, cv::ROTATE_90_COUNTERCLOCKWISE);
+        cv::rotate(tile, rot, cv::ROTATE_90_COUNTERCLOCKWISE);
         back = affine(0, -1, W - 1, 1, 0, 0);
       } else if(angle == 180) {
-        cv::rotate(small, rot, cv::ROTATE_180);
+        cv::rotate(tile, rot, cv::ROTATE_180);
         back = affine(-1, 0, W - 1, 0, -1, H - 1);
       } else {  // free angle on a canvas big enough for the whole frame
         double r = angle * CV_PI / 180, c = std::abs(std::cos(r)), sn = std::abs(std::sin(r));
@@ -527,7 +726,7 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
         cv::Mat fwd = cv::getRotationMatrix2D(cv::Point2f((float)(W - 1) / 2, (float)(H - 1) / 2), -angle, 1.0);
         fwd.at<double>(0, 2) += (sz.width - W) / 2;
         fwd.at<double>(1, 2) += (sz.height - H) / 2;
-        cv::warpAffine(small, rot, fwd, sz, cv::INTER_LINEAR, cv::BORDER_CONSTANT);
+        cv::warpAffine(tile, rot, fwd, sz, cv::INTER_LINEAR, cv::BORDER_CONSTANT);
         cv::invertAffineTransform(fwd, back);
       }
       this->detectRaw(rot, out);
@@ -537,53 +736,59 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
       for(int i = 0; i < o.rows; i++) m = std::max(m, o.at<float>(i, 14));
       return m;
     };
-    cv::Mat out, back;
-    detectAt(this->rot_angle, out, back);
-    if(scan || out.rows == 0) {
-      for(int angle : cand) {
-        if(angle == this->rot_angle) continue;
-        cv::Mat o, bk;
-        detectAt(angle, o, bk);
-        if(best(o) > best(out) + 0.02f) {  // small margin: no flip-flopping on ties
-          out = o;
-          back = bk;
-          this->rot_angle = angle;
+    for(const cv::Rect &tr : tiles) {
+      tile = small(tr);
+      cv::Point2f off((float)tr.x, (float)tr.y);
+      cv::Mat out, back;
+      detectAt(this->rot_angle, out, back);
+      if(scan || out.rows == 0) {
+        for(int angle : cand) {
+          if(angle == this->rot_angle) continue;
+          cv::Mat o, bk;
+          detectAt(angle, o, bk);
+          if(best(o) > best(out) + 0.02f) {  // small margin: no flip-flopping on ties
+            out = o;
+            back = bk;
+            this->rot_angle = angle;
+          }
+        }
+      }
+      {
+        const double *b = back.ptr<double>(0);
+        auto map = [&](float x, float y) {
+          return cv::Point2f(((float)(b[0] * x + b[1] * y + b[2]) + off.x) * inv, ((float)(b[3] * x + b[4] * y + b[5]) + off.y) * inv);
+        };
+        for(int i = 0, n = 0; i < out.rows && n < maxf; i++, n++) {
+          const float *r = out.ptr<float>(i);
+          Face f;
+          f.id = 0;
+          f.age = 0;
+          f.missed = 0;
+          // box: bounds of the rotated box's corners
+          cv::Point2f c[4] = {map(r[0], r[1]), map(r[0] + r[2], r[1]), map(r[0], r[1] + r[3]), map(r[0] + r[2], r[1] + r[3])};
+          float x0 = c[0].x, x1 = c[0].x, y0 = c[0].y, y1 = c[0].y;
+          for(int k = 1; k < 4; k++) {
+            x0 = std::min(x0, c[k].x), x1 = std::max(x1, c[k].x);
+            y0 = std::min(y0, c[k].y), y1 = std::max(y1, c[k].y);
+          }
+          f.box = cv::Rect2f(x0, y0, x1 - x0, y1 - y0);
+          // YuNet order: right eye, left eye, nose, right mouth, left mouth (subject's sides);
+          // stored as left/right of the upright face (index 0 = image left when upright),
+          // so sort in the detection image, where the face is upright
+          bool eye_sw = r[4] > r[6], mouth_sw = r[10] > r[12];
+          f.lm[0] = eye_sw ? map(r[6], r[7]) : map(r[4], r[5]);
+          f.lm[1] = eye_sw ? map(r[4], r[5]) : map(r[6], r[7]);
+          f.lm[2] = map(r[8], r[9]);
+          f.lm[3] = mouth_sw ? map(r[12], r[13]) : map(r[10], r[11]);
+          f.lm[4] = mouth_sw ? map(r[10], r[11]) : map(r[12], r[13]);
+          f.score = r[14];
+          for(int j = 0; j < 5; j++) f.lm_raw[j] = f.lm[j];
+          det.push_back(f);
         }
       }
     }
-    {
-      const double *b = back.ptr<double>(0);
-      auto map = [&](float x, float y) {
-        return cv::Point2f((float)(b[0] * x + b[1] * y + b[2]) * inv, (float)(b[3] * x + b[4] * y + b[5]) * inv);
-      };
-      for(int i = 0; i < out.rows && (int)det.size() < maxf; i++) {
-        const float *r = out.ptr<float>(i);
-        Face f;
-        f.id = 0;
-        f.age = 0;
-        f.missed = 0;
-        // box: bounds of the rotated box's corners
-        cv::Point2f c[4] = {map(r[0], r[1]), map(r[0] + r[2], r[1]), map(r[0], r[1] + r[3]), map(r[0] + r[2], r[1] + r[3])};
-        float x0 = c[0].x, x1 = c[0].x, y0 = c[0].y, y1 = c[0].y;
-        for(int k = 1; k < 4; k++) {
-          x0 = std::min(x0, c[k].x), x1 = std::max(x1, c[k].x);
-          y0 = std::min(y0, c[k].y), y1 = std::max(y1, c[k].y);
-        }
-        f.box = cv::Rect2f(x0, y0, x1 - x0, y1 - y0);
-        // YuNet order: right eye, left eye, nose, right mouth, left mouth (subject's sides);
-        // stored as left/right of the upright face (index 0 = image left when upright),
-        // so sort in the detection image, where the face is upright
-        bool eye_sw = r[4] > r[6], mouth_sw = r[10] > r[12];
-        f.lm[0] = eye_sw ? map(r[6], r[7]) : map(r[4], r[5]);
-        f.lm[1] = eye_sw ? map(r[4], r[5]) : map(r[6], r[7]);
-        f.lm[2] = map(r[8], r[9]);
-        f.lm[3] = mouth_sw ? map(r[12], r[13]) : map(r[10], r[11]);
-        f.lm[4] = mouth_sw ? map(r[10], r[11]) : map(r[12], r[13]);
-        f.score = r[14];
-        for(int j = 0; j < 5; j++) f.lm_raw[j] = f.lm[j];
-        det.push_back(f);
-      }
-    }
+    mergeTiles(det, tiles.size() > 1);
+    this->addHeads(color, this->tileRects(color.size()), det);
   }
   this->track(det);
 
@@ -611,12 +816,20 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
                                {"nose_x", "nose_y"},
                                {"mouth_left_x", "mouth_left_y"},
                                {"mouth_right_x", "mouth_right_y"}};
-    for(int j = 0; j < 5; j++) {
-      // raw landmarks: consumers crop eyes from them, smoothing would add lag
-      c->properties[names[j][0]] = new Property(f.lm_pub[j].x / W);
-      c->properties[names[j][1]] = new Property(f.lm_pub[j].y / H);
+    if(f.has_lm && f.pub_init) {
+      for(int j = 0; j < 5; j++) {
+        c->properties[names[j][0]] = new Property(f.lm_pub[j].x / W);
+        c->properties[names[j][1]] = new Property(f.lm_pub[j].y / H);
+      }
     }
-    c->properties["landmarks"] = new Property(1);
+    c->properties["landmarks"] = new Property(f.has_lm && f.pub_init ? 1 : 0);
+    if(f.has_head) {
+      c->properties["head_x"] = new Property(f.head.x / W);
+      c->properties["head_y"] = new Property(f.head.y / H);
+      c->properties["head_width"] = new Property(f.head.width / W);
+      c->properties["head_height"] = new Property(f.head.height / H);
+      c->properties["head_score"] = new Property((double)f.head_score);
+    }
     c->properties["frame_width"] = new Property(color.cols);
     c->properties["frame_height"] = new Property(color.rows);
     this->faces.push_back(c);
@@ -649,7 +862,8 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
         cv::line(out, c[j], c[j] + cv::Point2f(sx[j] * L, 0), col, th, cv::LINE_AA);
         cv::line(out, c[j], c[j] + cv::Point2f(0, sy[j] * L), col, th, cv::LINE_AA);
       }
-      if(lms) {
+      if(f.has_head) cv::rectangle(out, f.head, col, std::max(1, th / 2), cv::LINE_AA);
+      if(lms && f.has_lm) {
         for(int j = 0; j < 5; j++) {
           cv::circle(out, f.lm[j], std::max(3, (int)(4 * k)), cv::Scalar(20, 20, 20), cv::FILLED, cv::LINE_AA);
           cv::circle(out, f.lm[j], std::max(2, (int)(3 * k)), j < 2 ? cv::Scalar(255, 255, 255) : col, cv::FILLED, cv::LINE_AA);
@@ -670,6 +884,7 @@ void FaceDetectorModule::applyFilter(cv::Mat &image) {
     }
   }
 
+  this->faces_shown = (int)this->faces.size();
   // faces first, then the frame they belong to (keeps consumers in sync)
   this->output_faces->push(&this->faces);
   publishMat(this->output_source, this->source, color);

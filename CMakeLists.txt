@@ -102,6 +102,9 @@ set(LIBMANTLE_SOURCES
     src/modules/FaceMaskModule.cpp
     src/modules/OnnxModel.cpp
     src/modules/FaceSwapModule.cpp
+    src/modules/FaceAnalysisBase.cpp
+    src/modules/FaceLandmarksModule.cpp
+    src/modules/HeadPoseModule.cpp
     src/modules/EqualizeHistModule.cpp
     src/modules/FiducialFinderModule.cpp
     src/modules/FingerTipFinderModule.cpp

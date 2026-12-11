@@ -22,7 +22,10 @@ class FaceDetectorModule : public ImageFilterModule {
   virtual ~FaceDetectorModule();
   virtual void stop();
 
-  void requestModelReload() { this->model_loaded = false; }
+  void requestModelReload() {
+    this->model_loaded = false;
+    this->head_loaded = false;
+  }
   void applyPreset();
 
  protected:
@@ -38,6 +41,10 @@ class FaceDetectorModule : public ImageFilterModule {
     cv::Point2f lm_pub[5];  // published landmarks: lm_raw through the One-Euro filter (landmark_smoothing)
     float lm_speed = 0;     // filtered landmark speed, face widths per second
     bool pub_init = false;
+    bool has_lm = true;     // this frame's detection had landmarks (false: found by the head detector only)
+    bool has_head = false;  // head box known (head detector)
+    cv::Rect2f head;        // smoothed head box, full-resolution pixels
+    float head_score = 0;
   };
   void filterLandmarks(Face &f, double dt);
   int64 last_tick = 0;
@@ -48,7 +55,15 @@ class FaceDetectorModule : public ImageFilterModule {
   // raw Nx15 detections on 'img' (see detectOnnx), empty if none
   void detectRaw(const cv::Mat &img, cv::Mat &out);
   void loadModel();
+  void loadHeadModel();
   void clearFaces();
+  // detection tiles of an image of this size (tiles property: whole frame, per eye, 2x2)
+  std::vector<cv::Rect> tileRects(cv::Size sz);
+  // duplicates from overlapping tiles: keep the best of each overlapping pair
+  static void mergeTiles(std::vector<Face> &det, bool overlap);
+  // head detector: attach head boxes to the faces, add heads without a face as faces without landmarks
+  void addHeads(const cv::Mat &img, const std::vector<cv::Rect> &tiles, std::vector<Face> &det);
+  void detectHeads(const cv::Mat &img, std::vector<cv::Rect2f> &boxes, std::vector<float> &scores);
   void track(const std::vector<Face> &detections);
   // YuNet / SCRFD through OnnxModel: same Nx15 rows as cv::FaceDetectorYN::detect
   // (x, y, w, h, 5 landmarks x/y, score), in the coordinates of 'img'
@@ -61,6 +76,11 @@ class FaceDetectorModule : public ImageFilterModule {
   cv::Ptr<cv::FaceDetectorYN> detector;  // backend "opencv"
   OnnxModel net;                         // YuNet on other backends, SCRFD always
   bool model_loaded;
+  OnnxModel head_net;  // optional head detector (YOLOv9 Wholebody34 / DEIMv2 Wholebody49)
+  bool head_loaded = false;
+  std::string head_kind;  // yolo or deim
+  bool head_imagenet = false;
+  int heads_found = 0, head_only = 0, faces_shown = 0;  // last frame, for the status line
   cv::Size detector_size;
   std::vector<Face> tracked;
   int next_id;
