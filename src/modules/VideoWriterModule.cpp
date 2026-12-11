@@ -100,10 +100,11 @@ VideoWriterModule::VideoWriterModule() : Module(MANTLE_MODULE_INPUT) {
                                              "For h264/hevc: videotoolbox = ffmpeg + Apple hardware encoder, avfoundation = AVAssetWriter "
                                              "(hardware), software = OpenCV FFmpeg (CPU). Other codecs always use ffmpeg");
   this->properties["encoder"]->setChoices("videotoolbox;avfoundation;software");
-  this->properties["codec"] = new Property(
-      "h264",
-      "h264/hevc = small files (hardware; h264 up to 4096x2304, larger frames are recorded as hevc), prores = editing (hardware), mjpeg = fast intra-only, utvideo = lossless + fast, ffv1 = "
-      "lossless + smaller, raw = uncompressed (fastest, ~6 MB per 1080p frame). The file extension is adapted to the codec");
+  this->properties["codec"] =
+      new Property("h264",
+                   "h264/hevc = small files (hardware; h264 up to 4096x2304, larger frames are recorded as hevc), prores = editing "
+                   "(hardware), mjpeg = fast intra-only, utvideo = lossless + fast, ffv1 = "
+                   "lossless + smaller, raw = uncompressed (fastest, ~6 MB per 1080p frame). The file extension is adapted to the codec");
   this->properties["codec"]->setChoices("h264;hevc;prores;mjpeg;utvideo;ffv1;raw");
   this->properties["prores_profile"] = new Property("standard", "ProRes flavour: proxy < lt < standard < hq < 4444 (quality and size)");
   this->properties["prores_profile"]->setChoices("proxy;lt;standard;hq;4444");
@@ -262,7 +263,11 @@ void VideoWriterModule::notifyData(DataStream *input) {
     if(!this->recording) return;
   }
   VideoModule *video = this->sourceVideo();
-  long seq = this->input->getSeq();  // = source video frame index (1-based)
+  long seq = this->input->getSeq();                                        // = source video frame index (1-based)
+  if(video != nullptr && Module::paused && !video->isExporting()) return;  // browsing while paused: not recorded
+  if(video != nullptr && video->hasRange() &&
+     (!video->isExporting() || (seq > 0 && (seq < video->exportFirst() || seq > video->outFrame()))))
+    return;  // recording a range: only its frames (not those still in flight from before)
   if(!this->src_checked) {
     // the worker reads these only after this frame is queued
     this->findAudioSource();
@@ -272,7 +277,8 @@ void VideoWriterModule::notifyData(DataStream *input) {
     this->rec_start = Utils::time();
     // frame numbers are the source video's frame index (1-based)
     this->start_frame = seq > 0 ? seq - 1 : video != nullptr ? std::max(0L, video->framePos() - 1) : 0;
-    this->total_frames = video != nullptr && video->frameCount() > 0 ? std::max(1L, video->frameCount() - this->start_frame) : 0;
+    long last = video != nullptr ? (video->hasRange() ? video->outFrame() : video->frameCount()) : 0;
+    this->total_frames = last > 0 ? std::max(1L, last - this->start_frame) : 0;
     LOGM(MANTLE_INFO, "recording starts at frame " << seq);
   }
 

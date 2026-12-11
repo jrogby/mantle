@@ -89,7 +89,7 @@ class MANTLEAPITest:
         try:
             response = requests.get(
                 f"{self.base_url}/pipeline/set",
-                params={'objectname': module_id, 'property': prop, 'value': value}
+                params={'objectname': module_id, 'name': prop, 'value': value}
             )
             data = response.json()
             passed = data.get('success') == 1
@@ -193,6 +193,69 @@ class MANTLEAPITest:
 
         return True
 
+    def transport(self, **params):
+        return requests.get(f"{self.base_url}/pipeline/transport", params=params, timeout=5).json()
+
+    def wait_frame(self, vid: str, n: int, timeout: float = 5.0) -> int:
+        """Shown frame of a Video module once it is n (or the last seen)"""
+        end = time.time() + timeout
+        frame = -1
+        while time.time() < end:
+            for v in self.transport().get("videos", []):
+                if v["id"] == vid:
+                    frame = v["frame"]
+            if frame == n:
+                break
+            time.sleep(0.05)
+        return frame
+
+    def test_transport(self) -> bool:
+        """Seek, step and in/out points of a video file (frame exact)"""
+        print("\n=== Testing Transport ===")
+        vid = self.test_create_module("Video")
+        img = self.test_create_module("Image")
+        if not vid or not img:
+            return False
+        ok = self.test_set_property(vid, "filename", "media/blob.avi")
+        ok = ok and self.test_set_property(img, "filename", "media/fidtest1.jpg")
+        ok = ok and self.test_start_pipeline()
+        requests.get(f"{self.base_url}/pipeline/pause?state=on", timeout=5)
+        try:
+            end = time.time() + 5
+            while True:
+                v = next(x for x in self.transport().get("videos", []) if x["id"] == vid)
+                if v["open"] and v["frames"] > 0 or time.time() > end:
+                    break
+                time.sleep(0.1)
+            self.log_test("Transport lists the video", v["open"] == 1 and v["frames"] > 100, f"{v['frames']} frames at {v['fps']} fps")
+
+            self.transport(objectname=vid, cmd="seek", frame=50)
+            f = self.wait_frame(vid, 50)
+            self.log_test("Transport seek", f == 50, f"frame {f}")
+            self.transport(objectname=vid, cmd="step", delta=1)
+            f = self.wait_frame(vid, 51)
+            self.log_test("Transport step forward", f == 51, f"frame {f}")
+            self.transport(objectname=vid, cmd="step", delta=-3)
+            f = self.wait_frame(vid, 48)
+            self.log_test("Transport step back", f == 48, f"frame {f}")
+
+            self.transport(objectname=vid, cmd="in")
+            self.transport(objectname=vid, cmd="out", frame=60)
+            v = next(x for x in self.transport()["videos"] if x["id"] == vid)
+            self.log_test("Transport in/out points", (v["in"], v["out"]) == (48, 60), f"in {v['in']} out {v['out']}")
+            self.transport(objectname=vid, cmd="clear")
+
+            res = self.transport(objectname=img, cmd="seek", frame=5)
+            self.log_test("Transport refuses non-video modules", res.get("success") == 0, res.get("message", ""))
+        except Exception as e:
+            self.log_test("Transport", False, str(e))
+            ok = False
+        requests.get(f"{self.base_url}/pipeline/pause?state=off", timeout=5)
+        self.test_stop_pipeline()
+        self.test_remove_module(img)
+        self.test_remove_module(vid)
+        return ok
+
     def run_all_tests(self):
         """Run all API tests"""
         print("=" * 60)
@@ -213,6 +276,7 @@ class MANTLEAPITest:
             self.test_factory_list()
             self.test_pipeline_status()
             self.test_simple_pipeline()
+            self.test_transport()
 
             # Summary
             print("\n" + "=" * 60)

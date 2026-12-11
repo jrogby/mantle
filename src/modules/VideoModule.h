@@ -39,11 +39,28 @@ class VideoModule : public Module {
   virtual std::string statusText();
   virtual double progress();
 
+  // transport (GUI / API, applied on the next update, also while paused):
+  // show frame n (1-based), or move by delta frames
+  void requestSeek(long n) { this->req_seek = std::max(1L, n); }
+  void requestStep(int delta) { this->req_step += delta; }
+  long inFrame();   // first frame of the range (1 if no in point)
+  long outFrame();  // last frame of the range (frame count if no out point)
+  bool hasFile() const { return this->video != nullptr || this->vt != nullptr; }
+  bool isExporting() const { return this->exporting; }
+  bool hasRange();                                         // an in or out point is set
+  long exportFirst() const { return this->export_first; }  // first frame of the running export
+
  private:
   DataStream *stream;
   DataStream *fstream;  // "Frame" output: decoded frames in GPU-shared memory
   bool exportRunning();
   bool readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop);  // false at the end
+  bool seekTo(long n, cv::Mat &bgr, FramePtr &fr);           // read frame n (1-based)
+  void publish(const cv::Mat &bgr, const FramePtr &fr, double now);
+  void convert(const FramePtr &fr, cv::Mat &bgr);  // GPU frame -> 'video' image (scale, proxy)
+  std::atomic<long> req_seek{0};
+  std::atomic<long> export_first{0};
+  std::atomic<int> req_step{0};
   class VtDecoder *vt = nullptr;  // hardware decoder (null: OpenCV is used)  // a VideoWriter in this pipeline is recording
 
   std::atomic<long> numframes{0};

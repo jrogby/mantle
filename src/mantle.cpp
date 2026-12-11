@@ -49,6 +49,8 @@
 #include "DataStream.h"
 #include "Utils.h"
 #include "modules/WindowSize.h"
+#include "modules/VideoModule.h"
+#include "modules/VideoWriterModule.h"
 
 // libevent
 #include "event.h"
@@ -966,6 +968,80 @@ void web_pipeline_pause(struct evhttp_request *req, void *arg) {
   web_message(req, Module::paused ? "paused" : "running");
 }
 
+// /pipeline/transport: state of the video file sources (not cameras), and
+// commands for one of them: ?objectname=X&cmd=seek&frame=N | step&delta=D |
+// in | out (mark the shown frame) | clear (no range)
+void web_pipeline_transport(struct evhttp_request *req, void *arg) {
+  struct evkeyvalq headers;
+  const char *uri = evhttp_request_uri(req);
+  if(uri == nullptr) return web_error(req, "unable to retreive uri");
+  evhttp_parse_query(uri, &headers);
+  const char *obj_c = evhttp_find_header(&headers, "objectname");
+  std::string obj = obj_c ? obj_c : "";
+  const char *cmd_c = evhttp_find_header(&headers, "cmd");
+  std::string cmd = cmd_c ? cmd_c : "";
+  const char *frame_c = evhttp_find_header(&headers, "frame");
+  const char *delta_c = evhttp_find_header(&headers, "delta");
+  long frame = frame_c ? atol(frame_c) : 0;
+  int delta = delta_c ? atoi(delta_c) : 0;
+  evhttp_clear_headers(&headers);
+
+  if(!cmd.empty()) {
+    VideoModule *v = obj.empty() ? nullptr : dynamic_cast<VideoModule *>(pipeline->getModuleById(obj));
+    if(v == nullptr) return web_error(req, obj.empty() ? "missing objectname" : "not a video file source");
+    if(!v->hasFile()) return web_error(req, "no video file open");
+    if(v->isExporting()) return web_error(req, "recording: stop it first");
+    if(cmd == "seek") {
+      if(frame < 1) return web_error(req, "frame must be >= 1");
+      v->requestSeek(frame);
+    } else if(cmd == "step") {
+      if(delta == 0) return web_error(req, "delta must not be 0");
+      v->requestStep(delta);
+    } else if(cmd == "in" || cmd == "out") {
+      long pos = std::max(1L, v->framePos());
+      if(frame > 0) pos = frame;
+      std::string other = cmd == "in" ? "out_frame" : "in_frame";
+      long o = v->property(other).asInteger();
+      // keep in <= out: a mark past the other one clears it
+      if(o > 0 && ((cmd == "in" && pos > o) || (cmd == "out" && pos < o))) v->property(other).set(0);
+      v->property(cmd + "_frame").set((int)pos);
+    } else if(cmd == "clear") {
+      v->property("in_frame").set(0);
+      v->property("out_frame").set(0);
+    } else
+      return web_error(req, "cmd must be seek, step, in, out or clear");
+  }
+
+  bool recording = false;
+  cJSON *root = cJSON_CreateObject();
+  cJSON *list = cJSON_CreateArray();
+  for(unsigned int i = 0; i < pipeline->size(); i++) {
+    Module *m = pipeline->getModule(i);
+    auto *w = dynamic_cast<VideoWriterModule *>(m);
+    if(w != nullptr && w->isRecording()) recording = true;
+    auto *v = dynamic_cast<VideoModule *>(m);
+    if(v == nullptr) continue;
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "id", v->property("id").asString().c_str());
+    cJSON_AddStringToObject(o, "file", v->playingFile().c_str());
+    cJSON_AddNumberToObject(o, "open", v->hasFile() ? 1 : 0);
+    cJSON_AddNumberToObject(o, "frame", (double)v->framePos());
+    cJSON_AddNumberToObject(o, "frames", (double)v->frameCount());
+    cJSON_AddNumberToObject(o, "fps", v->sourceFps());
+    cJSON_AddNumberToObject(o, "in", (double)v->property("in_frame").asInteger());
+    cJSON_AddNumberToObject(o, "out", (double)v->property("out_frame").asInteger());
+    cJSON_AddNumberToObject(o, "ended", v->ended() ? 1 : 0);
+    cJSON_AddNumberToObject(o, "exporting", v->isExporting() ? 1 : 0);
+    cJSON_AddItemToArray(list, o);
+  }
+  cJSON_AddNumberToObject(root, "success", 1);
+  cJSON_AddNumberToObject(root, "running", pipeline->isStarted() ? 1 : 0);
+  cJSON_AddNumberToObject(root, "paused", Module::paused ? 1 : 0);
+  cJSON_AddNumberToObject(root, "recording", recording ? 1 : 0);
+  cJSON_AddItemToObject(root, "videos", list);
+  web_json(req, root);
+}
+
 void web_pipeline_stop(struct evhttp_request *req, void *arg) {
   LOG(MANTLE_INFO, "Pipeline stop requested via API");
   pipeline->stop();
@@ -1743,6 +1819,7 @@ int main(int argc, char **argv) {
     evhttp_set_cb(server, "/pipeline/start", web_pipeline_start, nullptr);
     evhttp_set_cb(server, "/pipeline/stop", web_pipeline_stop, nullptr);
     evhttp_set_cb(server, "/pipeline/pause", web_pipeline_pause, nullptr);
+    evhttp_set_cb(server, "/pipeline/transport", web_pipeline_transport, nullptr);
     evhttp_set_cb(server, "/pipeline/quit", web_pipeline_quit, nullptr);
     evhttp_set_cb(server, "/pipeline/dump", web_pipeline_dump, nullptr);
     evhttp_set_cb(server, "/pipeline/stats", web_pipeline_stats, nullptr);

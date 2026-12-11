@@ -54,6 +54,7 @@ bool VtDecoder::open(const std::string &path) {
     this->impl->track = [tracks[0] retain];
     AVAssetTrack *t = this->impl->track;
     this->rate = t.nominalFrameRate;
+    this->start = CMTIME_IS_NUMERIC(t.timeRange.start) ? CMTimeGetSeconds(t.timeRange.start) : 0;
     double dur = CMTimeGetSeconds(asset.duration);
     this->frames = this->rate > 0 && std::isfinite(dur) ? (long)std::lround(dur * this->rate) : 0;
     CGSize sz = t.naturalSize;
@@ -67,7 +68,7 @@ bool VtDecoder::open(const std::string &path) {
   return true;
 }
 
-bool VtDecoder::startReader() {
+bool VtDecoder::startReader(double from) {
   Impl *im = this->impl;
   im->stopReader();
   NSError *e = nil;
@@ -76,6 +77,7 @@ bool VtDecoder::startReader() {
     this->err = e ? [[e localizedDescription] UTF8String] : "AVAssetReader failed";
     return false;
   }
+  if(from > 0) im->reader.timeRange = CMTimeRangeMake(CMTimeMakeWithSeconds(from, 90000), kCMTimePositiveInfinity);
   // NV12 (the decoder's native format: fastest), IOSurface-backed for Metal
   NSDictionary *settings = @{
     (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
@@ -101,6 +103,13 @@ bool VtDecoder::rewind() {
   if(this->impl == nullptr) return false;
   @autoreleasepool {
     return this->startReader();
+  }
+}
+
+bool VtDecoder::seek(double sec) {
+  if(this->impl == nullptr) return false;
+  @autoreleasepool {
+    return this->startReader(sec);
   }
 }
 

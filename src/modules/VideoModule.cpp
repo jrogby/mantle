@@ -63,6 +63,15 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
                                              "on the GPU (8K capable, almost no CPU); opencv = FFmpeg software decoding on the CPU");
   this->properties["decoder"]->setChoices("videotoolbox;opencv");
   this->properties["decoder"]->addCallback(videoFileChanged, this);
+  this->properties["in_frame"] = new Property(0,
+                                              "Range: first frame (1-based; 0 = from the start). A recording starts here; "
+                                              "looping playback jumps back here");
+  this->properties["in_frame"]->setMin(0);
+  this->properties["out_frame"] = new Property(0,
+                                               "Range: last frame (0 = to the end). A recording ends here; looping playback "
+                                               "jumps back to the in point");
+  this->properties["out_frame"]->setMin(0);
+  this->setPropertyGroup("Range", {"in_frame", "out_frame"});
 }
 
 VideoModule::~VideoModule() {
@@ -176,6 +185,89 @@ bool VideoModule::repushHeld() {
   return true;
 }
 
+void VideoModule::convert(const FramePtr &fr, cv::Mat &bgr) {
+  // convert only for consumers of the cv::Mat output (one GPU pass, scale included)
+  if(!fr || this->stream->getObserverCount() == 0) return;
+  double scale = inputScaleFactor(this->property("scale").asString());
+  int proxy = atoi(this->property("proxy").asString().c_str());  // "off" -> 0
+  if(proxy > 0) scale = std::min(scale, (double)proxy / std::max(fr->width(), fr->height()));
+  bgr = fr->bgr(scale);
+  if(bgr.empty()) this->setError("GPU frame conversion failed");
+}
+
+long VideoModule::inFrame() {
+  long n = this->property("in_frame").asInteger();
+  long last = this->numframes > 0 ? (long)this->numframes : n;
+  return std::max(1L, std::min(n, last));
+}
+
+bool VideoModule::hasRange() { return this->property("in_frame").asInteger() > 0 || this->property("out_frame").asInteger() > 0; }
+
+long VideoModule::outFrame() {
+  long n = this->property("out_frame").asInteger();
+  if(this->numframes > 0) n = n > 0 ? std::min(n, (long)this->numframes) : (long)this->numframes;
+  return std::max(n, this->inFrame());
+}
+
+bool VideoModule::seekTo(long n, cv::Mat &bgr, FramePtr &fr) {
+  if(this->numframes > 0) n = std::min(n, (long)this->numframes);
+  n = std::max(1L, n);
+  if(this->vt != nullptr) {
+    double fps = this->src_fps > 0 ? (double)this->src_fps : 30;
+    double start = this->vt->startTime();
+    bool next = n == this->pos_frame + 1 && !this->at_end;
+    // the middle of frame n: the reader starts with the frame shown then, its
+    // time stamp clipped to the requested time (hence floor below). Next to a
+    // keyframe it can start after it: then start earlier and read up to n
+    const double back[] = {0, 0.5, 2};
+    for(double b : back) {
+      if(!next && !this->vt->seek(start + (n - 1 + 0.5) / fps - b)) return false;
+      next = false;
+      for(int i = 0; i < 600; i++) {
+        fr = this->vt->read();
+        if(!fr) break;
+        long idx = (long)std::floor((fr->pts() - start) * fps + 0.01);
+        if(idx < n - 1) continue;
+        if(idx > n - 1 && i == 0 && b < back[2]) break;  // overshot: try earlier
+        this->pos_frame = idx + 1;
+        this->pos_sec = fr->pts();
+        this->convert(fr, bgr);
+        return true;
+      }
+    }
+    return false;
+  }
+  if(this->video == nullptr) return false;
+  if(n != this->pos_frame + 1 || this->at_end) this->video->set(cv::CAP_PROP_POS_FRAMES, (double)(n - 1));
+  if(!this->video->read(bgr) || bgr.empty()) return false;
+  this->pos_sec = this->video->get(cv::CAP_PROP_POS_MSEC) / 1000.0;
+  this->pos_frame = (long)this->video->get(cv::CAP_PROP_POS_FRAMES);
+  double scale = inputScaleFactor(this->property("scale").asString());
+  int proxy = atoi(this->property("proxy").asString().c_str());
+  if(proxy > 0) scale = std::min(scale, (double)proxy / std::max(bgr.cols, bgr.rows));
+  inputScale(bgr, bgr, scale);
+  return true;
+}
+
+void VideoModule::publish(const cv::Mat &captured, const FramePtr &fr, double now) {
+  // swap in the new frame under the stream lock so readers never see a half-updated Mat
+  this->stream->lock();
+  this->frame = captured;
+  this->stream->unlock();
+  this->held = captured;
+  this->held_frame = fr;
+  this->held_gen = Module::refresh_gen;
+  this->pushed_at = now;
+  Module::setCurrentSeq(this->pos_frame);  // frame number carried by the push
+  if(!captured.empty()) this->stream->push(&this->frame);
+  if(fr) {
+    this->fstream->lock();
+    this->frame_out = fr;
+    this->fstream->unlock();
+    this->fstream->push(&this->frame_out);
+  }
+}
+
 bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
   double scale = inputScaleFactor(this->property("scale").asString());
   int proxy = atoi(this->property("proxy").asString().c_str());  // "off" -> 0
@@ -188,12 +280,7 @@ bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
     if(!fr) return false;
     this->pos_sec = fr->pts();
     this->pos_frame++;
-    // convert only for consumers of the cv::Mat output (one GPU pass, scale included)
-    if(this->stream->getObserverCount() > 0) {
-      if(proxy > 0) scale = std::min(scale, (double)proxy / std::max(fr->width(), fr->height()));
-      bgr = fr->bgr(scale);
-      if(bgr.empty()) this->setError("GPU frame conversion failed");
-    }
+    this->convert(fr, bgr);
     return true;
   }
   bool ok = this->video->read(bgr) && !bgr.empty();
@@ -211,6 +298,24 @@ bool VideoModule::readNext(cv::Mat &bgr, FramePtr &fr, bool may_loop) {
 
 void VideoModule::update() {
   bool open = this->video != nullptr || this->vt != nullptr;
+
+  // transport: seek or step (shown at once, also while paused)
+  long target = this->req_seek.exchange(0);
+  int step = this->req_step.exchange(0);
+  if(open && (target > 0 || step != 0) && !this->exporting) {
+    if(target <= 0) target = this->pos_frame + step;
+    cv::Mat captured;
+    FramePtr fr;
+    double now = Utils::time();
+    if(this->seekTo(target, captured, fr)) {
+      this->at_end = false;
+      this->next_due = now + (this->src_fps > 0 ? 1.0 / this->src_fps : 0);
+      this->publish(captured, fr, now);
+    } else
+      LOGM(MANTLE_WARNING, "cannot show frame " << target << " of " << this->playing);
+    return;
+  }
+
   if(Module::paused && open) {
     double now = Utils::time();
     this->pushed_at = now;  // no export timeout while paused
@@ -218,20 +323,43 @@ void VideoModule::update() {
     if(!this->repushHeld()) this->statsNoFrame();
     return;
   }
-  if(!open || this->at_end) {
+  double now = Utils::time();
+  bool paced = open && this->exportRunning();
+  bool ranged = open && this->hasRange();
+  if(!paced && this->exporting) {
+    // the recording ended or was stopped: back to playback (transport unlocked)
+    Module::export_mode = false;
+    this->exporting = false;
+  }
+  // a range is recorded from its in point, also after playback stopped at its end
+  if(!open || (this->at_end && !(paced && !this->exporting && ranged))) {
     this->statsNoFrame();  // no (valid) file, or played to the end
     return;
   }
 
-  double now = Utils::time();
-  bool paced = this->exportRunning();
   if(paced && !this->exporting) {
     // export starts: frame numbers restart, every frame gets processed
     this->recorded_seq = this->pos_frame.load();
+    this->export_first = this->pos_frame + 1;
     Module::export_epoch++;
     Module::export_mode = true;
-  } else if(!paced && this->exporting)
-    Module::export_mode = false;
+    if(ranged) {
+      // a range is set: record it from its first frame
+      this->exporting = true;
+      cv::Mat captured;
+      FramePtr fr;
+      long first = this->inFrame();
+      if(this->seekTo(first, captured, fr)) {
+        this->at_end = false;
+        this->recorded_seq = this->pos_frame - 1;
+        this->export_first = this->pos_frame.load();
+        LOGM(MANTLE_INFO, "recording frames " << this->pos_frame << " to " << this->outFrame());
+        this->publish(captured, fr, now);
+      } else
+        LOGM(MANTLE_WARNING, "cannot seek to the in point (frame " << first << ")");
+      return;
+    }
+  }
   this->exporting = paced;
   if(paced) {
     // export: the pipeline itself holds the next frame back until the
@@ -260,9 +388,29 @@ void VideoModule::update() {
     this->next_due = std::max(this->next_due + 1.0 / (this->src_fps * speed), now - 0.1);
   }
 
+  // range: the out point ends a recording; looping playback jumps back to the in point
+  bool loop = !paced && this->property("loop").asBool();
+  if(ranged && this->pos_frame >= this->outFrame() && this->pos_frame > 0) {
+    if(loop) {
+      cv::Mat captured;
+      FramePtr fr;
+      if(this->seekTo(this->inFrame(), captured, fr)) {
+        this->publish(captured, fr, now);
+        return;
+      }
+    }
+    if(this->pos_frame >= this->outFrame()) {
+      LOGM(MANTLE_INFO, "reached the out point (frame " << this->pos_frame << ")");
+      this->at_end = true;
+      this->statsNoFrame();
+      return;
+    }
+  }
+
   cv::Mat captured;
   FramePtr fr;
-  bool ok = this->readNext(captured, fr, !paced && this->property("loop").asBool());
+  bool ok = this->readNext(captured, fr, loop && this->inFrame() <= 1);
+  if(!ok && loop && this->inFrame() > 1 && this->seekTo(this->inFrame(), captured, fr)) ok = true;
   if(!ok) {
     LOGM(MANTLE_INFO, "end of video " << this->playing << " (" << this->pos_frame << " frames)");
     this->at_end = true;
@@ -270,22 +418,7 @@ void VideoModule::update() {
     return;
   }
 
-  // swap in the new frame under the stream lock so readers never see a half-updated Mat
-  this->stream->lock();
-  this->frame = captured;
-  this->stream->unlock();
-  this->held = captured;
-  this->held_frame = fr;
-  this->held_gen = Module::refresh_gen;
-  this->pushed_at = now;
-  Module::setCurrentSeq(this->pos_frame);  // frame number carried by the push
-  if(!captured.empty()) this->stream->push(&this->frame);
-  if(fr) {
-    this->fstream->lock();
-    this->frame_out = fr;
-    this->fstream->unlock();
-    this->fstream->push(&this->frame_out);
-  }
+  this->publish(captured, fr, now);
 }
 
 std::string VideoModule::statusText() {

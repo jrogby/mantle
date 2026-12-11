@@ -22,6 +22,10 @@ class VtDecoder {
 
   FramePtr read();  // next frame, null at the end
   bool rewind();    // back to the first frame
+  // continue from the frame shown at 'sec' (presentation time). The first
+  // frame's time stamp is clipped to 'sec'. False on failure
+  bool seek(double sec);
+  double startTime() const { return this->start; }  // presentation time of the first frame
 
   double fps() const { return this->rate; }
   long frameCount() const { return this->frames; }
@@ -32,8 +36,9 @@ class VtDecoder {
  private:
   struct Impl;
   Impl *impl;
-  bool startReader();
+  bool startReader(double from = -1);
   double rate = 0;
+  double start = 0;
   long frames = 0;
   int w = 0, h = 0;
   std::string err;
