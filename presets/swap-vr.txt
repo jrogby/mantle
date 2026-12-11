@@ -8,7 +8,9 @@ pipeline set vid proxy 1920
 pipeline create FaceDetector vrfaces
 pipeline set vrfaces markers 0
 pipeline set vrfaces auto_rotate off
-pipeline set vrfaces max_faces 2
+pipeline set vrfaces max_faces 1
+pipeline set vrfaces tiles sbs
+pipeline set vrfaces head_detector yolov9_t
 pipeline create VRFaceUnwarp unwarp
 pipeline set unwarp max_faces 1
 pipeline create FaceDetector faces
