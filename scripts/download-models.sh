@@ -4,6 +4,7 @@
 #   scripts/download-models.sh             all models
 #   scripts/download-models.sh swap gpen   only models whose file name matches
 #   scripts/download-models.sh yunet iris  small models only (~3 MB, used by CI)
+#   scripts/download-models.sh head pose   head detection + head pose models
 #
 # Files that already exist with the expected size are skipped.
 #
@@ -26,6 +27,8 @@ HF=https://huggingface.co/ModernoTech/FaceSwap-Models/resolve/main
 FF=https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0
 ZOO=https://github.com/opencv/opencv_zoo/raw/main/models
 MP=https://storage.googleapis.com/mediapipe-assets
+FF36=https://github.com/facefusion/facefusion-assets/releases/download/models-3.6.0
+HP=https://github.com/PINTO0309/High-Angle_Robust_Fast_Head_Pose_Estimation/releases/download/weights
 
 # file  size  url
 MODELS="
@@ -40,6 +43,21 @@ face_swap_moderno_core_v1.1.onnx        277685504 $HF/moderno-faceswap-core-v1.1
 face_restore_gpen256.onnx               75718845  $HF/enhancers/moderno-face-enhancer-gpen256-coreml.onnx
 face_restore_gfpgan_v1.4.onnx           0         $FF/gfpgan_1.4.onnx
 face_restore_codeformer.onnx            376951650 $FF/codeformer.onnx
+head_detection_yolov9_t_wholebody34.onnx   8192670   $HP/yolov9_t_wholebody34_0100_1x3x640x640.onnx
+head_detection_deimv2_n_wholebody49.onnx   15984571  $HP/deimv2_hgnetv2_n_wholebody49_boxes_only.onnx
+head_detection_deimv2_s_wholebody49.onnx   42446950  $HP/deimv2_dinov3_s_wholebody49_boxes_only.onnx
+face_landmarks_hrffa_hg0_256.onnx          6880606   $HP/hrffa_hg0_ibug68_Nx3x256x256.onnx
+face_landmarks_hrffa_vitt_256.onnx         35805656  $HP/hrffa_vitt_ibug68_Nx3x256x256.onnx
+head_pose_hfhpe_vitt_128.onnx              22572653  $HP/vitt_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#vitt_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_vitt_ypr_kappa_Nx3x128x128.onnx
+head_pose_hfhpe_hgnetv2_128.onnx           7478141   $HP/hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#hgnetv2_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_hgnetv2_ypr_kappa_Nx3x128x128.onnx
+head_pose_6drepnet360.onnx                 94022523  $HP/sixdrepnet360_1x3x224x224_full.onnx
+face_age_fran.onnx                         130785959 $FF36/fran.onnx
+face_edit_liveportrait_feature_extractor.onnx 3354251   $FF/live_portrait_feature_extractor.onnx
+face_edit_liveportrait_motion_extractor.onnx  112636642 $FF/live_portrait_motion_extractor.onnx
+face_edit_liveportrait_generator.onnx         222263347 $FF/live_portrait_generator.onnx
+face_edit_liveportrait_stitcher.onnx          193259    $FF/live_portrait_stitcher.onnx
+face_edit_liveportrait_eye_retargeter.onnx    581421    $FF/live_portrait_eye_retargeter.onnx
+face_edit_liveportrait_lip_retargeter.onnx    151022    $FF/live_portrait_lip_retargeter.onnx
 "
 
 file_size() { stat -L -f %z "$1" 2>/dev/null || stat -L -c %s "$1"; }
@@ -60,7 +78,13 @@ echo "$MODELS" | while read -r NAME SIZE URL; do
         continue
     fi
     echo "download  $NAME"
-    curl -fL --progress-bar -o "$NAME.part" "$URL"
+    case "$URL" in
+    *#*)  # a file inside a .tar.gz release asset: URL#member
+        curl -fL --progress-bar -o "$NAME.tar.gz.part" "${URL%%#*}"
+        tar -xzOf "$NAME.tar.gz.part" "${URL#*#}" > "$NAME.part"
+        rm -f "$NAME.tar.gz.part" ;;
+    *)  curl -fL --progress-bar -o "$NAME.part" "$URL" ;;
+    esac
     if [ "$SIZE" != 0 ] && [ "$(file_size "$NAME.part")" != "$SIZE" ]; then
         echo "error: $NAME has an unexpected size, kept as $NAME.part" >&2
         exit 1
