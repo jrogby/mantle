@@ -43,6 +43,12 @@ class OnnxModel {
   // Run and return every output by name (float32 N-d Mats, own copies).
   std::map<std::string, cv::Mat> runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs);
 
+  // Run a batch [N, ...] through the first input. Models with a fixed batch of 1
+  // (as exported, or pinned for CoreML) run once per item; the outputs are joined
+  // along dim 0 again.
+  std::map<std::string, cv::Mat> runBatch(const cv::Mat &blob);
+  bool fixedBatch() const;  // first input's batch dimension is 1
+
   // the model's inputs as its file declares them (ONNX Runtime only; empty
   // with OpenCV dnn): name and shape, -1 for a free dimension
   struct Input {

@@ -4,6 +4,7 @@
  */
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -159,21 +160,37 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
           eng = "onnxruntime/" + (backend == "auto" ? std::string("coreml") : backend);
         } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
-      im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
-      // CoreML rejects unbounded dims (e.g. batch "None"): pin symbolic dims to 1 and reload
-      bool pinned = false;
-      for(size_t i = 0; i < im->session->GetInputCount(); i++) {
-        Ort::ConstTensorTypeAndShapeInfo ti = im->session->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo();
-        std::vector<const char *> sym(ti.GetShape().size());
-        ti.GetSymbolicDimensions(sym.data(), sym.size());
-        std::vector<int64_t> shape = ti.GetShape();
-        for(size_t d = 0; d < shape.size(); d++)
-          if(shape[d] < 0 && sym[d] && *sym[d]) {
-            so.AddFreeDimensionOverrideByName(sym[d], 1);
-            pinned = true;
-          }
+      // CoreML rejects unbounded dims (e.g. batch "N"): pin symbolic input dims to 1 and
+      // reload. Some models fail to build at all with them: then read the dims from a
+      // plain CPU session first.
+      auto pin = [&](Ort::Session &sess) {
+        bool pinned = false;
+        for(size_t i = 0; i < sess.GetInputCount(); i++) {
+          Ort::TypeInfo info = sess.GetInputTypeInfo(i);  // the shape info below is a view into it
+          Ort::ConstTensorTypeAndShapeInfo ti = info.GetTensorTypeAndShapeInfo();
+          std::vector<const char *> sym(ti.GetShape().size());
+          ti.GetSymbolicDimensions(sym.data(), sym.size());
+          std::vector<int64_t> shape = ti.GetShape();
+          for(size_t d = 0; d < shape.size(); d++)
+            if(shape[d] < 0 && sym[d] && *sym[d]) {
+              so.AddFreeDimensionOverrideByName(sym[d], 1);
+              pinned = true;
+            }
+        }
+        return pinned;
+      };
+      try {
+        im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
+        if(pin(*im->session) && backend != "ort_cpu") im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
+      } catch(Ort::Exception &e) {
+        if(backend == "ort_cpu") throw;
+        Ort::SessionOptions plain;
+        plain.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_DISABLE_ALL);
+        Ort::Session probe(ortEnv(), path.c_str(), plain);
+        if(!pin(probe)) throw;
+        LOG(MANTLE_INFO, path << ": CoreML needs fixed input sizes, running with batch 1");
+        im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
       }
-      if(pinned && backend != "ort_cpu") im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));
       Ort::AllocatorWithDefaultOptions alloc;
       for(size_t i = 0; i < im->session->GetInputCount(); i++) {
         im->in_names.push_back(im->session->GetInputNameAllocated(i, alloc).get());
@@ -237,6 +254,34 @@ cv::Mat OnnxModel::run(const std::vector<std::pair<std::string, cv::Mat> > &inpu
 
 std::map<std::string, cv::Mat> OnnxModel::runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs) {
   return this->runAll(inputs, false);
+}
+
+bool OnnxModel::fixedBatch() const { return !this->in_info.empty() && !this->in_info[0].shape.empty() && this->in_info[0].shape[0] == 1; }
+
+std::map<std::string, cv::Mat> OnnxModel::runBatch(const cv::Mat &blob) {
+  int N = blob.dims > 0 ? blob.size[0] : 0;
+  if(N <= 1 || !this->fixedBatch()) return this->runAll({std::make_pair(std::string(), blob)}, false);
+  std::vector<int> sz(blob.size.p, blob.size.p + blob.dims);
+  sz[0] = 1;
+  cv::Mat src = blob.isContinuous() ? blob : blob.clone();
+  std::map<std::string, cv::Mat> out;
+  for(int n = 0; n < N; n++) {
+    cv::Mat one(blob.dims, sz.data(), src.type(), const_cast<uchar *>(src.ptr(n)));
+    std::map<std::string, cv::Mat> r = this->runAll({std::make_pair(std::string(), one)}, false);
+    for(std::map<std::string, cv::Mat>::iterator it = r.begin(); it != r.end(); ++it) {
+      const cv::Mat &m = it->second;
+      cv::Mat &dst = out[it->first];
+      if(dst.empty()) {
+        std::vector<int> osz(m.size.p, m.size.p + m.dims);
+        if(osz.empty() || osz[0] != 1) throw std::runtime_error("output '" + it->first + "' has no batch dimension");
+        osz[0] = N;
+        dst.create(m.dims, osz.data(), m.type());
+      }
+      size_t bytes = m.total() * m.elemSize();
+      std::memcpy(dst.ptr(n), m.ptr(), bytes);
+    }
+  }
+  return out;
 }
 
 std::map<std::string, cv::Mat> OnnxModel::runAll(const std::vector<std::pair<std::string, cv::Mat> > &inputs, bool first_only) {
