@@ -101,6 +101,7 @@ set(LIBMANTLE_SOURCES
     src/modules/FaceRestoreModule.cpp
     src/modules/FaceAgeModule.cpp
     src/modules/FaceEditModule.cpp
+    src/modules/SuperResolutionModule.cpp
     src/modules/FaceMaskModule.cpp
     src/modules/OnnxModel.cpp
     src/modules/FaceSwapModule.cpp
@@ -120,6 +121,7 @@ set(LIBMANTLE_SOURCES
     src/modules/ImageDisplayModule.cpp
     src/modules/VideoWriterModule.cpp
     src/modules/WindowSize.mm
+    src/modules/VtSuperRes.mm
     src/modules/ImageFilterModule.cpp
     src/modules/ImageModule.cpp
     src/modules/InvertModule.cpp
@@ -157,7 +159,7 @@ target_link_directories(libmantle PUBLIC ${LIBLO_LIBRARY_DIRS})
 
 # Build mantle executable
 add_executable(mantle ${DAEMON_SOURCES})
-target_link_libraries(mantle libmantle "-framework Cocoa" ${OpenCV_LIBS} ${CJSON_LIBRARIES} ${LIBEVENT_LIBRARIES})
+target_link_libraries(mantle libmantle "-framework Cocoa" "-framework VideoToolbox" ${OpenCV_LIBS} ${CJSON_LIBRARIES} ${LIBEVENT_LIBRARIES})
 target_link_directories(mantle PRIVATE ${CJSON_LIBRARY_DIRS} ${LIBEVENT_LIBRARY_DIRS})
 
 # Platform-specific linking

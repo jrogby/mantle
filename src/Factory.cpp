@@ -64,6 +64,7 @@ void Factory::init() {
   REGISTER_MODULE(FaceRestore);
   REGISTER_MODULE(FaceAge);
   REGISTER_MODULE(FaceEdit);
+  REGISTER_MODULE(SuperResolution);
   REGISTER_MODULE(FaceMask);
   REGISTER_MODULE(FaceSwap);
   REGISTER_MODULE(MunkresBlobTracker);

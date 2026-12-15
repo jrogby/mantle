@@ -62,6 +62,7 @@ libmantle_src = [
   'src/modules/FaceRestoreModule.cpp',
   'src/modules/FaceAgeModule.cpp',
   'src/modules/FaceEditModule.cpp',
+  'src/modules/SuperResolutionModule.cpp',
   'src/modules/FaceMaskModule.cpp',
   'src/modules/OnnxModel.cpp',
   'src/modules/FaceSwapModule.cpp',
@@ -80,6 +81,7 @@ libmantle_src = [
   'src/modules/WindowSize.mm',
   'src/modules/VtDecoder.mm',
   'src/modules/VtEncoder.mm',
+  'src/modules/VtSuperRes.mm',
   'src/Frame.mm',
   'src/vr/Projection.cpp',
   'src/vr/Probe.cpp',
@@ -201,7 +203,7 @@ if os.environ.get('CXX'): env.Replace(CXX=os.environ['CXX'])
 
 # Add Apple frameworks for Apple Silicon
 env.Append(
-  FRAMEWORKS = ['Cocoa', 'AVFoundation', 'CoreMedia', 'CoreVideo', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders'],
+  FRAMEWORKS = ['Cocoa', 'AVFoundation', 'CoreMedia', 'CoreVideo', 'Metal', 'MetalKit', 'CoreML', 'Accelerate', 'MetalPerformanceShaders', 'VideoToolbox'],
   CPPDEFINES = ['MANTLE_APPLE_SILICON_ONLY', 'MANTLE_M3_PLUS'],
   CCFLAGS = ['-target', 'arm64-apple-macos13'],
   CPPPATH = ['src']  # Add src directory for OpenCVCompat.h and other headers

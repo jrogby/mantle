@@ -98,6 +98,12 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 | `FaceAge`            | Makes faces older or younger (FRAN, ~0.5 s per face, beside the video)                 |
 | `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~1 s per face)                    |
 
+### Upscaling
+
+| Module            | What it does                                                                                          |
+|-------------------|-------------------------------------------------------------------------------------------------------|
+| `SuperResolution` | Video upscaling: Apple VideoToolbox (quality / low latency), Real-ESRGAN, BSRGAN, TSPAN, RealBasicVSR |
+
 ### Layered effects
 
 | Module           | What it does                                           |

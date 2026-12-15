@@ -12,6 +12,7 @@ export const MODULE_GROUPS = [
     ['Blobs & markers', ['BlobFinder', 'GreedyBlobTracker', 'MunkresBlobTracker', 'FiducialFinder', 'FingerTipFinder', 'PeakFinder', 'HuObjectFinder']],
     ['Face & eye tracking', ['FaceDetector', 'FaceLandmarks', 'HeadPose', 'EyeTracker', 'EyeTracker2', 'MultiPersonTracker']],
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap', 'FaceAge', 'FaceEdit']],
+    ['Upscaling', ['SuperResolution']],
     ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
     ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
     ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
@@ -71,6 +72,7 @@ export const MODULE_SUMMARIES = {
     FaceRestore: 'Sharpens and restores faces (GFPGAN, CodeFormer, GPEN)',
     FaceAge: 'Makes faces older or younger (FRAN)',
     FaceEdit: 'Changes expressions and head rotation (LivePortrait)',
+    SuperResolution: 'Upscales video (Apple VideoToolbox, Real-ESRGAN, BSRGAN, TSPAN, RealBasicVSR)',
     FaceSwap: 'Swaps faces to an identity from an image or live source',
     // VR
     VRFaceUnwarp: 'Straight face views from VR video (both eyes) for the face modules; detects the lens',

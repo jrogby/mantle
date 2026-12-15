@@ -5,6 +5,7 @@
 #   scripts/download-models.sh swap gpen   only models whose file name matches
 #   scripts/download-models.sh yunet iris  small models only (~3 MB, used by CI)
 #   scripts/download-models.sh head pose   head detection + head pose models
+#   scripts/download-models.sh upscale     super resolution models
 #
 # Files that already exist with the expected size are skipped.
 #
@@ -29,6 +30,7 @@ ZOO=https://github.com/opencv/opencv_zoo/raw/main/models
 MP=https://storage.googleapis.com/mediapipe-assets
 FF36=https://github.com/facefusion/facefusion-assets/releases/download/models-3.6.0
 HP=https://github.com/PINTO0309/High-Angle_Robust_Fast_Head_Pose_Estimation/releases/download/weights
+VM=https://github.com/visomaster/visomaster-assets/releases/download/v0.1.0
 
 # file  size  url
 MODELS="
@@ -58,6 +60,15 @@ face_edit_liveportrait_generator.onnx         222263347 $FF/live_portrait_genera
 face_edit_liveportrait_stitcher.onnx          193259    $FF/live_portrait_stitcher.onnx
 face_edit_liveportrait_eye_retargeter.onnx    581421    $FF/live_portrait_eye_retargeter.onnx
 face_edit_liveportrait_lip_retargeter.onnx    151022    $FF/live_portrait_lip_retargeter.onnx
+upscale_realesr_general_x4v3.onnx             4871181   $VM/realesr-general-x4v3.onnx
+upscale_realesrgan_x4plus.onnx                33606180  $VM/RealESRGAN_x4plus.fp16.onnx
+upscale_realesrgan_x2plus.onnx                33619494  $VM/RealESRGAN_x2plus.fp16.onnx
+upscale_bsrgan_x4.onnx                        33606180  $VM/BSRGANx4.fp16.onnx
+upscale_bsrgan_x2.onnx                        33531571  $VM/BSRGANx2.fp16.onnx
+upscale_ultrasharp_x4.onnx                    33606180  $VM/4x-UltraSharp.fp16.onnx
+upscale_ultramix_smooth_x4.onnx               33606180  $VM/4x-UltraMix_Smooth.fp16.onnx
+upscale_tspan_animeup_x2.onnx                 1951250   https://github.com/Kim2091/Kim2091-Models/releases/download/2x-AnimeUp/2x-AnimeUp_fp32.onnx
+upscale_realbasicvsr_x4_t10.onnx              59919205  https://github.com/streamdock-dev/models/releases/download/models-1.0.0/realbasicvsr_x4_t10.onnx
 "
 
 file_size() { stat -L -f %z "$1" 2>/dev/null || stat -L -c %s "$1"; }

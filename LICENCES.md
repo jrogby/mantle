@@ -25,22 +25,28 @@ These are fetched by the user and are **not** part of this repository or the
 release archives. Their licenses differ, and several only allow
 non-commercial or research use. Check each before using results publicly.
 
-| Model                                 | Upstream                  | Typical license (verify at the source)               |
-| ------------------------------------- | ------------------------- | ---------------------------------------------------- |
-| inswapper 128 / moderno faceswap core | InsightFace / ModernoTech | non-commercial research                              |
-| ArcFace w600k r50 recognizer          | InsightFace               | non-commercial research                              |
-| SCRFD detectors                       | InsightFace / ModernoTech | non-commercial research                              |
-| GFPGAN 1.4                            | TencentARC                | Apache 2.0 (check model card)                        |
-| CodeFormer                            | S-Lab, NTU                | S-Lab License 1.0, non-commercial                    |
-| GPEN-256                              | Yang et al. / ModernoTech | check model card                                     |
-| face occluder mask                    | FaceFusion assets         | check model card                                     |
-| YOLOv9-t Wholebody34 head detector    | PINTO0309                 | MIT                                                  |
-| DEIMv2 Wholebody49 head detectors     | PINTO0309 / Intellindust  | Apache 2.0 per PINTO; official DEIMv2 non-commercial |
-| HRFFA landmarks                       | PINTO0309                 | code MIT; weights not stated (research datasets)     |
-| HFHPE head pose                       | PINTO0309                 | code MIT; weights not stated                         |
-| 6DRepNet360 head pose                 | Hempel et al. / PINTO0309 | code MIT; trained on research datasets               |
-| FRAN age                              | FaceFusion assets         | MIT per FaceFusion                                   |
-| LivePortrait (FaceFusion export)      | Kuaishou / FaceFusion     | MIT                                                  |
+| Model                                      | Upstream                  | Typical license (verify at the source)               |
+| ------------------------------------------ | ------------------------- | ---------------------------------------------------- |
+| inswapper 128 / moderno faceswap core      | InsightFace / ModernoTech | non-commercial research                              |
+| ArcFace w600k r50 recognizer               | InsightFace               | non-commercial research                              |
+| SCRFD detectors                            | InsightFace / ModernoTech | non-commercial research                              |
+| GFPGAN 1.4                                 | TencentARC                | Apache 2.0 (check model card)                        |
+| CodeFormer                                 | S-Lab, NTU                | S-Lab License 1.0, non-commercial                    |
+| GPEN-256                                   | Yang et al. / ModernoTech | check model card                                     |
+| face occluder mask                         | FaceFusion assets         | check model card                                     |
+| YOLOv9-t Wholebody34 head detector         | PINTO0309                 | MIT                                                  |
+| DEIMv2 Wholebody49 head detectors          | PINTO0309 / Intellindust  | Apache 2.0 per PINTO; official DEIMv2 non-commercial |
+| HRFFA landmarks                            | PINTO0309                 | code MIT; weights not stated (research datasets)     |
+| HFHPE head pose                            | PINTO0309                 | code MIT; weights not stated                         |
+| 6DRepNet360 head pose                      | Hempel et al. / PINTO0309 | code MIT; trained on research datasets               |
+| FRAN age                                   | FaceFusion assets         | MIT per FaceFusion                                   |
+| LivePortrait (FaceFusion export)           | Kuaishou / FaceFusion     | MIT                                                  |
+| Real-ESRGAN x4plus / x2plus / general-x4v3 | Xintao Wang / TencentARC  | BSD-3-Clause                                         |
+| BSRGAN x4 / x2                             | Kai Zhang (cszn)          | Apache 2.0                                           |
+| 4x-UltraSharp, 4x-UltraMix_Smooth          | Kim2091                   | CC BY-NC-SA 4.0, non-commercial                      |
+| TSPAN 2x-AnimeUp                           | Kim2091                   | code Apache 2.0; weights CC BY-NC-SA 4.0             |
+| RealBasicVSR x4 (ONNX: streamdock-dev)     | Chan et al. (CVPR 2022)   | Apache 2.0                                           |
+| VideoToolbox super resolution              | Apple (macOS 26)          | part of macOS, Apple SDK terms                       |
 
 ## Runtime dependencies (installed via Homebrew, not bundled)
 
