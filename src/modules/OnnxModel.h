@@ -32,7 +32,9 @@ class OnnxModel {
   ~OnnxModel();
 
   // Load a model. Returns false (and fills error()) on failure.
-  bool load(const std::string &path, const std::string &backend);
+  // dims: values for named free input dimensions (e.g. {"height", 256}); CoreML
+  // needs fixed sizes, so free dims not listed are pinned to 1
+  bool load(const std::string &path, const std::string &backend, const std::map<std::string, int64_t> &dims = {});
   void release();
   bool empty() const;
 

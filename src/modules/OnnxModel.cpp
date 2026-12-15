@@ -109,7 +109,7 @@ bool OnnxModel::empty() const {
   return this->impl->net.empty();
 }
 
-bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) {
+bool OnnxModel::load(const std::string &path_in, const std::string &backend_in, const std::map<std::string, int64_t> &dims) {
   const std::string path = Utils::resolvePath(path_in);
   this->release();
   this->err.clear();
@@ -156,8 +156,10 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
             ti.GetSymbolicDimensions(sym.data(), sym.size());
             for(size_t d = 0; d < shape.size(); d++)
               if(shape[d] < 0 && sym[d] && *sym[d] && pinned.find(std::string(sym[d]) + "=") == std::string::npos) {
-                so.AddFreeDimensionOverrideByName(sym[d], 1);
-                pinned += std::string(sym[d]) + "=1;";
+                std::map<std::string, int64_t>::const_iterator di = dims.find(sym[d]);
+                int64_t val = di != dims.end() ? di->second : 1;
+                so.AddFreeDimensionOverrideByName(sym[d], val);
+                pinned += std::string(sym[d]) + "=" + std::to_string(val) + ";";
               }
           }
         }
@@ -187,7 +189,7 @@ bool OnnxModel::load(const std::string &path_in, const std::string &backend_in) 
         try {
           so.AppendExecutionProvider("CoreML", opt);
           eng = "onnxruntime/" + (backend == "auto" ? std::string("coreml") : backend);
-          if(!pinned.empty()) eng += " (batch 1)";
+          if(!pinned.empty()) eng += " (fixed " + pinned.substr(0, pinned.size() - 1) + ")";
         } catch(Ort::Exception &e) { LOG(MANTLE_WARNING, "CoreML execution provider unavailable (" << e.what() << "): using CPU"); }
       }
       im->session.reset(new Ort::Session(ortEnv(), path.c_str(), so));

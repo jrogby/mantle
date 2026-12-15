@@ -161,14 +161,16 @@ export class PropertyEditor {
         }
     }
 
-    // show_if: "key=value", "key!=value", "key~text" (contains), against current values
+    // show_if: "key=value", "key!=value", "key~text" (contains), against current values;
+    // = and != take alternatives: "key=a|b|c" (any of them), "key!=a|b" (none of them)
     static showIf(cond, values) {
         if (!cond) return true;
         const m = cond.match(/^([\w]+)(!=|=|~)(.*)$/);
         if (!m) return true;
         const v = String(values?.[m[1]] ?? '');
-        if (m[2] === '=') return v === m[3];
-        if (m[2] === '!=') return v !== m[3];
+        const alts = m[3].split('|');
+        if (m[2] === '=') return alts.includes(v);
+        if (m[2] === '!=') return !alts.includes(v);
         return v.includes(m[3]);
     }
 
