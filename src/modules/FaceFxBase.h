@@ -87,8 +87,13 @@ class FaceFxBase : public ImageFilterModule {
   // frame-size mask (e.g. FaceMask) multiplied in; blend: overall 0..1.
   static void pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, const cv::Mat &soft, double blend,
                            const cv::Mat &frame_mask = cv::Mat());
-  // NxN 32FC1 box mask with a blurred border of 'feather' * N
-  static cv::Mat featherMask(int N, double feather);
+  // NxN 32FC1 box mask with a blurred border of 'feather' * N (cached)
+  const cv::Mat &featherMask(int N, double feather);
+  // the 'max_faces' largest faces of at least 'min_face' px that are usable;
+  // the others are reported to the debug markers as skipped
+  std::vector<const Person *> largestFaces(const std::vector<Person> &people, bool (*usable)(const Person &) = nullptr);
+  // the 5 landmarks in the aligned crop of M, as a fraction of its size N
+  static void alignedShape(const Person &p, const cv::Mat &M, int N, cv::Point2f out[5]);
   // Parse a face/gaze list stream (FaceDetector 'faces' ...) into people with
   // NORMALIZED coordinates (0..1); scale with toPixels(). Locks the stream.
   static void readPeople(DataStream *input, std::vector<Person> &people, long *seq = nullptr);
@@ -98,6 +103,14 @@ class FaceFxBase : public ImageFilterModule {
   // (a slow module on its own thread would paste faces a frame off: ghosting).
   template <class T>
   using BySeq = SeqHistory<T>;
+  // Frame masks (8UC1, e.g. from FaceMask) of a side input. Call with the module locked.
+  struct MaskInput {
+    BySeq<cv::Mat> masks;
+    int age = 1000;                         // frames since the last mask
+    void read(DataStream *input);           // copies the current mask (gray or BGR)
+    cv::Mat pick(long seq, cv::Size size);  // shared, read-only; empty when stale or another size
+    void clear() { this->masks.clear(); }
+  };
   static void toPixels(Person &p, float W, float H);
   static cv::Scalar sc(const cv::Vec3f &c, float k = 1.f) { return cv::Scalar(c[0] * k, c[1] * k, c[2] * k); }
 
@@ -105,6 +118,9 @@ class FaceFxBase : public ImageFilterModule {
   cv::RNG rng;
 
  private:
+  cv::Mat feather_mask;
+  double feather_value = -1;
+
   struct DebugFace {
     Person p;
     cv::Mat M;

@@ -72,13 +72,11 @@ void tm_param(Property *, void *userdata) { static_cast<ToneMapModule *>(userdat
 ToneMapModule::ToneMapModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
   this->input = nullptr;
-  this->fout = new DataStream("Frame");
-  this->mout = new DataStream("cv::Mat");
   this->declareInput(0, &this->input,
                      new DataStreamInfo("frame", "Frame", "GPU frames: Video's 'frame' output with hdr = keep (SDR frames pass too)"));
-  this->declareOutput(0, &this->fout,
+  this->declareOutput(0, &this->out.frame,
                       new DataStreamInfo("frame", "Frame", "SDR frames in GPU memory (BGRA, BT.709), e.g. for VideoWriter"));
-  this->declareOutput(1, &this->mout,
+  this->declareOutput(1, &this->out.image,
                       new DataStreamInfo("image", "cv::Mat", "SDR frames as BGR image (converted when connected; see proxy)"));
 
   std::string names;
@@ -167,11 +165,6 @@ ToneMapModule::ToneMapModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTP
   this->setPropertyShowIf("metering!=off", {"compensation", "adapt", "auto_range"});
   this->setPropertyShowIf("source!=pq|sdr", {"hlg_peak"});
   this->applyPreset();
-}
-
-ToneMapModule::~ToneMapModule() {
-  delete this->fout;
-  delete this->mout;
 }
 
 void ToneMapModule::applyPreset() {
@@ -310,19 +303,7 @@ void ToneMapModule::update() {
     this->setError("GPU tone mapping failed (NV12, x420 or BGRA frames only)");
     return;
   }
-  this->fout->lock();
-  this->out_frame = out;
-  this->fout->unlock();
-  this->fout->push(&this->out_frame);
-  if(this->mout->getObserverCount() > 0) {
-    int proxy = atoi(this->property("proxy").asString().c_str());  // "off" -> 0
-    double scale = proxy > 0 ? std::min(1.0, (double)proxy / std::max(out->width(), out->height())) : 1.0;
-    cv::Mat img = out->bgr(scale);
-    this->mout->lock();
-    this->out_mat = img;
-    this->mout->unlock();
-    if(!img.empty()) this->mout->push(&this->out_mat);
-  }
+  this->out.publish(out, atoi(this->property("proxy").asString().c_str()));  // "off" -> 0
   this->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 
   std::ostringstream oss;

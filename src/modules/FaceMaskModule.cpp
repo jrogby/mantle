@@ -187,18 +187,11 @@ void FaceMaskModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   if(use_occ && this->net.empty()) use_occ = false;
 
   int S = this->property("model_size").asInteger();
-  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
-  float min_face = (float)this->property("min_face").asDouble();
 
-  std::vector<const Person *> order;
-  for(size_t i = 0; i < people.size(); i++)
-    if(people[i].box.width >= min_face) order.push_back(&people[i]);
-  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-  if(order.size() > max_faces) order.resize(max_faces);
+  std::vector<const Person *> order = this->largestFaces(people);
 
   cv::Mat fmask = cv::Mat::zeros(frame.size(), CV_32F);
   cv::Mat box = use_box ? this->boxMask(S) : cv::Mat();
-  this->debugSkipped(people, order, min_face, true);
   for(size_t i = 0; i < order.size(); i++) {
     cv::Mat M;
     if(!alignFace(*order[i], this->property("template").asString(), S, M)) {

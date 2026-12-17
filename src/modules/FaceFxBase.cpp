@@ -286,13 +286,55 @@ bool FaceFxBase::alignFace(const Person &p, const std::string &tmpl, int size, c
   return !M.empty();
 }
 
-cv::Mat FaceFxBase::featherMask(int N, double feather) {
+const cv::Mat &FaceFxBase::featherMask(int N, double feather) {
+  if(this->feather_mask.cols == N && this->feather_value == feather) return this->feather_mask;
+  this->feather_value = feather;
   feather = std::min(0.4, std::max(0.0, feather));
   int fpx = std::max(1, (int)std::lround(feather * N));
   cv::Mat m = cv::Mat::zeros(N, N, CV_32F);
   if(N - 2 * fpx > 0) cv::rectangle(m, cv::Rect(fpx, fpx, N - 2 * fpx, N - 2 * fpx), cv::Scalar(1), cv::FILLED);
   cv::GaussianBlur(m, m, cv::Size(0, 0), fpx * 0.5);
-  return m;
+  return this->feather_mask = m;
+}
+
+std::vector<const FaceFxBase::Person *> FaceFxBase::largestFaces(const std::vector<Person> &people, bool (*usable)(const Person &)) {
+  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
+  float min_face = (float)this->property("min_face").asDouble();
+  std::vector<const Person *> faces;
+  for(const Person &p : people)
+    if(p.box.width >= min_face && (usable == nullptr || usable(p))) faces.push_back(&p);
+  std::sort(faces.begin(), faces.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
+  if(faces.size() > max_faces) faces.resize(max_faces);
+  this->debugSkipped(people, faces, min_face, true);
+  return faces;
+}
+
+void FaceFxBase::alignedShape(const Person &p, const cv::Mat &M, int N, cv::Point2f out[5]) {
+  std::vector<cv::Point2f> src = {p.eye[0], p.eye[1], p.nose, p.mouth[0], p.mouth[1]}, dst;
+  cv::transform(src, dst, M);
+  for(int k = 0; k < 5; k++) out[k] = dst[k] * (1.f / N);
+}
+
+void FaceFxBase::MaskInput::read(DataStream *input) {
+  input->lock();
+  cv::Mat *m = static_cast<cv::Mat *>(input->getData());
+  if(m != nullptr && !m->empty()) {
+    // a new buffer each time: readers share the previous one without copying
+    cv::Mat fresh;
+    if(m->channels() == 1)
+      fresh = m->clone();
+    else
+      cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
+    this->masks.add(input->getSeq(), fresh);
+    this->age = 0;
+  }
+  input->unlock();
+}
+
+cv::Mat FaceFxBase::MaskInput::pick(long seq, cv::Size size) {
+  cv::Mat mask;
+  if(this->age++ < 15 && this->masks.pick(seq, mask) && mask.size() != size) mask.release();
+  return mask;
 }
 
 void FaceFxBase::pasteAligned(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, const cv::Mat &soft, double blend,

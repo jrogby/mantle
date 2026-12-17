@@ -40,12 +40,9 @@ class FaceRestoreModule : public FaceFxBase {
   bool model_loaded;
   int frame_no;
   std::map<int, Cached> cache;
-  cv::Mat paste_mask;  // feathered mask in aligned space, 32FC1
-  int paste_mask_size;
 
   DataStream *input_mask;
-  BySeq<cv::Mat> in_mask;  // frame masks from input 2 (8UC1) by frame number, copied in notifyData
-  int in_mask_age;
+  MaskInput in_mask;  // frame masks from input 2
 
   MODULE_INTERNALS();
 };

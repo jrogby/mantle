@@ -3,6 +3,7 @@
 #include <mutex>
 #include "../Module.h"
 #include "../Frame.h"
+#include "FrameOutputs.h"
 #include "../SeqHistory.h"
 #include "../vr/Projection.h"
 #include "OpenCVCompat.h"
@@ -15,7 +16,6 @@ class DataStream;
 class VRFaceRewarpModule : public Module {
  public:
   VRFaceRewarpModule();
-  virtual ~VRFaceRewarpModule();
 
   virtual void notifyData(DataStream *source);
   virtual void update();
@@ -24,14 +24,12 @@ class VRFaceRewarpModule : public Module {
 
  private:
   DataStream *in_atlas, *in_crops, *in_mask;
-  DataStream *fout, *mout;
+  FrameOutputs out;
 
   std::mutex mtx;
   SeqHistory<vr::CropSetPtr> crops;
   SeqHistory<cv::Mat> masks;
 
-  FramePtr out_frame;
-  cv::Mat out_mat;
   int pasted = 0;
   long unmatched = 0;
 

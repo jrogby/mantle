@@ -5,6 +5,7 @@
 #include <string>
 #include "../Module.h"
 #include "../Frame.h"
+#include "FrameOutputs.h"
 #include "OpenCVCompat.h"
 #include "ToneMapGpu.h"
 
@@ -18,7 +19,6 @@ class DataStream;
 class ToneMapModule : public Module {
  public:
   ToneMapModule();
-  virtual ~ToneMapModule();
 
   virtual void notifyData(DataStream *source);
   virtual void update();
@@ -29,10 +29,7 @@ class ToneMapModule : public Module {
 
  private:
   DataStream *input;
-  DataStream *fout;  // "Frame": BGRA SDR
-  DataStream *mout;  // "cv::Mat", converted only when connected
-  FramePtr out_frame;
-  cv::Mat out_mat;
+  FrameOutputs out;
 
   bool applying = false;  // a preset is writing the parameters
 

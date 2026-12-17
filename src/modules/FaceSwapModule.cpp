@@ -81,9 +81,7 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
   this->model_loaded = false;
   this->source_dirty = true;
   this->frame_no = 0;
-  this->paste_mask_key = 0;
   this->input_mask = nullptr;
-  this->in_mask_age = 1000;
   this->input_src_image = nullptr;
   this->input_src_faces = nullptr;
   this->src_age = 1000;
@@ -215,19 +213,7 @@ void FaceSwapModule::notifyData(DataStream *input) {
     FaceFxBase::notifyData(input);
     return;
   }
-  input->lock();
-  cv::Mat *m = static_cast<cv::Mat *>(input->getData());
-  if(m != nullptr && !m->empty()) {
-    // a new buffer each time: readers share the previous one without copying
-    cv::Mat fresh;
-    if(m->channels() == 1)
-      fresh = m->clone();
-    else
-      cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
-    this->in_mask.add(input->getSeq(), fresh);
-    this->in_mask_age = 0;
-  }
-  input->unlock();
+  this->in_mask.read(input);  // copy now: the producer reuses its buffer (called under our module lock)
 }
 
 void FaceSwapModule::loadModels() {
@@ -407,21 +393,13 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   if(mode == "image" && this->source_dirty) this->loadSourceImage();
 
   int interval = std::max(1, this->property("interval").asInteger());
-  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
-  float min_face = (float)this->property("min_face").asDouble();
   double blend = this->property("blend").asDouble();
 
-  cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.pick(this->input_seq, frame_mask) && frame_mask.size() != frame.size())
-    frame_mask.release();  // shared: notifyData never writes into it
+  cv::Mat frame_mask = this->in_mask.pick(this->input_seq, frame.size());
   this->unlock();
 
-  std::vector<const Person *> order;
-  for(size_t i = 0; i < people.size(); i++)
-    if(people[i].box.width >= min_face && people[i].has_eyes && people[i].has_nose && people[i].has_mouth) order.push_back(&people[i]);
-  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-  if(order.size() > max_faces) order.resize(max_faces);
+  std::vector<const Person *> order = this->largestFaces(people, [](const Person &p) { return p.has_eyes && p.has_nose && p.has_mouth; });
 
   try {
     // capture: largest face of this (clean) frame becomes the source
@@ -455,13 +433,8 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       for(size_t i = 0; i < order.size(); i++) latents[i] = this->source_latent;
     }
 
-    int key = SWAP_SIZE * 10000 + (int)std::lround(this->property("feather").asDouble() * 1000);
-    if(this->paste_mask_key != key) {
-      this->paste_mask_key = key;
-      this->paste_mask = featherMask(SWAP_SIZE, this->property("feather").asDouble());
-    }
+    const cv::Mat &paste_mask = this->featherMask(SWAP_SIZE, this->property("feather").asDouble());
 
-    this->debugSkipped(people, order, min_face, true);
     for(size_t i = 0; i < order.size(); i++) {
       const Person &p = *order[i];
       Target &tg = this->targets[p.id];
@@ -500,7 +473,7 @@ void FaceSwapModule::render(cv::Mat &frame, const std::vector<Person> &people, d
         cv::warpAffine(frame, orig, M, cv::Size(SWAP_SIZE, SWAP_SIZE), cv::INTER_LINEAR, cv::BORDER_REFLECT);
         face = this->colorMatch(tg.face, orig, tg, std::min(1.0, cm));
       }
-      pasteAligned(frame, face, M, this->paste_mask, blend * p.pose_weight, frame_mask);
+      pasteAligned(frame, face, M, paste_mask, blend * p.pose_weight, frame_mask);
     }
   } catch(std::exception &e) {
     LOGM(MANTLE_ERROR, "face swap failed: " << e.what());

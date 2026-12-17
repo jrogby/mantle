@@ -36,13 +36,6 @@ static void fa_model_changed(Property *property, void *userdata) { static_cast<F
 
 static const int FRAN_SIZE = 1024;
 
-// the 5 landmarks in aligned space, as a fraction of the crop size
-static void alignedShape(const FaceFxBase::Person &p, const cv::Mat &M, cv::Point2f out[5]) {
-  std::vector<cv::Point2f> src = {p.eye[0], p.eye[1], p.nose, p.mouth[0], p.mouth[1]}, dst;
-  cv::transform(src, dst, M);
-  for(int k = 0; k < 5; k++) out[k] = dst[k] * (1.f / FRAN_SIZE);
-}
-
 FaceAgeModule::FaceAgeModule() : FaceFxBase() {
   MODULE_INIT();
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with re-aged faces (3-channel BGR)");
@@ -213,27 +206,15 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
   this->startWorker();
   this->frame_no++;
   const int N = FRAN_SIZE;
-  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
-  float min_face = (float)this->property("min_face").asDouble();
   double blend = this->property("blend").asDouble();
   bool wait = this->property("wait").asBool(), diff = this->property("apply").asString() == "difference";
   bool keep_live = this->property("keep_live").asBool();
   float dir[2] = {(float)std::min(1.0, std::max(0.0, this->property("age").asDouble() / 100)),
                   (float)std::min(1.0, std::max(0.0, this->property("target_age").asDouble() / 100))};
 
-  std::vector<const Person *> order;
-  for(const Person &p : people)
-    if(p.box.width >= min_face && p.pose_weight > 0.01) order.push_back(&p);
-  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-  if(order.size() > max_faces) order.resize(max_faces);
-  this->debugSkipped(people, order, min_face, true);
+  std::vector<const Person *> order = this->largestFaces(people, [](const Person &p) { return p.pose_weight > 0.01; });
 
-  double feather = this->property("feather").asDouble();
-  int key = (int)std::lround(feather * 1000) + 1;
-  if(this->paste_mask_key != key) {
-    this->paste_mask_key = key;
-    this->paste_mask = featherMask(N, feather);
-  }
+  const cv::Mat &paste_mask = this->featherMask(N, this->property("feather").asDouble());
 
   int pending = 0;
   // aligned crops of this frame
@@ -258,7 +239,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
       this->job.dir[0] = dir[0];
       this->job.dir[1] = dir[1];
       this->job.frame = this->frame_no;
-      alignedShape(p, Ms[i], this->job.shape);
+      alignedShape(p, Ms[i], N, this->job.shape);
       this->has_job = true;
       this->wcv.notify_all();
       this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
@@ -286,7 +267,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
       this->job.dir[0] = dir[0];
       this->job.dir[1] = dir[1];
       this->job.frame = this->frame_no;
-      alignedShape(*order[best], Ms[best], this->job.shape);
+      alignedShape(*order[best], Ms[best], N, this->job.shape);
       this->has_job = true;
       this->wcv.notify_all();
     }
@@ -321,7 +302,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
     double fade = 1;
     if(r.done != this->frame_no) {
       cv::Point2f now[5];
-      alignedShape(p, Ms[i], now);
+      alignedShape(p, Ms[i], N, now);
       double d = 0;
       for(int k = 0; k < 5; k++) d += cv::norm(now[k] - r.shape[k]) / 5;
       double x = std::min(1.0, std::max(0.0, (d - 0.012) / (0.035 - 0.012)));
@@ -332,7 +313,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
       cv::add(crops[i], live ? r.delta_live : r.delta, face, cv::noArray(), CV_8UC3);  // saturates
     else
       face = r.aged;
-    pasteAligned(frame, face, Ms[i], this->paste_mask, blend * p.pose_weight * fade);
+    pasteAligned(frame, face, Ms[i], paste_mask, blend * p.pose_weight * fade);
     if(this->debugOn())
       this->debugFace(p, Ms[i], N, r.done == this->frame_no ? DEBUG_RAN : DEBUG_REUSED,
                       "aged " + std::to_string((int)std::lround(ms)) + " ms, " + std::to_string(this->frame_no - r.done) + " frames old");

@@ -63,8 +63,6 @@ class FaceAgeModule : public FaceFxBase {
   double last_ms = 0;             // under wm
 
   long frame_no = 0;
-  cv::Mat paste_mask;
-  int paste_mask_key = 0;
   int shown = 0, pending = 0;
 
   MODULE_INTERNALS();

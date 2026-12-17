@@ -19,11 +19,10 @@ MODULE_DECLARE(GpuTransform, "native",
 GpuTransformModule::GpuTransformModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
   this->input = nullptr;
-  this->fout = new DataStream("Frame");
-  this->mout = new DataStream("cv::Mat");
   this->declareInput(0, &this->input, new DataStreamInfo("frame", "Frame", "GPU frames (e.g. Video's 'frame' output)"));
-  this->declareOutput(0, &this->fout, new DataStreamInfo("frame", "Frame", "Transformed frames in GPU memory (BGRA)"));
-  this->declareOutput(1, &this->mout, new DataStreamInfo("image", "cv::Mat", "Transformed frames as BGR image (converted when connected)"));
+  this->declareOutput(0, &this->out.frame, new DataStreamInfo("frame", "Frame", "Transformed frames in GPU memory (BGRA)"));
+  this->declareOutput(1, &this->out.image,
+                      new DataStreamInfo("image", "cv::Mat", "Transformed frames as BGR image (converted when connected)"));
 
   this->properties["crop_x"] = new Property(0.0, "Crop: left edge, fraction of the width (0..1)");
   this->properties["crop_y"] = new Property(0.0, "Crop: top edge, fraction of the height (0..1)");
@@ -35,11 +34,6 @@ GpuTransformModule::GpuTransformModule() : Module(MANTLE_MODULE_INPUT | MANTLE_M
   this->properties["flip"]->setChoices("none;horizontal;vertical;both");
   this->properties["width"] = new Property(0, "Output width in pixels (0 = from height, or crop size)");
   this->properties["height"] = new Property(0, "Output height in pixels (0 = from width, or crop size)");
-}
-
-GpuTransformModule::~GpuTransformModule() {
-  delete this->fout;
-  delete this->mout;
 }
 
 void GpuTransformModule::notifyData(DataStream *source) { this->notifyUpdate(); }
@@ -109,17 +103,7 @@ void GpuTransformModule::update() {
     this->setError("GPU transform failed");
     return;
   }
-  this->fout->lock();
-  this->out_frame = out;
-  this->fout->unlock();
-  this->fout->push(&this->out_frame);
-  if(this->mout->getObserverCount() > 0) {
-    cv::Mat img = out->bgr(1.0);
-    this->mout->lock();
-    this->out_mat = img;
-    this->mout->unlock();
-    if(!img.empty()) this->mout->push(&this->out_mat);
-  }
+  this->out.publish(out);
 }
 
 }  // namespace mantle

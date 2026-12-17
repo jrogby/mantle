@@ -31,22 +31,16 @@ static const size_t kPendingMax = 48;  // source frames kept while their proxy i
 ProxyCompositeModule::ProxyCompositeModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
   this->in_full = this->in_proxy = this->in_processed = nullptr;
-  this->fout = new DataStream("Frame");
-  this->mout = new DataStream("cv::Mat");
   this->declareInput(0, &this->in_full, new DataStreamInfo("full", "Frame", "Full-resolution source frame (Video 'frame')"));
   this->declareInput(1, &this->in_proxy, new DataStreamInfo("proxy", "cv::Mat", "The proxy as the source made it (Video 'video')"));
   this->declareInput(2, &this->in_processed, new DataStreamInfo("processed", "cv::Mat", "The proxy after processing"));
-  this->declareOutput(0, &this->fout, new DataStreamInfo("frame", "Frame", "Full-resolution result in GPU memory"));
-  this->declareOutput(1, &this->mout, new DataStreamInfo("image", "cv::Mat", "Full-resolution result as image (converted when connected)"));
+  this->declareOutput(0, &this->out.frame, new DataStreamInfo("frame", "Frame", "Full-resolution result in GPU memory"));
+  this->declareOutput(1, &this->out.image,
+                      new DataStreamInfo("image", "cv::Mat", "Full-resolution result as image (converted when connected)"));
 
   this->properties["threshold"] = new Property(3, "A pixel counts as changed when a channel differs by more than this (0..255)");
   this->properties["grow"] = new Property(8, "Grow the changed area by this many proxy pixels");
   this->properties["feather"] = new Property(12, "Soft edge width in proxy pixels");
-}
-
-ProxyCompositeModule::~ProxyCompositeModule() {
-  delete this->fout;
-  delete this->mout;
 }
 
 void ProxyCompositeModule::pairSource() {
@@ -160,17 +154,7 @@ void ProxyCompositeModule::update() {
     this->setError("GPU composite failed");
     return;
   }
-  this->fout->lock();
-  this->out_frame = out;
-  this->fout->unlock();
-  this->fout->push(&this->out_frame);
-  if(this->mout->getObserverCount() > 0) {
-    cv::Mat img = out->bgr(1.0);
-    this->mout->lock();
-    this->out_mat = img;
-    this->mout->unlock();
-    if(!img.empty()) this->mout->push(&this->out_mat);
-  }
+  this->out.publish(out);
 }
 
 std::string ProxyCompositeModule::statusText() {

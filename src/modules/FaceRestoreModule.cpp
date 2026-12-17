@@ -65,9 +65,7 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
   MODULE_INIT();
   this->model_loaded = false;
   this->frame_no = 0;
-  this->paste_mask_size = 0;
   this->input_mask = nullptr;
-  this->in_mask_age = 1000;
 
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with restored faces (3-channel BGR)");
   this->declareInput(2, &this->input_mask,
@@ -174,20 +172,7 @@ void FaceRestoreModule::notifyData(DataStream *input) {
     FaceFxBase::notifyData(input);
     return;
   }
-  // copy now: the producer reuses its buffer (called under our module lock)
-  input->lock();
-  cv::Mat *m = static_cast<cv::Mat *>(input->getData());
-  if(m != nullptr && !m->empty()) {
-    // a new buffer each time: readers share the previous one without copying
-    cv::Mat fresh;
-    if(m->channels() == 1)
-      fresh = m->clone();
-    else
-      cv::cvtColor(*m, fresh, cv::COLOR_BGR2GRAY);
-    this->in_mask.add(input->getSeq(), fresh);
-    this->in_mask_age = 0;
-  }
-  input->unlock();
+  this->in_mask.read(input);  // copy now: the producer reuses its buffer (called under our module lock)
 }
 
 void FaceRestoreModule::loadModel() {
@@ -270,15 +255,7 @@ cv::Mat FaceRestoreModule::restore(const cv::Mat &crop) {
 }
 
 void FaceRestoreModule::paste(cv::Mat &frame, const cv::Mat &face, const cv::Mat &M, double blend, const cv::Mat &frame_mask) {
-  // feathered mask in aligned space (rebuilt when size/feather change)
-  int N = face.cols;
-  double feather = this->property("feather").asDouble();
-  int key = N * 10000 + (int)std::lround(feather * 1000);
-  if(this->paste_mask_size != key) {
-    this->paste_mask_size = key;
-    this->paste_mask = featherMask(N, feather);
-  }
-  pasteAligned(frame, face, M, this->paste_mask, blend, frame_mask);
+  pasteAligned(frame, face, M, this->featherMask(face.cols, this->property("feather").asDouble()), blend, frame_mask);
 }
 
 void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) {
@@ -288,25 +265,16 @@ void FaceRestoreModule::render(cv::Mat &frame, const std::vector<Person> &people
 
   int N = this->property("input_size").asInteger();
   int interval = std::max(1, this->property("interval").asInteger());
-  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
-  float min_face = (float)this->property("min_face").asDouble();
   double blend = this->property("blend").asDouble();
 
   // optional occlusion mask from input 2 (dropped when stale or another size)
-  cv::Mat frame_mask;
   this->lock();
-  if(this->in_mask_age++ < 15 && this->in_mask.pick(this->input_seq, frame_mask) && frame_mask.size() != frame.size())
-    frame_mask.release();  // shared: notifyData never writes into it
+  cv::Mat frame_mask = this->in_mask.pick(this->input_seq, frame.size());
   this->unlock();
 
   // largest faces first
-  std::vector<const Person *> order;
-  for(size_t i = 0; i < people.size(); i++)
-    if(people[i].box.width >= min_face) order.push_back(&people[i]);
-  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-  if(order.size() > max_faces) order.resize(max_faces);
+  std::vector<const Person *> order = this->largestFaces(people);
 
-  this->debugSkipped(people, order, min_face, true);
   for(size_t i = 0; i < order.size(); i++) {
     const Person &p = *order[i];
     cv::Mat M;

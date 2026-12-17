@@ -52,10 +52,8 @@ class FaceSwapModule : public FaceFxBase {
   cv::Mat source_latent;  // 1 x 512 (empty = no source yet)
   int frame_no;
   std::map<int, Target> targets;
-  cv::Mat paste_mask;
   cv::Mat cm_weight;  // face-centre region (aligned space) the colour stats are taken from
   cv::Mat colorMatch(const cv::Mat &face, const cv::Mat &orig, Target &tg, double strength);
-  int paste_mask_key;
 
   void updateLiveSource();  // source = input
 
@@ -67,8 +65,7 @@ class FaceSwapModule : public FaceFxBase {
   int src_age;                     // frames since the source frame arrived
   int src_frames;                  // frames since the identity was last refreshed
   cv::Mat src_embedding;           // smoothed, normalized
-  BySeq<cv::Mat> in_mask;          // frame masks from input 2 (8UC1) by frame number
-  int in_mask_age;
+  MaskInput in_mask;               // frame masks from input 2
 
   MODULE_INTERNALS();
 };

@@ -226,13 +226,6 @@ static cv::Mat kpMat(Kp &k) {
   return cv::Mat(3, sz, CV_32F, &k[0][0]);
 }
 
-// the 5 landmarks in aligned space, as a fraction of the crop size
-static void alignedShape(const FaceFxBase::Person &p, const cv::Mat &M, int N, cv::Point2f out[5]) {
-  std::vector<cv::Point2f> src = {p.eye[0], p.eye[1], p.nose, p.mouth[0], p.mouth[1]}, dst;
-  cv::transform(src, dst, M);
-  for(int k = 0; k < 5; k++) out[k] = dst[k] * (1.f / N);
-}
-
 FaceEditModule::FaceEditModule() : FaceFxBase() {
   MODULE_INIT();
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with edited faces (3-channel BGR)");
@@ -417,8 +410,6 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   this->startWorker();
   this->frame_no++;
   const int N = 512;
-  size_t max_faces = (size_t)std::max(1, this->property("max_faces").asInteger());
-  float min_face = (float)this->property("min_face").asDouble();
   double blend = this->property("blend").asDouble();
   bool wait = this->property("wait").asBool();
   Edit edit;
@@ -434,19 +425,9 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     return;
   }
 
-  std::vector<const Person *> order;
-  for(const Person &p : people)
-    if(p.box.width >= min_face && p.pose_weight > 0.01) order.push_back(&p);
-  std::sort(order.begin(), order.end(), [](const Person *a, const Person *b) { return a->box.area() > b->box.area(); });
-  if(order.size() > max_faces) order.resize(max_faces);
-  this->debugSkipped(people, order, min_face, true);
+  std::vector<const Person *> order = this->largestFaces(people, [](const Person &p) { return p.pose_weight > 0.01; });
 
-  double feather = this->property("feather").asDouble();
-  int key = (int)std::lround(feather * 1000) + 1;
-  if(this->paste_mask_key != key) {
-    this->paste_mask_key = key;
-    this->paste_mask = featherMask(N, feather);
-  }
+  const cv::Mat &paste_mask = this->featherMask(N, this->property("feather").asDouble());
 
   // crops: FFHQ template at 512 with the landmarks spread 1.5x around the nose
   std::vector<cv::Mat> Ms(order.size()), crops(order.size());
@@ -531,7 +512,7 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       fade = 1 - x * x * (3 - 2 * x);
       if(fade <= 0.01) continue;
     }
-    pasteAligned(frame, r.face, Ms[i], this->paste_mask, blend * p.pose_weight * fade);
+    pasteAligned(frame, r.face, Ms[i], paste_mask, blend * p.pose_weight * fade);
     if(this->debugOn())
       this->debugFace(p, Ms[i], N, r.done == this->frame_no ? DEBUG_RAN : DEBUG_REUSED,
                       "edited " + std::to_string((int)std::lround(ms)) + " ms, " + std::to_string(this->frame_no - r.done) + " frames old");
