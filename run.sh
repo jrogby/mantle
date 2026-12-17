@@ -62,7 +62,8 @@ case "$cmd" in
     lint)
         ensure_built
         CT=$(command -v clang-tidy || echo /opt/homebrew/opt/llvm/bin/clang-tidy)
-        find src -name '*.cpp' -print0 | xargs -0 -n 8 -P 8 "$CT" -p build --quiet "$@"
+        find src -name '*.cpp' -print0 | xargs -0 -n 8 -P 8 "$CT" -p build --quiet \
+            --extra-arg=-isysroot --extra-arg="$(xcrun --show-sdk-path)" "$@"
         ;;
     help|-h|--help) usage ;;
     *) echo "Unknown command: $cmd"; usage; exit 1 ;;

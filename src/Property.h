@@ -64,11 +64,11 @@ class Property {
   bool haveMin();
   bool haveMax();
   bool haveChoices();
-  int getMin();
-  int getMax();
+  double getMin();
+  double getMax();
   std::string getChoices();
-  void setMin(int val);
-  void setMax(int val);
+  void setMin(double val);
+  void setMax(double val);
   void setChoices(const std::string &val);
 
   void setText(bool is_text);
@@ -108,8 +108,8 @@ class Property {
   bool have_max{};
   bool have_choices{};
   bool is_text{};
-  int val_min{};
-  int val_max{};
+  double val_min{};
+  double val_max{};
   std::string val_choices;
   std::string group;
   std::string show_if;

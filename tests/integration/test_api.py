@@ -49,9 +49,21 @@ def test_errors(api):
     assert api.get("/pipeline/create", objectname="NoSuchModule")["success"] == 0
     assert api.get("/pipeline/set", objectname="nobody", name="a", value="b")["success"] == 0
     assert api.get("/pipeline/preset/load", name="../README")["success"] == 0
-    vid, tracker = api.create("Video"), api.create("GreedyBlobTracker")
-    api.get("/pipeline/connect", out=vid, outidx=0, **{"in": tracker}, inidx=0)
-    assert api.modules()[vid]["outputs"][0]["links"] == []  # an image is not a blob list
+
+
+def test_refused_connections(api):
+    vid, gray, tracker = api.create("Video"), api.create("GrayScale"), api.create("GreedyBlobTracker")
+
+    def connect(out, outidx, into, inidx):
+        return api.get("/pipeline/connect", out=out, outidx=outidx, inidx=inidx, **{"in": into})
+
+    assert connect(vid, 0, gray, 0)["success"] == 1
+    assert "accepts blob" in connect(vid, 0, tracker, 0)["message"]
+    for outidx, inidx in ((9, 0), (-1, 0), (0, 9), (0, -1)):
+        assert connect(vid, outidx, gray, inidx)["success"] == 0
+    assert api.modules()[vid]["outputs"][0]["links"] == [{"module": gray, "input": 0}]  # the good one stays
+    assert connect("NULL", 0, gray, 0)["success"] == 1
+    assert api.modules()[vid]["outputs"][0]["links"] == []
 
 
 def test_set_and_reset(api):

@@ -445,18 +445,18 @@ bool Property::haveMax() { return this->have_max; }
 
 bool Property::haveChoices() { return this->have_choices; }
 
-int Property::getMin() { return this->val_min; }
+double Property::getMin() { return this->val_min; }
 
-int Property::getMax() { return this->val_max; }
+double Property::getMax() { return this->val_max; }
 
 std::string Property::getChoices() { return this->val_choices; }
 
-void Property::setMin(int val) {
+void Property::setMin(double val) {
   this->val_min = val;
   this->have_min = true;
 }
 
-void Property::setMax(int val) {
+void Property::setMax(double val) {
   this->val_max = val;
   this->have_max = true;
 }

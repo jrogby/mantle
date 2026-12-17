@@ -48,6 +48,14 @@ TEST(property_converts_to_its_type) {
   CHECK_EQ(p.asString(), std::string("1,2;3.5,4;"));
 }
 
+TEST(property_limits_keep_fractions) {
+  Property p(1.0);
+  p.setMin(0.2);
+  p.setMax(5);
+  CHECK_EQ(p.getMin(), 0.2);
+  CHECK_EQ(p.getMax(), 5.0);
+}
+
 TEST(property_readonly_and_callbacks) {
   Property p("a");
   int calls = 0;

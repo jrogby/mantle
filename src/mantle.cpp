@@ -723,12 +723,19 @@ void web_pipeline_connect(struct evhttp_request *req, void *arg) {
     return web_error(req, "out object not found");
   }
 
-  if(strcmp(evhttp_find_header(&headers, "out"), "NULL") == 0)
-    in->setInput(nullptr, inidx);
-  else
-    in->setInput(out->getOutput(outidx), inidx);
-
   evhttp_clear_headers(&headers);
+  if(inidx < 0 || inidx >= in->getInputCount()) return web_error(req, "invalid input index");
+  DataStream *stream = nullptr;  // out = NULL: disconnect
+  if(out != nullptr) {
+    stream = out->getOutput(outidx);
+    if(stream == nullptr) return web_error(req, "invalid output index");
+    // refused before touching the input: an existing connection stays
+    DataStreamInfo *info = in->getInputInfos(inidx);
+    if(!info->isStreamValid(stream))
+      return web_error(req, ("input accepts " + info->getType() + ", not " + stream->getFormat()).c_str());
+  }
+  in->setInput(stream, inidx);
+
   Module::requestRefresh();
   web_message(req, "ok");
 }
@@ -1586,6 +1593,9 @@ void web_file(struct evhttp_request *req, void *arg) {
     ret = fread(&buf[readidx], 1, filesize - readidx, fd);
     if(ret <= 0) {
       perror("guifile");
+      fclose(fd);
+      free(buf);
+      evhttp_send_error(req, 500, "Read error");
       return;
     }
     readidx += ret;
