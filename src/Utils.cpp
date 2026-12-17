@@ -114,6 +114,17 @@ bool Utils::inList(const std::string &pattern, const std::string &str, const std
 
 double Utils::radToDeg(double rad) { return rad * (180 / PI); }
 
+std::string Utils::shellQuote(const std::string &s) {
+  std::string out = "'";
+  for(char c : s) {
+    if(c == '\'')
+      out += "'\\''";
+    else
+      out += c;
+  }
+  return out + "'";
+}
+
 double Utils::degToRad(double deg) { return deg * (PI / 180); }
 
 }  // namespace mantle

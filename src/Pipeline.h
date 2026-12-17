@@ -7,6 +7,9 @@
 
 namespace mantle {
 
+// pause between two rounds of the main loop in ms (pipeline file: "config delay")
+extern int g_config_delay;
+
 #define PIPELINE_BOUNDARY "=============================="
 
 class Pipeline : public Module {

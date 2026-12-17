@@ -13,7 +13,14 @@ AddOption( '--clean-contrib',
 
 #source files for the daemon ####################################
 daemon_src = [
-  'src/mantle.cpp'
+  'src/mantle.cpp',
+  'src/server/FactoryApi.cpp',
+  'src/server/Files.cpp',
+  'src/server/PipelineApi.cpp',
+  'src/server/Presets.cpp',
+  'src/server/PreviewStream.cpp',
+  'src/server/Request.cpp',
+  'src/server/Server.cpp'
 ]
 
 #source files for libmantle, core+modules ########################

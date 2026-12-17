@@ -1,0 +1,211 @@
+#include <algorithm>
+#include <cmath>
+
+#include <event2/buffer.h>
+#include <event2/event.h>
+#include <event2/http.h>
+
+#include "../DataStream.h"
+#include "../Frame.h"
+#include "../Module.h"
+#include "../OpenCVCompat.h"
+#include "../Pipeline.h"
+#include "../Property.h"
+#include "Handlers.h"
+
+namespace mantle {
+
+// Observes the watched stream, and makes a small copy of its image on demand.
+// Used on the web thread only.
+class PreviewModule : public Module {
+ public:
+  PreviewModule() : Module(MANTLE_MODULE_INPUT) {
+    this->is_internal = true;
+    this->properties["id"] = new Property(Module::createId("WebStream"));
+    this->declareInput(0, &this->input, new DataStreamInfo("stream", "cv::Mat,Frame", "Image to stream on webbrowser"));
+  }
+  void notifyData(DataStream *source) override {}
+  void update() override {}
+  std::string getName() override { return "Stream"; }
+  std::string getDescription() override { return ""; }
+  std::string getAuthor() override { return ""; }
+
+  // copies the current image to this->image; false: there is none
+  bool copy() {
+    if(this->input == nullptr) return false;
+    if(this->input->getFormat() == "Frame") {
+      // GPU frame: the proxy is made on the GPU (and cached on the frame)
+      FramePtr f;
+      this->input->lock();
+      if(this->input->getData() != nullptr) f = *static_cast<FramePtr *>(this->input->getData());
+      this->input->unlock();
+      if(!f) return false;
+      cv::Size size = this->proxySize(f->width(), f->height());
+      this->image = f->bgr(std::min(1.0, (double)size.width / f->width()));  // shared, read-only
+      return !this->image.empty();
+    }
+    this->input->lock();
+    auto *src = static_cast<cv::Mat *>(this->input->getData());
+    bool ok = src != nullptr && !src->empty();
+    if(ok) {
+      // resize straight from the source: no full-size copy
+      cv::Size size = this->proxySize(src->cols, src->rows);
+      if(this->image.u != nullptr && this->image.u->refcount > 1) this->image.release();  // shared with a frame
+      if(size == src->size())
+        src->copyTo(this->image);
+      else
+        cv::resize(*src, this->image, size, 0, 0, cv::INTER_AREA);
+    }
+    this->input->unlock();
+    return ok;
+  }
+
+  DataStream *input = nullptr;
+  cv::Mat image;
+  int scale = 1;
+  int max = 0;  // longest side of the proxy (0: use scale)
+
+ private:
+  // longest side <= max, else 1/scale
+  cv::Size proxySize(int w, int h) {
+    if(this->max > 0) {
+      double f = std::min(1.0, (double)this->max / std::max(w, h));
+      return cv::Size(std::max(1, (int)std::lround(w * f)), std::max(1, (int)std::lround(h * f)));
+    }
+    int div = std::max(1, this->scale);
+    return cv::Size(std::max(1, w / div), std::max(1, h / div));
+  }
+};
+
+// one open preview
+struct Preview {
+  evhttp_request *req;
+  event_base *base;
+  Pipeline *pipeline;
+  PreviewModule module;
+  bool closed = false;
+  int delay = 100;  // ms between images
+  std::string module_id;
+  int idx = 0;
+  bool any_output = false;  // no output was asked for: use the best one
+  bool from_input = false;  // sink module (e.g. ImageDisplay): stream what it receives
+  DataStream *source = nullptr;
+};
+
+// the watched module may have been deleted (preset load, pipeline clear...)
+static bool sourceAlive(const Preview *p) {
+  Module *m = p->pipeline->getModuleById(p->module_id);
+  if(m == nullptr) return false;
+  if(p->from_input) return p->idx < m->getInputCount() && m->getInput(p->idx) == p->source;
+  return p->idx < m->getOutputCount() && m->getOutput(p->idx) == p->source;
+}
+
+// The output to show when none was asked for. A GPU frame output first: its
+// proxy is made on the GPU, and the image output is not forced to convert full
+// frames just for the preview. But not one that stays empty while another has
+// an image (Video: files not decoded by VideoToolbox).
+static int bestOutput(Module *module) {
+  int best = 0, best_score = -1;
+  for(int i = 0; i < module->getOutputCount(); i++) {
+    DataStream *ds = module->getOutput(i);
+    if(ds == nullptr) continue;
+    bool frame = ds->getFormat() == "Frame";
+    if(!frame && ds->getFormat() != "cv::Mat") continue;
+    int score = (ds->getData() != nullptr ? 2 : 0) + (frame ? 1 : 0);
+    if(score > best_score) {
+      best = i;
+      best_score = score;
+    }
+  }
+  return best;
+}
+
+static void destroy(Preview *p) {
+  if(sourceAlive(p))
+    p->module.setInput(nullptr);
+  else
+    p->module.input = nullptr;  // source already freed: don't touch it
+  delete p;
+}
+
+static void onClose(evhttp_connection *conn, void *arg) { static_cast<Preview *>(arg)->closed = true; }
+
+static void sendImage(Preview *p) {
+  if(!p->module.copy()) {
+    if(!p->any_output) return;
+    Module *m = p->pipeline->getModuleById(p->module_id);
+    int idx = bestOutput(m);
+    if(idx == p->idx) return;
+    p->idx = idx;
+    p->source = m->getOutput(idx);
+    p->module.setInput(p->source);
+    if(!p->module.copy()) return;
+  }
+  // imencode takes BGR, like the pipeline: no channel swap
+  cv::Mat img = p->module.image;
+  if(img.depth() != CV_8U) {
+    cv::Mat bytes;
+    img.convertTo(bytes, CV_8U, 255, 0);
+    img = bytes;
+  }
+  std::vector<uchar> jpeg;
+  cv::imencode(".jpg", img, jpeg, {cv::IMWRITE_JPEG_QUALITY, 100});
+
+  evbuffer *evb = evbuffer_new();
+  evbuffer_add_printf(evb, "--mjpegstream\r\nContent-Type: image/jpeg\r\nContent-Length: %zu\r\n\r\n", jpeg.size());
+  evbuffer_add(evb, jpeg.data(), jpeg.size());
+  evhttp_send_reply_chunk(p->req, evb);
+  evbuffer_free(evb);
+}
+
+static void schedule(Preview *p, int ms);
+
+static void onTimer(evutil_socket_t fd, short events, void *arg) {
+  auto *p = static_cast<Preview *>(arg);
+  if(p->closed) return destroy(p);
+  // source module gone: end the stream (the browser reconnects to the new one)
+  if(!sourceAlive(p)) {
+    evhttp_connection_set_closecb(evhttp_request_get_connection(p->req), nullptr, nullptr);
+    evhttp_send_reply_end(p->req);
+    return destroy(p);
+  }
+  sendImage(p);
+  schedule(p, p->delay);
+}
+
+static void schedule(Preview *p, int ms) {
+  timeval when = {ms / 1000, (ms % 1000) * 1000};
+  event_base_once(p->base, -1, EV_TIMEOUT, onTimer, p, &when);
+}
+
+// ?objectname=X[&index=N][&scale=S | &max=PIXELS][&delay=MS]
+void previewStream(Request &r) {
+  Module *module = r.module();
+  if(module == nullptr) return;
+
+  // modules without outputs (displays, writers) preview the image they receive
+  bool from_input = module->getOutputCount() == 0;
+  bool any_output = !r.has("index") && !from_input;
+  int idx = any_output ? bestOutput(module) : (int)r.getInt("index");
+  int count = from_input ? module->getInputCount() : module->getOutputCount();
+  if(idx < 0 || idx >= count) return r.error("invalid index");
+  if(from_input && module->getInput(idx) == nullptr) return r.error("input not connected");
+
+  auto *p = new Preview{r.raw, evhttp_connection_get_base(evhttp_request_get_connection(r.raw)), &r.pipeline};
+  p->module.scale = (int)r.getInt("scale", 1);
+  p->module.max = (int)r.getInt("max");
+  p->delay = (int)std::max(1L, r.getInt("delay", 100));
+  p->module_id = r.get("objectname");
+  p->idx = idx;
+  p->any_output = any_output;
+  p->from_input = from_input;
+  p->source = from_input ? module->getInput(idx) : module->getOutput(idx);
+  p->module.setInput(p->source);
+
+  r.header("Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
+  evhttp_send_reply_start(r.raw, HTTP_OK, "OK");
+  evhttp_connection_set_closecb(evhttp_request_get_connection(r.raw), onClose, p);
+  schedule(p, 0);
+}
+
+}  // namespace mantle

@@ -399,12 +399,12 @@ void VideoWriterModule::findAudioSource() {
 }
 
 static std::string findFfmpeg();
-static std::string shellQuote(const std::string &s);
 
 static bool hasAudio(const std::string &ffmpeg, const std::string &file) {
   std::string probe = ffmpeg.substr(0, ffmpeg.rfind('/') + 1) + "ffprobe";
   if(access(probe.c_str(), X_OK) != 0) return true;  // cannot tell: let the optional map in muxAudio decide
-  std::string cmd = probe + " -v error -select_streams a -show_entries stream=index -of csv=p=0 " + shellQuote(file) + " 2>/dev/null";
+  std::string cmd =
+      probe + " -v error -select_streams a -show_entries stream=index -of csv=p=0 " + Utils::shellQuote(file) + " 2>/dev/null";
   FILE *p = popen(cmd.c_str(), "r");
   if(p == nullptr) return true;
   char buf[64];
@@ -430,11 +430,11 @@ void VideoWriterModule::muxAudio() {
 
   std::ostringstream cmd;
   cmd << ffmpeg << " -hide_banner -loglevel error -nostdin -y"
-      << " -i " << shellQuote(this->path);
+      << " -i " << Utils::shellQuote(this->path);
   if(this->src_loop) cmd << " -stream_loop -1";
-  cmd << " -ss " << this->audio_offset << " -i " << shellQuote(this->audio_src)
+  cmd << " -ss " << this->audio_offset << " -i " << Utils::shellQuote(this->audio_src)
       << " -map 0:v:0 -map '1:a:0?' -c:v copy -c:a aac -b:a 192k -shortest"
-      << " " << shellQuote(tmp);
+      << " " << Utils::shellQuote(tmp);
   int rc = system(cmd.str().c_str());
   if(rc != 0) {
     unlink(tmp.c_str());
@@ -464,17 +464,6 @@ static void makeParentDirs(const std::string &path) {
   for(size_t i = 1; i < path.size(); i++) {
     if(path[i] == '/') mkdir(path.substr(0, i).c_str(), 0755);
   }
-}
-
-static std::string shellQuote(const std::string &s) {
-  std::string out = "'";
-  for(char c : s) {
-    if(c == '\'')
-      out += "'\\''";
-    else
-      out += c;
-  }
-  return out + "'";
 }
 
 static std::string findFfmpeg() {
@@ -581,7 +570,7 @@ bool VideoWriterModule::openWriter(const cv::Size &sz, bool gpu) {
         cmd << " -c:v " << vcodec << " -b:v " << bitrate << "k -pix_fmt yuv420p";
         if(codec == "hevc") cmd << " -tag:v hvc1";  // QuickTime-playable HEVC
       }
-      cmd << " " << shellQuote(this->path);
+      cmd << " " << Utils::shellQuote(this->path);
       // a dead ffmpeg must give EPIPE on write, not kill the process
       signal(SIGPIPE, SIG_IGN);
       this->pipe = popen(cmd.str().c_str(), "w");

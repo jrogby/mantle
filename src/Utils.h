@@ -13,6 +13,8 @@ class Utils {
   static std::vector<std::string> tokenize(const std::string &str, const std::string &delimiters);
   static double time();
   static bool inList(const std::string &pattern, const std::string &str, const std::string &delimiters = ",");
+  // s as one single-quoted shell word
+  static std::string shellQuote(const std::string &s);
   static double degToRad(double deg);
   static double radToDeg(double rad);
 

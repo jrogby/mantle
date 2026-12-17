@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import urllib.request
 
 import pytest
 from mantle import ROOT, Mantle
@@ -133,3 +134,43 @@ def test_transport(api):
         assert api.get("/pipeline/transport", objectname=img, cmd="seek", frame=5)["success"] == 0
     finally:
         api.ok("/pipeline/pause", state="off")
+
+
+def test_gui_of_a_module_without_one(api):
+    """Used to stop the whole program."""
+    mid = api.create("Video")
+    assert "no gui" in api.get("/pipeline/gui", objectname=mid)["message"]
+    assert api.get("/pipeline/status")["success"] == 1
+
+
+def read_jpeg(stream):
+    """The next image of an open preview stream."""
+    assert stream.readline().strip() == b"--mjpegstream"
+    headers = {}
+    while line := stream.readline().strip():
+        key, value = line.decode().split(": ")
+        headers[key] = value
+    data = stream.read(int(headers["Content-Length"]))
+    assert data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9"
+    return data
+
+
+def test_preview_stream(api):
+    """Previews, also of a video without GPU frames; they end when the module is removed."""
+    src, gray = api.create("Video"), api.create("GrayScale")
+    api.set(src, "filename", "media/blob.avi")
+    api.set(src, "loop", "true")
+    api.ok("/pipeline/connect", out=src, outidx=0, **{"in": gray}, inidx=0)
+    api.ok("/pipeline/start")
+    for mid, params in ((src, "&max=64"), (src, "&index=0"), (gray, "&scale=2")):
+        url = f"{api.url}/pipeline/stream?objectname={mid}&delay=20{params}"
+        with urllib.request.urlopen(url, timeout=10) as stream:
+            assert stream.headers["Content-Type"].startswith("multipart/x-mixed-replace")
+            read_jpeg(stream)
+            read_jpeg(stream)
+    with urllib.request.urlopen(f"{api.url}/pipeline/stream?objectname={src}", timeout=10) as stream:
+        read_jpeg(stream)
+        api.ok("/pipeline/remove", objectname=src)
+        while stream.read(65536):  # fails with a timeout if the stream stays open
+            pass
+    assert api.get("/pipeline/stream", objectname=gray, index=9)["message"] == "invalid index"

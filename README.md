@@ -371,6 +371,7 @@ people who have agreed to it.
 
 ```text
 src/              daemon, pipeline and module code
+src/server/       web server: HTTP API, presets, file picking, preview stream
 src/modules/      all modules (one .cpp/.h pair each)
 gui/html/         browser GUI
 presets/          ready-made pipelines

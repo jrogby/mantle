@@ -25,7 +25,7 @@ LOG_DECLARE("Pipeline");
 MODULE_DECLARE_EX(Pipeline, , "native", "Handle object list");
 
 // TODO: move to another file
-extern int g_config_delay;
+int g_config_delay = 5;
 
 Pipeline::Pipeline() : Module(MANTLE_MODULE_NONE) { MODULE_INIT(); }
 
