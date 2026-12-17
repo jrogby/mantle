@@ -1,6 +1,6 @@
 # title: Face edit: age + expression
 # category: Face edit
-# description: Ages faces (FaceAge, FRAN) and changes their expression (FaceEdit, LivePortrait) on live video. Tracking holds at hard angles: the head detector keeps a turned-away head, FaceLandmarks adds the 68 points FaceEdit needs, HeadPose fades the effects out as the head turns away. The models run in the background (FRAN ~0.5 s, LivePortrait ~0.13 s per face): the effects update a few times per second while the video stays live; they fade out during fast head moves until the models catch up. Turn on 'every_frame' on age and edit for video files. Only edit faces of people who consented.
+# description: Ages faces (FaceAge, FRAN) and changes their expression (FaceEdit, LivePortrait) on live video. Tracking holds at hard angles: the head detector keeps a turned-away head, FaceLandmarks adds the 68 points FaceEdit needs, HeadPose fades the effects out as the head turns away. The models run in the background (FRAN ~0.1 s, LivePortrait ~0.13 s per face): the effects update a few times per second while the video stays live; they fade out during fast head moves until the models catch up. Turn on 'every_frame' on age and edit for video files. Only edit faces of people who consented.
 # tags: face-edit, head-pose
 # source: camera, video
 create Camera cam
