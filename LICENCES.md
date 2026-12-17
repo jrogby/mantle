@@ -48,6 +48,20 @@ non-commercial or research use. Check each before using results publicly.
 | RealBasicVSR x4 (ONNX: streamdock-dev)     | Chan et al. (CVPR 2022)   | Apache 2.0                                           |
 | VideoToolbox super resolution              | Apple (macOS 26)          | part of macOS, Apple SDK terms                       |
 
+## Published formulas (re-implemented in MANTLE's own shaders)
+
+`src/modules/ToneMapGpu.mm` writes these tone curves from their published
+descriptions. No third-party code is bundled. Check upstream if you reuse the
+constants elsewhere.
+
+| Curve                     | Source                                                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| BT.2390 EETF, PQ, HLG     | ITU-R BT.2390, BT.2100 and BT.2408 (ITU recommendations)                  |
+| ACES fit                  | Stephen Hill's fit of the ACES RRT + ODT (BakingLab, MIT)                 |
+| AgX (minimal fit)         | Troy Sobotka's AgX; the polynomial fit and matrices as published by Benjamin Wrensch |
+| Hable filmic curve        | John Hable, "Uncharted 2: HDR Lighting" (GDC 2010)                        |
+| Mobius, extended Reinhard | mpv / libplacebo tone mapping (Mobius); Reinhard et al. 2002              |
+
 ## Runtime dependencies (installed via Homebrew, not bundled)
 
 OpenCV (Apache 2.0), ONNX Runtime (MIT), libevent (BSD-3), cJSON (MIT),

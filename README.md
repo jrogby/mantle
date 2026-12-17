@@ -104,6 +104,22 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 |-------------------|-------------------------------------------------------------------------------------------------------|
 | `SuperResolution` | Video upscaling: Apple VideoToolbox (quality / low latency), Real-ESRGAN, BSRGAN, TSPAN, RealBasicVSR |
 
+### HDR
+
+| Module    | What it does                                                                                                              |
+|-----------|---------------------------------------------------------------------------------------------------------------------------|
+| `ToneMap` | HDR to SDR on the GPU: exposure in f-stops, auto exposure with compensation, BT.2390 / Hable / ACES / AgX / Reinhard / Mobius curves, looks as presets |
+
+`Video` detects HDR sources (HDR10/PQ, HLG, Dolby Vision through its base
+layer). Its `hdr` setting picks what happens: `sdr` (default) lets macOS tone
+map to SDR while decoding, `keep` passes 10-bit frames to `ToneMap` (see
+`presets/basic-hdr-tone-map.txt` and `presets/record-hdr-to-sdr.txt`), `raw`
+decodes without conversion. There is no learned HDR→SDR model good enough for
+video yet (published ones target still photos and flicker), so the "models" are
+Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
+`uv run scripts/make-hdr-clips.py` writes synthetic HDR10 and HLG test clips
+(a test chart, and a sample clip expanded to HDR) into `media/`.
+
 ### Layered effects
 
 | Module           | What it does                                           |

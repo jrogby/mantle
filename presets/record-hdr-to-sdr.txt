@@ -1,0 +1,16 @@
+# title: Record HDR as SDR
+# category: Record
+# description: Converts an HDR video (HDR10/PQ, HLG, Dolby Vision base layer) to an SDR HEVC file on the GPU: Video keeps the 10-bit signal, ToneMap tone maps it (preset natural = BT.2390; dynamic scene peak) and VideoWriter encodes the result without copying frames to the CPU. Pick another look or exposure in ToneMap before recording. Plays media/hdr-pq-1080p.mp4 (uv run scripts/make-hdr-clips.py makes it); open your own HDR file instead.
+pipeline create Video vid
+pipeline set vid filename media/hdr-pq-1080p.mp4
+pipeline set vid decoder videotoolbox
+pipeline set vid hdr keep
+pipeline set vid loop 0
+pipeline create ToneMap tm
+pipeline set tm preset natural
+pipeline create VideoWriter rec
+pipeline set rec codec hevc
+pipeline set rec bitrate 20000
+pipeline set rec filename recordings/sdr-%Y%m%d-%H%M%S.mp4
+pipeline connect vid 1 tm 0
+pipeline connect tm 0 rec 0
