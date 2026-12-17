@@ -1,30 +1,30 @@
 # title: Peak finder (video)
 # category: Tracking
 # description: Distance transform peaks in media/blob.avi.
-pipeline create Video video
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Threshold thresh
-pipeline create Morphology dilate
-pipeline set dilate operation dilate
-pipeline create DistanceTransform dist
-pipeline create PeakFinder peaks
-pipeline create ImageDisplay win
-pipeline create ImageDisplay win2
+create Video video
+create ColorSpace gray
+set gray to gray
+create Threshold thresh
+create Morphology dilate
+set dilate operation dilate
+create DistanceTransform dist
+create PeakFinder peaks
+create ImageDisplay win
+create ImageDisplay win2
 
-pipeline set video filename media/blob.avi
-pipeline set thresh threshold 70
-pipeline set dilate iterations 1
-pipeline set dist scale 3
-pipeline set peaks min_radius 4
-pipeline set peaks max_radius 20
+set video filename media/blob.avi
+set thresh threshold 70
+set dilate iterations 1
+set dist scale 3
+set peaks min_radius 4
+set peaks max_radius 20
 
-pipeline connect video 0 gray 0
-pipeline connect gray 0 thresh 0
-pipeline connect thresh 0 dilate 0
-pipeline connect dilate 0 dist 0
-pipeline connect dilate 0 win 0
-pipeline connect dist 0 peaks 0
-pipeline connect peaks 0 win2 0
-pipeline set win name "Peak finder (video) (win)"
-pipeline set win2 name "Peak finder (video) (win2)"
+connect video 0 gray 0
+connect gray 0 thresh 0
+connect thresh 0 dilate 0
+connect dilate 0 dist 0
+connect dilate 0 win 0
+connect dist 0 peaks 0
+connect peaks 0 win2 0
+set win name "Peak finder (video) (win)"
+set win2 name "Peak finder (video) (win2)"

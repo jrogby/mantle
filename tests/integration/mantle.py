@@ -121,30 +121,31 @@ def headless(text: str, out_dir: Path, tuio_port: int = 9) -> str:
     not to a client that may be running here).
     """
     lines = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
-    created = {t[3]: t[2] for t in map(str.split, lines) if t[:2] == ["pipeline", "create"]}
+    # older files have "pipeline" before each command
+    tokens = [line.removeprefix("pipeline ").split() for line in lines]
+    created = {t[2]: t[1] for t in tokens if t[0] == "create"}
     displays = {mid for mid, kind in created.items() if kind == "ImageDisplay"}
     result = []
-    for line in lines:
-        t = line.split()
-        if t[1] == "create":
-            if t[3] in displays:
+    for line, t in zip(lines, tokens):
+        if t[0] == "create":
+            if t[2] in displays:
                 continue
-            if t[2] == "Camera":
-                result += [f"pipeline create Video {t[3]}", f"pipeline set {t[3]} filename {CAMERA_CLIP}",
-                           f"pipeline set {t[3]} loop true"]
+            if t[1] == "Camera":
+                result += [f"create Video {t[2]}", f"set {t[2]} filename {CAMERA_CLIP}",
+                           f"set {t[2]} loop true"]
                 continue
-        elif t[1] == "connect" and t[4] in displays:
+        elif t[0] == "connect" and t[3] in displays:
             continue
-        elif t[1] == "set":
-            if t[2] in displays or (created.get(t[2]) == "Camera" and t[3] == "index"):
+        elif t[0] == "set":
+            if t[1] in displays or (created.get(t[1]) == "Camera" and t[2] == "index"):
                 continue
-            if created.get(t[2]) == "VideoWriter" and t[3] == "filename":
+            if created.get(t[1]) == "VideoWriter" and t[2] == "filename":
                 continue
         result.append(line)
     for mid, kind in created.items():
         if kind == "VideoWriter":
-            result.append(f"pipeline set {mid} filename {out_dir / mid}.mp4")
+            result.append(f"set {mid} filename {out_dir / mid}.mp4")
         if kind in ("Tuio", "Tuio2"):
-            result.append(f"pipeline set {mid} port {tuio_port}")
+            result.append(f"set {mid} port {tuio_port}")
     return "\n".join(result) + "\n"
 

@@ -1,36 +1,36 @@
 # title: Calibration (camera)
 # category: Tracking
 # description: Camera blob tracking with background subtraction, Calibration (3×3, calibrating) → TUIO.
-pipeline create Camera cam
+create Camera cam
 
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create BackgroundSubtract subtract
-pipeline create Threshold threshold
-pipeline set threshold threshold 20
-pipeline create Blur smooth
-pipeline set smooth size 3
-pipeline create BlobFinder blobs
-pipeline create BlobTrackerGreedy tracker
-pipeline create ImageDisplay win
-pipeline create ImageDisplay win2
-pipeline create BlobCalibration calib
-pipeline create Tuio tuio
+create ColorSpace gray
+set gray to gray
+create BackgroundSubtract subtract
+create Threshold threshold
+set threshold threshold 20
+create Blur smooth
+set smooth size 3
+create BlobFinder blobs
+create BlobTrackerGreedy tracker
+create ImageDisplay win
+create ImageDisplay win2
+create BlobCalibration calib
+create Tuio tuio
 
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 smooth 0
-pipeline connect smooth 0 subtract 0
-pipeline connect subtract 0 threshold 0
-pipeline connect threshold 0 blobs 0
-pipeline connect blobs 1 tracker 0
-pipeline connect threshold 0 win2 0
-pipeline connect blobs 0 win 0
-pipeline connect tracker 0 calib 0
-pipeline connect calib 0 tuio 0
+connect cam 0 gray 0
+connect gray 0 smooth 0
+connect smooth 0 subtract 0
+connect subtract 0 threshold 0
+connect threshold 0 blobs 0
+connect blobs 1 tracker 0
+connect threshold 0 win2 0
+connect blobs 0 win 0
+connect tracker 0 calib 0
+connect calib 0 tuio 0
 
-pipeline set smooth filter median
-pipeline set calib calibrate 1
-pipeline set calib cols 3
-pipeline set calib rows 3
-pipeline set win name "Calibration (3×3, calibrating)"
-pipeline set win2 name "Calibration (3×3, calibrating) - Threshold"
+set smooth filter median
+set calib calibrate 1
+set calib cols 3
+set calib rows 3
+set win name "Calibration (3×3, calibrating)"
+set win2 name "Calibration (3×3, calibrating) - Threshold"

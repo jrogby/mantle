@@ -8,9 +8,9 @@ page.
 ## Commands
 
 ```
-pipeline create <Module> <id>
-pipeline set <id> <property> <value>
-pipeline connect <from-id> <output-index> <to-id> <input-index>
+create <Module> <id>
+set <id> <property> <value>
+connect <from-id> <output-index> <to-id> <input-index>
 config delay <ms>
 ```
 
@@ -25,25 +25,26 @@ config delay <ms>
 - **config delay** sets the main loop's sleep between updates, in
   milliseconds.
 
-Lines starting with `#` are comments.
+Lines starting with `#` are comments. Older files have `pipeline` before *create*,
+*set* and *connect*; they still load.
 
 ## Example
 
 Camera → grayscale → threshold → window:
 
 ```
-pipeline create Camera cam
-pipeline create GrayScale gray
-pipeline create Threshold thr
-pipeline create ImageDisplay out
+create Camera cam
+create ColorSpace gray
+create Threshold thr
+create ImageDisplay out
 
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 thr 0
-pipeline connect thr 0 out 0
+connect cam 0 gray 0
+connect gray 0 thr 0
+connect thr 0 out 0
 
-pipeline set cam scale 50%
-pipeline set thr threshold 120
-pipeline set out name "Threshold"
+set cam scale 50%
+set thr threshold 120
+set out name "Threshold"
 ```
 
 Run it with `./build/mantle -l my-pipeline.txt`, or load it from the GUI.
@@ -60,7 +61,7 @@ reads for the preset dialog:
 ```
 
 `category` decides which tab the preset is listed under; presets without one
-end up under *Other*. The number in the file name only sets the order.
+end up under *Other*.
 
 ## Things worth knowing
 

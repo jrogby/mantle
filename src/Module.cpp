@@ -625,7 +625,7 @@ bool Module::serializeCreation(std::ostringstream &oss, bool do_data) {
   std::map<std::string, Property *>::iterator it;
 
   if(do_data == false) {
-    oss << "pipeline create " << this->getName() << " " << id << std::endl;
+    oss << "create " << this->getName() << " " << id << std::endl;
 
     if(!this->properties.empty()) {
       // creation order: a module creates 'preset'/'model' before the values that
@@ -638,11 +638,11 @@ bool Module::serializeCreation(std::ostringstream &oss, bool do_data) {
       for(auto it = ordered.begin(); it != ordered.end(); it++) {
         if(((*it).second)->isReadOnly()) continue;  // module-owned info, set by the module itself
         if(((*it).second)->isText()) {
-          oss << "pipeline settext " << id << " " << (*it).first << " " << id << "_" << (*it).first << std::endl;
+          oss << "settext " << id << " " << (*it).first << " " << id << "_" << (*it).first << std::endl;
         } else {
           std::string v = ((*it).second)->asString();
           if(v.find_first_of(" \t") != std::string::npos || v.empty()) v = "\"" + v + "\"";
-          oss << "pipeline set " << id << " " << (*it).first << " " << v << std::endl;
+          oss << "set " << id << " " << (*it).first << " " << v << std::endl;
         }
       }
     }
@@ -675,8 +675,7 @@ bool Module::serializeConnections(std::ostringstream &oss) {
     for(unsigned int j = 0; j < ds->getObserverCount(); j++) {
       Module *observer = ds->getObserver(j);
       if(observer->isInternal()) continue;
-      oss << "pipeline connect " << id << " " << i << " " << observer->property("id").asString() << " " << observer->getInputIndex(ds)
-          << " " << std::endl;
+      oss << "connect " << id << " " << i << " " << observer->property("id").asString() << " " << observer->getInputIndex(ds) << std::endl;
     }
   }
 

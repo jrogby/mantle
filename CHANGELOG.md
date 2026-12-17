@@ -16,6 +16,7 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
   of `mantle.cpp` into `src/server/`; copied code in the face and GPU modules shared.
 - 14 simple modules merged into 7: ColorSpace, ColorRange, Levels, Morphology, Blur, Mask, Transform (old names
   still load); image filters have one output, grayscale results no longer go to a separate `image8` port.
+- Pipeline files: `create`, `set`, `connect` without the word `pipeline` in front (old files still load).
 - Blob modules renamed: BlobTrackerGreedy, BlobTrackerMunkres, BlobCalibration, BlobJustify (old names still load).
 - Fixes: BlobJustify output could not be connected, `/pipeline/gui` could stop the program, blank preview for
   videos decoded by OpenCV, bad connections refused by the API, setting limits with decimals.

@@ -1,35 +1,35 @@
 # title: Fiducials (camera, threaded)
 # category: Tracking
 # description: Fiducials from the camera with every module in its own thread → TUIO.
-pipeline create Camera camera
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Threshold threshold
-pipeline create Blur smooth
-pipeline create FiducialFinder tracker
+create Camera camera
+create ColorSpace gray
+set gray to gray
+create Threshold threshold
+create Blur smooth
+create FiducialFinder tracker
 
-pipeline connect camera 0 smooth 0
-pipeline connect smooth 0 gray 0
-pipeline connect gray 0 threshold 0
-pipeline connect threshold 0 tracker 0
+connect camera 0 smooth 0
+connect smooth 0 gray 0
+connect gray 0 threshold 0
+connect threshold 0 tracker 0
 
-pipeline create ImageDisplay display
-pipeline create Combine combine
-pipeline connect camera 0 combine 0
-pipeline connect tracker 0 combine 1
-pipeline connect combine 0 display 0
+create ImageDisplay display
+create Combine combine
+connect camera 0 combine 0
+connect tracker 0 combine 1
+connect combine 0 display 0
 
-pipeline create Tuio tuio
-pipeline create BlobTrackerGreedy ids
-pipeline connect tracker 1 ids 0
-pipeline connect ids 0 tuio 0
+create Tuio tuio
+create BlobTrackerGreedy ids
+connect tracker 1 ids 0
+connect ids 0 tuio 0
 
-pipeline set camera use_thread 1
-pipeline set gray use_thread 1
-pipeline set threshold use_thread 1
-pipeline set smooth use_thread 1
-pipeline set tracker use_thread 1
-pipeline set combine use_thread 1
-pipeline set ids use_thread 1
-pipeline set tuio use_thread 1
-pipeline set display name "Fiducials (camera, threaded)"
+set camera use_thread 1
+set gray use_thread 1
+set threshold use_thread 1
+set smooth use_thread 1
+set tracker use_thread 1
+set combine use_thread 1
+set ids use_thread 1
+set tuio use_thread 1
+set display name "Fiducials (camera, threaded)"

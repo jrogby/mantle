@@ -1,17 +1,17 @@
 # title: Fun: Gaze shooter game
 # category: Fun effects
 # description: Look at the drifting rocks to lock and blast them with lasers from your eyes, blink to drop a bomb. Rocks reaching your face cost lives.
-pipeline create Camera cam
-pipeline create FaceDetector faces
-pipeline create EyeTracker2 eyes
-pipeline create GazeShooter fx
-pipeline create ImageDisplay out
-pipeline connect cam 0 faces 0
-pipeline connect faces 2 eyes 0
-pipeline connect faces 1 eyes 1
-pipeline connect eyes 2 fx 0
-pipeline connect eyes 1 fx 1
-pipeline connect fx 0 out 0
-pipeline set faces markers 0
-pipeline set eyes markers 0
-pipeline set out name "Gaze shooter game"
+create Camera cam
+create FaceDetector faces
+create EyeTracker2 eyes
+create GazeShooter fx
+create ImageDisplay out
+connect cam 0 faces 0
+connect faces 2 eyes 0
+connect faces 1 eyes 1
+connect eyes 2 fx 0
+connect eyes 1 fx 1
+connect fx 0 out 0
+set faces markers 0
+set eyes markers 0
+set out name "Gaze shooter game"

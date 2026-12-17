@@ -1,17 +1,17 @@
 # title: Highpass + amplify
 # category: Basic filters
 # description: Keep fine detail (highpass) and boost it; classic multitouch preprocessing.
-pipeline create Camera cam
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Blur hp
-pipeline set hp filter highpass
-pipeline set hp size 2
-pipeline create Levels amp
-pipeline set amp amplification 5
-pipeline create ImageDisplay out
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 hp 0
-pipeline connect hp 0 amp 0
-pipeline connect amp 0 out 0
-pipeline set out name "Highpass"
+create Camera cam
+create ColorSpace gray
+set gray to gray
+create Blur hp
+set hp filter highpass
+set hp size 2
+create Levels amp
+set amp amplification 5
+create ImageDisplay out
+connect cam 0 gray 0
+connect gray 0 hp 0
+connect hp 0 amp 0
+connect amp 0 out 0
+set out name "Highpass"

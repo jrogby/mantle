@@ -1,15 +1,15 @@
 # title: Adaptive threshold
 # category: Basic filters
 # description: Black/white image using an adaptive (local mean) threshold.
-pipeline create Camera cam
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Threshold thresh
-pipeline create ImageDisplay out
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 thresh 0
-pipeline connect thresh 0 out 0
-pipeline set thresh adaptive 1
-pipeline set thresh block_size 21
-pipeline set thresh threshold 5
-pipeline set out name "Threshold"
+create Camera cam
+create ColorSpace gray
+set gray to gray
+create Threshold thresh
+create ImageDisplay out
+connect cam 0 gray 0
+connect gray 0 thresh 0
+connect thresh 0 out 0
+set thresh adaptive 1
+set thresh block_size 21
+set thresh threshold 5
+set out name "Threshold"

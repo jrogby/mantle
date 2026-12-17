@@ -1,9 +1,9 @@
 # title: Face detector (YuNet)
 # category: Face detection
 # description: Fast CNN face detection with IDs and 5 landmarks (eyes, nose, mouth corners) for every face.
-pipeline create Camera cam
-pipeline create FaceDetector faces
-pipeline create ImageDisplay out
-pipeline connect cam 0 faces 0
-pipeline connect faces 0 out 0
-pipeline set out name "Fast CNN face detection"
+create Camera cam
+create FaceDetector faces
+create ImageDisplay out
+connect cam 0 faces 0
+connect faces 0 out 0
+set out name "Fast CNN face detection"

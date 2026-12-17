@@ -1,16 +1,16 @@
 # title: Motion (background subtraction)
 # category: Basic filters
 # description: Shows what changed since the first frame. Set recapture on the BackgroundSubtract module to grab a new background.
-pipeline create Camera cam
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create BackgroundSubtract bg
-pipeline create Threshold thresh
-pipeline create ImageDisplay out
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 bg 0
-pipeline connect bg 0 thresh 0
-pipeline connect thresh 0 out 0
-pipeline set bg absolute 1
-pipeline set thresh threshold 30
-pipeline set out name "Motion"
+create Camera cam
+create ColorSpace gray
+set gray to gray
+create BackgroundSubtract bg
+create Threshold thresh
+create ImageDisplay out
+connect cam 0 gray 0
+connect gray 0 bg 0
+connect bg 0 thresh 0
+connect thresh 0 out 0
+set bg absolute 1
+set thresh threshold 30
+set out name "Motion"

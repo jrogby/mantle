@@ -190,3 +190,20 @@ def test_preview_stream(api):
         while stream.read(65536):  # fails with a timeout if the stream stays open
             pass
     assert api.get("/pipeline/stream", objectname=gray, index=9)["message"] == "invalid index"
+
+
+def test_dump_loads_again(api, tmp_path):
+    """The saved text has one command per line, and gives the same pipeline."""
+    src, blur = api.create("Image"), api.create("Blur")
+    api.set(src, "filename", "media/fidtest1.jpg")
+    api.ok("/pipeline/connect", out=src, outidx=0, **{"in": blur}, inidx=0)
+    with urllib.request.urlopen(f"{api.url}/pipeline/dump", timeout=10) as reply:
+        text = reply.read().decode()
+    lines = [line for line in text.splitlines() if line and not line.startswith("#")]
+    assert {line.split()[0] for line in lines} == {"create", "set", "connect"}
+    assert f"connect {src} 0 {blur} 0" in lines
+    saved = tmp_path / "saved.txt"
+    saved.write_text(text)
+    with Mantle("dump-loads", saved) as m:
+        assert set(m.modules()) == {src, blur}
+        assert m.value(src, "filename") == "media/fidtest1.jpg"

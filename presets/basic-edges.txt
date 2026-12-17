@@ -1,17 +1,17 @@
 # title: Canny edges
 # category: Basic filters
 # description: Grayscale, light blur, then Canny edge detection.
-pipeline create Camera cam
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Blur blur
-pipeline create Canny canny
-pipeline create ImageDisplay out
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 blur 0
-pipeline connect blur 0 canny 0
-pipeline connect canny 0 out 0
-pipeline set blur filter gaussian
-pipeline set canny lower_threshold 50
-pipeline set canny upper_threshold 150
-pipeline set out name "Edges"
+create Camera cam
+create ColorSpace gray
+set gray to gray
+create Blur blur
+create Canny canny
+create ImageDisplay out
+connect cam 0 gray 0
+connect gray 0 blur 0
+connect blur 0 canny 0
+connect canny 0 out 0
+set blur filter gaussian
+set canny lower_threshold 50
+set canny upper_threshold 150
+set out name "Edges"

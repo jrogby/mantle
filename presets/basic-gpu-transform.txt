@@ -1,15 +1,15 @@
 # title: GPU transform
 # category: Basic
 # description: Video decoded on the GPU (VideoToolbox), cropped, rotated and resized in one Metal pass without copying frames to the CPU; only the displayed result is converted to an image.
-pipeline create Video vid
-pipeline set vid filename media/target-1080p.mp4
-pipeline set vid decoder videotoolbox
-pipeline create GpuTransform xf
-pipeline set xf crop_x 0.25
-pipeline set xf crop_w 0.5
-pipeline set xf rotate 90
-pipeline set xf height 720
-pipeline create ImageDisplay out
-pipeline set out name "GPU transform"
-pipeline connect vid 1 xf 0
-pipeline connect xf 1 out 0
+create Video vid
+set vid filename media/target-1080p.mp4
+set vid decoder videotoolbox
+create GpuTransform xf
+set xf crop_x 0.25
+set xf crop_w 0.5
+set xf rotate 90
+set xf height 720
+create ImageDisplay out
+set out name "GPU transform"
+connect vid 1 xf 0
+connect xf 1 out 0

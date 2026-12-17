@@ -1,9 +1,9 @@
 # title: Eye tracker 2 (landmarks)
 # category: Tracking
 # description: Landmark-based eye tracker: YuNet faces + MediaPipe iris landmarks, eyelids, blink handling. Look at the screen center and set calibrate.
-pipeline create Camera cam
-pipeline create EyeTracker2 eyes
-pipeline create ImageDisplay out
-pipeline connect cam 0 eyes 0
-pipeline connect eyes 0 out 0
-pipeline set out name "Eye tracker 2 (landmarks, YuNet faces + MediaPipe iris landmarks, eyelids, blink handling)"
+create Camera cam
+create EyeTracker2 eyes
+create ImageDisplay out
+connect cam 0 eyes 0
+connect eyes 0 out 0
+set out name "Eye tracker 2 (landmarks, YuNet faces + MediaPipe iris landmarks, eyelids, blink handling)"

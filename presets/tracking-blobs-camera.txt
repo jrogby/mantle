@@ -1,20 +1,20 @@
 # title: Blob finder
 # category: Tracking
 # description: Highpass + threshold, then outline bright blobs.
-pipeline create Camera cam
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Blur hp
-pipeline set hp filter highpass
-pipeline set hp size 2
-pipeline create Threshold thresh
-pipeline create BlobFinder blobs
-pipeline create ImageDisplay out
-pipeline connect cam 0 gray 0
-pipeline connect gray 0 hp 0
-pipeline connect hp 0 thresh 0
-pipeline connect thresh 0 blobs 0
-pipeline connect blobs 0 out 0
-pipeline set thresh threshold 40
-pipeline set blobs min_size 25
-pipeline set out name "Blobs"
+create Camera cam
+create ColorSpace gray
+set gray to gray
+create Blur hp
+set hp filter highpass
+set hp size 2
+create Threshold thresh
+create BlobFinder blobs
+create ImageDisplay out
+connect cam 0 gray 0
+connect gray 0 hp 0
+connect hp 0 thresh 0
+connect thresh 0 blobs 0
+connect blobs 0 out 0
+set thresh threshold 40
+set blobs min_size 25
+set out name "Blobs"

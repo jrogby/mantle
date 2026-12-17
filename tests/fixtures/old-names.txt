@@ -1,4 +1,5 @@
-# A pipeline from before the filters were merged: old names, grayscale results on output 1
+# A pipeline from before the filters were merged: old names, "pipeline" before
+# each command, grayscale results on output 1
 pipeline create Image i
 pipeline set i filename media/fidtest1.jpg
 pipeline create GrayScale g

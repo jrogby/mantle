@@ -1,23 +1,23 @@
 # title: Blob tracking, smoothed (video)
 # category: Tracking
 # description: media/blob.avi → smooth → threshold → blobs → tracker → TUIO.
-pipeline create Video video
-pipeline set video filename media/blob.avi
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Threshold threshold
-pipeline create Blur smooth
-pipeline create BlobFinder blobs
-pipeline create BlobTrackerGreedy tracker
+create Video video
+set video filename media/blob.avi
+create ColorSpace gray
+set gray to gray
+create Threshold threshold
+create Blur smooth
+create BlobFinder blobs
+create BlobTrackerGreedy tracker
 
-pipeline connect video 0 smooth 0
-pipeline connect smooth 0 gray 0
-pipeline connect gray 0 threshold 0
-pipeline connect threshold 0 blobs 0
-pipeline connect blobs 1 tracker 0
+connect video 0 smooth 0
+connect smooth 0 gray 0
+connect gray 0 threshold 0
+connect threshold 0 blobs 0
+connect blobs 1 tracker 0
 
-pipeline create Tuio tuio
-pipeline connect tracker 0 tuio 0
+create Tuio tuio
+connect tracker 0 tuio 0
 
-pipeline set video use_thread 1
-pipeline set tracker use_thread 1
+set video use_thread 1
+set tracker use_thread 1

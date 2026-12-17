@@ -1,22 +1,22 @@
 # title: Calibration (video)
 # category: Tracking
 # description: Blob tracking from media/blob.avi with a 3×3 BlobCalibration module.
-pipeline create Video video
-pipeline set video filename media/blob.avi
-pipeline create ColorSpace gray
-pipeline set gray to gray
-pipeline create Threshold threshold
-pipeline create Blur smooth
-pipeline create BlobFinder blobs
-pipeline create BlobTrackerGreedy tracker
-pipeline create BlobCalibration calib
+create Video video
+set video filename media/blob.avi
+create ColorSpace gray
+set gray to gray
+create Threshold threshold
+create Blur smooth
+create BlobFinder blobs
+create BlobTrackerGreedy tracker
+create BlobCalibration calib
 
-pipeline connect video 0 gray 0
-pipeline connect gray 0 smooth 0
-pipeline connect smooth 0 threshold 0
-pipeline connect threshold 0 blobs 0
-pipeline connect blobs 1 tracker 0
-pipeline connect tracker 0 calib 0
+connect video 0 gray 0
+connect gray 0 smooth 0
+connect smooth 0 threshold 0
+connect threshold 0 blobs 0
+connect blobs 1 tracker 0
+connect tracker 0 calib 0
 
-pipeline set calib screenPoints 0,0;0,0.5;0,1;0.5,0;0.5,0.5;0.5,1;1,0;1,0.5;1,1;
-pipeline set calib surfacePoints 0,0;0,0.5;0,1;0.5,0;0.5,0.5;0.5,1;1,0;1,0.5;1,1;
+set calib screenPoints 0,0;0,0.5;0,1;0.5,0;0.5,0.5;0.5,1;1,0;1,0.5;1,1;
+set calib surfacePoints 0,0;0,0.5;0,1;0.5,0;0.5,0.5;0.5,1;1,0;1,0.5;1,1;

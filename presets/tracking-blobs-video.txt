@@ -1,24 +1,24 @@
 # title: Blob tracking (video)
 # category: Tracking
 # description: media/blob.avi → threshold → blobs → tracker → TUIO on 127.0.0.1:3333.
-pipeline create Video v
-pipeline create ColorSpace g
-pipeline set g to gray
-pipeline create Threshold t
-pipeline create BlobFinder b
-pipeline create BlobTrackerGreedy tr
-pipeline create Tuio tu
-pipeline create ImageDisplay d1
-pipeline create ImageDisplay d2
+create Video v
+create ColorSpace g
+set g to gray
+create Threshold t
+create BlobFinder b
+create BlobTrackerGreedy tr
+create Tuio tu
+create ImageDisplay d1
+create ImageDisplay d2
 
-pipeline connect v 0 g 0
-pipeline connect g 0 t 0
-pipeline connect t 0 b 0
-pipeline connect t 0 d1 0
-pipeline connect b 0 d2 0
-pipeline connect b 1 tr 0
-pipeline connect tr 0 tu 0
+connect v 0 g 0
+connect g 0 t 0
+connect t 0 b 0
+connect t 0 d1 0
+connect b 0 d2 0
+connect b 1 tr 0
+connect tr 0 tu 0
 
-pipeline set v filename media/blob.avi
-pipeline set d1 name "Blob tracking (video) (d1)"
-pipeline set d2 name "Blob tracking (video) (d2)"
+set v filename media/blob.avi
+set d1 name "Blob tracking (video) (d1)"
+set d2 name "Blob tracking (video) (d2)"

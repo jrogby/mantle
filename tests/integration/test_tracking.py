@@ -70,9 +70,9 @@ def test_blob_justify(tmp_path):
 
     def edit(text):
         return text.replace(
-            "pipeline connect b 1 tr 0",
-            "pipeline create BlobJustify j\npipeline set j ma 0\npipeline set j dx 0.25\npipeline set j dy 2\n"
-            "pipeline connect b 1 j 0\npipeline connect j 0 tr 0",
+            "connect b 1 tr 0",
+            "create BlobJustify j\nset j ma 0\nset j dx 0.25\nset j dy 2\n"
+            "connect b 1 j 0\nconnect j 0 tr 0",
         )
 
     moved = [xy for touches in track(tmp_path, edit) for xy in touches.values()]

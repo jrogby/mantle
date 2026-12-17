@@ -1,17 +1,17 @@
 # Blob tracking pipeline used by tests/integration/test_tracking.py
-pipeline create Video v
-pipeline create ColorSpace g
-pipeline set g to gray
-pipeline create Threshold t
-pipeline create BlobFinder b
-pipeline create BlobTrackerGreedy tr
-pipeline create Tuio tu
+create Video v
+create ColorSpace g
+set g to gray
+create Threshold t
+create BlobFinder b
+create BlobTrackerGreedy tr
+create Tuio tu
 
-pipeline connect v 0 g 0
-pipeline connect g 0 t 0
-pipeline connect t 0 b 0
-pipeline connect b 1 tr 0
-pipeline connect tr 0 tu 0
+connect v 0 g 0
+connect g 0 t 0
+connect t 0 b 0
+connect b 1 tr 0
+connect tr 0 tu 0
 
-pipeline set v filename media/blob.avi
-pipeline set v loop true
+set v filename media/blob.avi
+set v loop true

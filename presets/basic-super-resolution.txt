@@ -1,13 +1,13 @@
 # title: Super resolution (video)
 # category: Basic
 # description: Upscales a video with SuperResolution. Pick the model in 'preset': vt_low_latency is real time (Apple, inputs up to ~1080p), vt_super_resolution is Apple's quality upscaler (~0.1 s per 480p frame, model downloaded by macOS once), realesr_general_x4v3 is the fast ONNX option, the ESRGAN class (realesrgan, bsrgan, ultrasharp, ultramix) and realbasicvsr take seconds per frame. max_input shrinks the input first; set it to 0 for full resolution. Plays media/target.mp4 (add your own file).
-pipeline create Video vid
-pipeline set vid filename media/target.mp4
-pipeline set vid loop 1
-pipeline create SuperResolution sr
-pipeline set sr preset vt_low_latency
-pipeline set sr max_input 960
-pipeline create ImageDisplay out
-pipeline set out name "Super resolution"
-pipeline connect vid 0 sr 0
-pipeline connect sr 0 out 0
+create Video vid
+set vid filename media/target.mp4
+set vid loop 1
+create SuperResolution sr
+set sr preset vt_low_latency
+set sr max_input 960
+create ImageDisplay out
+set out name "Super resolution"
+connect vid 0 sr 0
+connect sr 0 out 0

@@ -1,40 +1,40 @@
 # title: Bench swap: 8K via proxy
 # category: Benchmark
 # description: The face swap of swap-video on an 8K file: processed on a 3840 proxy (Video 'proxy'), put back at full resolution by ProxyComposite on the GPU and recorded to HEVC without copies. Make the file once: ffmpeg -i media/target-1080p.mp4 -vf scale=7680:4320 -c:v hevc_videotoolbox -b:v 100M -tag:v hvc1 media/test-8k.mp4. Only swap faces of people who consented.
-pipeline create Video vid
-pipeline set vid filename media/test-8k.mp4
-pipeline set vid loop 1
-pipeline create FaceDetector faces
-pipeline create FaceMask mask
-pipeline create FaceSwap swap
-pipeline create FaceRestore restore
-pipeline create ImageDisplay out
-pipeline connect vid 0 faces 0
-pipeline connect faces 2 mask 0
-pipeline connect faces 1 mask 1
-pipeline connect faces 2 swap 0
-pipeline connect faces 1 swap 1
-pipeline connect mask 1 swap 2
-pipeline connect swap 0 restore 0
-pipeline connect faces 1 restore 1
-pipeline connect restore 0 out 0
-pipeline set faces markers 0
-pipeline set mask display original
-pipeline set mask template arcface_128
-pipeline set swap preset inswapper_128_fp16
-pipeline set swap source image
-pipeline set swap source_image media/source-face.jpg
-pipeline set restore preset gpen_256
-pipeline set restore interval 1
-pipeline set out name "Face swap: image -> video"
-pipeline set vid proxy 3840
-pipeline create ProxyComposite comp
-pipeline connect vid 1 comp 0
-pipeline connect vid 0 comp 1
-pipeline connect restore 0 comp 2
-pipeline create VideoWriter rec
-pipeline set rec codec hevc
-pipeline set rec bitrate 150000
-pipeline set rec record 0
-pipeline set rec filename recordings/swap8k-%Y%m%d-%H%M%S.mp4
-pipeline connect comp 0 rec 0
+create Video vid
+set vid filename media/test-8k.mp4
+set vid loop 1
+create FaceDetector faces
+create FaceMask mask
+create FaceSwap swap
+create FaceRestore restore
+create ImageDisplay out
+connect vid 0 faces 0
+connect faces 2 mask 0
+connect faces 1 mask 1
+connect faces 2 swap 0
+connect faces 1 swap 1
+connect mask 1 swap 2
+connect swap 0 restore 0
+connect faces 1 restore 1
+connect restore 0 out 0
+set faces markers 0
+set mask display original
+set mask template arcface_128
+set swap preset inswapper_128_fp16
+set swap source image
+set swap source_image media/source-face.jpg
+set restore preset gpen_256
+set restore interval 1
+set out name "Face swap: image -> video"
+set vid proxy 3840
+create ProxyComposite comp
+connect vid 1 comp 0
+connect vid 0 comp 1
+connect restore 0 comp 2
+create VideoWriter rec
+set rec codec hevc
+set rec bitrate 150000
+set rec record 0
+set rec filename recordings/swap8k-%Y%m%d-%H%M%S.mp4
+connect comp 0 rec 0

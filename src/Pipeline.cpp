@@ -165,9 +165,9 @@ std::string Pipeline::getLastError() {
   return "";
 }
 
-// pipeline create objectname id
-// pipeline set id key value
-// pipeline connect out_id out_idx in_id in_idx
+// create objectname id
+// set id key value
+// connect out_id out_idx in_id in_idx
 
 #define PIPELINE_PARSE_ERROR(x)                                                 \
   do {                                                                          \
@@ -207,6 +207,8 @@ bool Pipeline::parseFile(const std::string &filename) {
     getline(f, line);
     if(line.empty()) continue;
     if(line[0] == '#') continue;
+    // older files have "pipeline" before each command
+    if(!datamode && line.compare(0, 9, "pipeline ") == 0) line.erase(0, 9);
 
     std::istringstream iss(line);
     std::vector<std::string> tokens;
@@ -263,82 +265,77 @@ bool Pipeline::parseFile(const std::string &filename) {
     if(tokens[0] == "config") {
       if(tokens.size() < 3) PIPELINE_PARSE_ERROR("not enough parameters");
       if(tokens[1] == "delay") g_config_delay = atoi(tokens[2].c_str());
-    } else if(tokens[0] == "pipeline") {
-      if(tokens.size() < 2) PIPELINE_PARSE_ERROR("not enough parameters");
+    } else if(tokens[0] == "create") {
+      if(tokens.size() != 3) PIPELINE_PARSE_ERROR("not enough parameters");
 
-      if(tokens[1] == "create") {
-        if(tokens.size() != 4) PIPELINE_PARSE_ERROR("not enough parameters");
+      module1 = this->getModuleById(tokens[2]);
+      if(module1 != nullptr) PIPELINE_PARSE_ERROR("id already used");
 
-        module1 = this->getModuleById(tokens[3]);
-        if(module1 != nullptr) PIPELINE_PARSE_ERROR("id already used");
+      module1 = Factory::getInstance()->create(tokens[1]);
+      if(module1 == nullptr) PIPELINE_PARSE_ERROR("unknown module " << tokens[1]);
 
-        module1 = Factory::getInstance()->create(tokens[2]);
-        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unknown module " << tokens[2]);
+      if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+      module1->property("id").set(tokens[2]);
+      module1->property("id").setReadOnly(true);
 
-        module1->property("id").set(tokens[3]);
-        module1->property("id").setReadOnly(true);
+      if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+      this->addElement(module1);
 
-        this->addElement(module1);
+    } else if(tokens[0] == "set") {
+      if(tokens.size() < 3) PIPELINE_PARSE_ERROR("not enough parameters");
 
-      } else if(tokens[1] == "set") {
-        if(tokens.size() < 4) PIPELINE_PARSE_ERROR("not enough parameters");
+      module1 = this->getModuleById(tokens[1]);
+      if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[1]);
 
-        module1 = this->getModuleById(tokens[2]);
-        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
+      // the value is the rest of the line: may contain spaces, optionally "quoted"
+      std::string value;
+      {
+        std::istringstream vs(line);
+        std::string skip;
+        for(int k = 0; k < 3; k++) vs >> skip;
+        std::getline(vs, value);
+        size_t a = value.find_first_not_of(" \t\r");
+        size_t b = value.find_last_not_of(" \t\r");
+        value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
+        if(value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"') value = value.substr(1, value.size() - 2);
+      }
+      module1->property(tokens[2]).set(value);
 
-        // the value is the rest of the line: may contain spaces, optionally "quoted"
-        std::string value;
-        {
-          std::istringstream vs(line);
-          std::string skip;
-          for(int k = 0; k < 4; k++) vs >> skip;
-          std::getline(vs, value);
-          size_t a = value.find_first_not_of(" \t\r");
-          size_t b = value.find_last_not_of(" \t\r");
-          value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
-          if(value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"') value = value.substr(1, value.size() - 2);
-        }
-        module1->property(tokens[3]).set(value);
+      if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+    } else if(tokens[0] == "settext") {
+      if(tokens.size() != 4) PIPELINE_PARSE_ERROR("not enough parameters");
 
-      } else if(tokens[1] == "settext") {
-        if(tokens.size() != 5) PIPELINE_PARSE_ERROR("not enough parameters");
+      std::string vals[3];
+      vals[0] = tokens[1];
+      vals[1] = tokens[2];
+      vals[2] = tokens[3];
+      std::valarray<std::string> value(vals, 3);
+      data_lateset.push_back(value);
 
-        std::string vals[3];
-        vals[0] = tokens[2];
-        vals[1] = tokens[3];
-        vals[2] = tokens[4];
-        std::valarray<std::string> value(vals, 3);
-        data_lateset.push_back(value);
+    } else if(tokens[0] == "connect") {
+      if(tokens.size() != 5) PIPELINE_PARSE_ERROR("not enough parameters");
 
-      } else if(tokens[1] == "connect") {
-        if(tokens.size() != 6) PIPELINE_PARSE_ERROR("not enough parameters");
+      module1 = this->getModuleById(tokens[1]);
+      if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[1]);
 
-        module1 = this->getModuleById(tokens[2]);
-        if(module1 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[2]);
+      module2 = this->getModuleById(tokens[3]);
+      if(module2 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[3]);
 
-        module2 = this->getModuleById(tokens[4]);
-        if(module2 == nullptr) PIPELINE_PARSE_ERROR("unable to find module with id " << tokens[4]);
+      outidx = atoi(tokens[2].c_str());
+      inidx = atoi(tokens[4].c_str());
 
-        outidx = atoi(tokens[3].c_str());
-        inidx = atoi(tokens[5].c_str());
+      // image filters used to have a second output for grayscale results
+      if(outidx == 1 && module1->getOutput(1) == nullptr && dynamic_cast<ImageFilterModule *>(module1) != nullptr) outidx = 0;
 
-        // image filters used to have a second output for grayscale results
-        if(outidx == 1 && module1->getOutput(1) == nullptr && dynamic_cast<ImageFilterModule *>(module1) != nullptr) outidx = 0;
+      module2->setInput(module1->getOutput(outidx), inidx);
 
-        module2->setInput(module1->getOutput(outidx), inidx);
+      if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
 
-        if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());
+      if(module2->haveError()) PIPELINE_PARSE_ERROR("module error:" << module2->getLastError());
 
-        if(module2->haveError()) PIPELINE_PARSE_ERROR("module error:" << module2->getLastError());
-
-      } else
-        PIPELINE_PARSE_ERROR("unknown pipeline subcommand: " << tokens[1]);
     } else
       PIPELINE_PARSE_ERROR("unknown command: " << tokens[0]);
   }

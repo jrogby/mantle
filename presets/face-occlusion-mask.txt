@@ -1,18 +1,18 @@
 # title: Face occlusion mask
 # category: Face restore & mask
 # description: FaceMask with box + occlusion model: green = face area kept, hands, hair and glasses in front of the face are cut out. Second window shows the raw mask.
-pipeline create Camera cam
-pipeline create FaceDetector faces
-pipeline create FaceMask mask
-pipeline create ImageDisplay view
-pipeline create ImageDisplay raw
-pipeline connect cam 0 faces 0
-pipeline connect faces 2 mask 0
-pipeline connect faces 1 mask 1
-pipeline connect mask 0 view 0
-pipeline connect mask 1 raw 0
-pipeline set faces markers 0
-pipeline set mask mask_type box+occlusion
-pipeline set mask display overlay
-pipeline set view name "Face occlusion mask overlay"
-pipeline set raw name "Face occlusion mask"
+create Camera cam
+create FaceDetector faces
+create FaceMask mask
+create ImageDisplay view
+create ImageDisplay raw
+connect cam 0 faces 0
+connect faces 2 mask 0
+connect faces 1 mask 1
+connect mask 0 view 0
+connect mask 1 raw 0
+set faces markers 0
+set mask mask_type box+occlusion
+set mask display overlay
+set view name "Face occlusion mask overlay"
+set raw name "Face occlusion mask"

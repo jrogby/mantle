@@ -1,9 +1,9 @@
 # title: Eye tracker
 # category: Tracking
 # description: Face, eye and iris detection with gaze estimate. Look at the screen center and set calibrate on the EyeTracker module.
-pipeline create Camera cam
-pipeline create EyeTracker eyes
-pipeline create ImageDisplay out
-pipeline connect cam 0 eyes 0
-pipeline connect eyes 0 out 0
-pipeline set out name "Face, Eye and Iris Tracker with Gaze Estimate"
+create Camera cam
+create EyeTracker eyes
+create ImageDisplay out
+connect cam 0 eyes 0
+connect eyes 0 out 0
+set out name "Face, Eye and Iris Tracker with Gaze Estimate"

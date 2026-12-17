@@ -1,13 +1,13 @@
 # title: Eye tracker + face detector
 # category: Tracking
 # description: EyeTracker driven by FaceDetector: faces and their eye landmarks come from YuNet instead of Haar. Set calibrate on the EyeTracker while looking at the screen center.
-pipeline create Camera cam
-pipeline create FaceDetector faces
-pipeline create EyeTracker eyes
-pipeline create ImageDisplay out
-pipeline connect cam 0 faces 0
-pipeline connect faces 2 eyes 0
-pipeline connect faces 1 eyes 1
-pipeline connect eyes 0 out 0
-pipeline set faces markers 0
-pipeline set out name "Eye tracker (YuNet)"
+create Camera cam
+create FaceDetector faces
+create EyeTracker eyes
+create ImageDisplay out
+connect cam 0 faces 0
+connect faces 2 eyes 0
+connect faces 1 eyes 1
+connect eyes 0 out 0
+set faces markers 0
+set out name "Eye tracker (YuNet)"

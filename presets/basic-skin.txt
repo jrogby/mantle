@@ -1,10 +1,10 @@
 # title: Skin color
 # category: Basic filters
 # description: Segment skin-colored regions with a YCrCb threshold.
-pipeline create Camera cam
-pipeline create ColorRange skin
-pipeline set skin space ycrcb
-pipeline create ImageDisplay out
-pipeline connect cam 0 skin 0
-pipeline connect skin 0 out 0
-pipeline set out name "Skin"
+create Camera cam
+create ColorRange skin
+set skin space ycrcb
+create ImageDisplay out
+connect cam 0 skin 0
+connect skin 0 out 0
+set out name "Skin"

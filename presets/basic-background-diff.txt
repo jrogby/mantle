@@ -1,10 +1,10 @@
 # title: Background difference
 # category: Basic filters
 # description: Camera minus a learned background image.
-pipeline create Camera camera
-pipeline create BackgroundSubtract bgsub
-pipeline set bgsub toggle true
-pipeline create ImageDisplay window
-pipeline connect camera 0 bgsub 0
-pipeline connect bgsub 0 window 0
-pipeline set window name "Background difference"
+create Camera camera
+create BackgroundSubtract bgsub
+set bgsub toggle true
+create ImageDisplay window
+connect camera 0 bgsub 0
+connect bgsub 0 window 0
+set window name "Background difference"

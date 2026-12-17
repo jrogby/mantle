@@ -1,17 +1,17 @@
 # title: Fun: Matrix mirror
 # category: Fun effects
 # description: Your face appears in falling Matrix glyph rain; the spot you look at lights up, a blink glitches the screen.
-pipeline create Camera cam
-pipeline create FaceDetector faces
-pipeline create EyeTracker2 eyes
-pipeline create AsciiMirror fx
-pipeline create ImageDisplay out
-pipeline connect cam 0 faces 0
-pipeline connect faces 2 eyes 0
-pipeline connect faces 1 eyes 1
-pipeline connect eyes 2 fx 0
-pipeline connect eyes 1 fx 1
-pipeline connect fx 0 out 0
-pipeline set faces markers 0
-pipeline set eyes markers 0
-pipeline set out name "Matrix mirror"
+create Camera cam
+create FaceDetector faces
+create EyeTracker2 eyes
+create AsciiMirror fx
+create ImageDisplay out
+connect cam 0 faces 0
+connect faces 2 eyes 0
+connect faces 1 eyes 1
+connect eyes 2 fx 0
+connect eyes 1 fx 1
+connect fx 0 out 0
+set faces markers 0
+set eyes markers 0
+set out name "Matrix mirror"
