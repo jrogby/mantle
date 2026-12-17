@@ -1,13 +1,13 @@
 
 #pragma once
 
-#include "AbstractBlobTrackerModule.h"
+#include "BlobTrackerBaseModule.h"
 
 namespace mantle {
 
-class GreedyBlobTrackerModule : public AbstractBlobTrackerModule {
+class BlobTrackerGreedyModule : public BlobTrackerBaseModule {
  public:
-  GreedyBlobTrackerModule();
+  BlobTrackerGreedyModule();
 
  protected:
   std::vector<int> reused;

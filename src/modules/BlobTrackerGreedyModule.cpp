@@ -1,5 +1,5 @@
 
-#include "GreedyBlobTrackerModule.h"
+#include "BlobTrackerGreedyModule.h"
 
 #include <math.h>
 #include "../Log.h"
@@ -7,17 +7,17 @@
 
 namespace mantle {
 
-MODULE_DECLARE(GreedyBlobTracker, "native",
+MODULE_DECLARE(BlobTrackerGreedy, "native",
                "Assigns persistent blob_id values by matching each new blob to the nearest blob from the previous frame (within "
-               "max_distance). Takes a 'blob' list (e.g. from BlobFinder) and outputs a 'trackedblob' list for Calibration or Tuio.");
+               "max_distance). Takes a 'blob' list (e.g. from BlobFinder) and outputs a 'trackedblob' list for BlobCalibration or Tuio.");
 
-GreedyBlobTrackerModule::GreedyBlobTrackerModule() : AbstractBlobTrackerModule() {
+BlobTrackerGreedyModule::BlobTrackerGreedyModule() : BlobTrackerBaseModule() {
   MODULE_INIT();
 
   this->properties["max_distance"] = new Property(0.1, "Max distance (0..1 normalized) to match a blob to a previous one");
 }
 
-void GreedyBlobTrackerModule::trackBlobs() {
+void BlobTrackerGreedyModule::trackBlobs() {
   DataGenericList::iterator it, it_old;
   double distance = NAN, min_distance = NAN, old_x = NAN, old_y = NAN, new_x = NAN, new_y = NAN;
   int old_fid = 0, fid = 0, old_id = 0;
@@ -92,7 +92,7 @@ void GreedyBlobTrackerModule::trackBlobs() {
     //this must be a new blob, so assign new ID
     else
       // Atomically increment counter in case we got more than one tracker
-      (*it)->properties["blob_id"]->set(++AbstractBlobTrackerModule::id_counter);
+      (*it)->properties["blob_id"]->set(++BlobTrackerBaseModule::id_counter);
   }
   for(it = this->new_blobs->begin(); it != this->new_blobs->end(); it++) {
     // Make all volatile fiducials/objects forcefully expire if they weren't retained.

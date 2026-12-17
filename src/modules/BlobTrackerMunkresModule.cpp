@@ -1,18 +1,18 @@
 
-#include "MunkresBlobTrackerModule.h"
+#include "BlobTrackerMunkresModule.h"
 #include "../Log.h"
 
 namespace mantle {
 
 #define NORMALIZATION_FACTOR 10000.
 
-MODULE_DECLARE(MunkresBlobTracker, "native",
+MODULE_DECLARE(BlobTrackerMunkres, "native",
                "Assigns persistent blob_id values by optimally matching blobs between frames with the Munkres (Hungarian) algorithm. Takes "
-               "a 'blob' list and outputs a 'trackedblob' list; more robust than GreedyBlobTracker for many close touches.");
+               "a 'blob' list and outputs a 'trackedblob' list; more robust than BlobTrackerGreedy for many close touches.");
 
-MunkresBlobTrackerModule::MunkresBlobTrackerModule() : AbstractBlobTrackerModule() { MODULE_INIT(); }
+BlobTrackerMunkresModule::BlobTrackerMunkresModule() : BlobTrackerBaseModule() { MODULE_INIT(); }
 
-void MunkresBlobTrackerModule::trackBlobs() {
+void BlobTrackerMunkresModule::trackBlobs() {
   int A[DIM2_FINGER], *row = nullptr;
   int n2s[DIM_FINGER];
   int id = 0, i = 0, j = 0;
@@ -57,7 +57,7 @@ void MunkresBlobTrackerModule::trackBlobs() {
     id = j >= 0 ? sid[j] : -10;
     if(id == -10)
       // Atomically increment counter in case we got more than one tracker
-      id = ++AbstractBlobTrackerModule::id_counter;
+      id = ++BlobTrackerBaseModule::id_counter;
     // No need to undo the normalization since we never changed the actual blob.
     (*this->new_blobs)[i]->properties["blob_id"]->set(id);
   }

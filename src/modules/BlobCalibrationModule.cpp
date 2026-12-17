@@ -1,12 +1,12 @@
 #include <assert.h>
 #include "sstream"
-#include "CalibrationModule.h"
+#include "BlobCalibrationModule.h"
 #include "../Log.h"
 #include <stdio.h>
 
 namespace mantle {
 
-MODULE_DECLARE(Calibration, "native",
+MODULE_DECLARE(BlobCalibration, "native",
                "Maps tracked blob positions from camera coordinates to screen coordinates using a grid of calibration points and "
                "triangulation. Set 'calibrate' to true and touch each shown point in turn; afterwards incoming 'trackedblob' positions are "
                "transformed. Place it after a blob tracker and before Tuio.");
@@ -14,20 +14,20 @@ MODULE_DECLARE(Calibration, "native",
 // callback used for rows and cols. if these properties is updated,
 // refresh the GUI.
 void mocalibrationmodule_update_size(Property *property, void *userdata) {
-  CalibrationModule *module = static_cast<CalibrationModule *>(userdata);
+  BlobCalibrationModule *module = static_cast<BlobCalibrationModule *>(userdata);
   assert(userdata != nullptr);
   module->buildScreenPoints();
 }
 
 void mocalibrationmodule_activate_calibration(Property *property, void *userdata) {
-  CalibrationModule *module = static_cast<CalibrationModule *>(userdata);
+  BlobCalibrationModule *module = static_cast<BlobCalibrationModule *>(userdata);
   assert(userdata != nullptr);
   LOG(MANTLE_DEBUG, "Setting calibration prperty" << property->asBool() << "was: " << module->property("calibrate").asBool());
   if(property->asBool()) module->resetCalibration();
 }
 
 void mocalibrationmodule_surfacepoints_changed(Property *property, void *userdata) {
-  CalibrationModule *module = static_cast<CalibrationModule *>(userdata);
+  BlobCalibrationModule *module = static_cast<BlobCalibrationModule *>(userdata);
   assert(userdata != nullptr);
   PointList screenPoints = module->property("screenPoints").asPointList();
   PointList surfacePoints = module->property("surfacePoints").asPointList();
@@ -38,7 +38,7 @@ void mocalibrationmodule_surfacepoints_changed(Property *property, void *userdat
   }
 }
 
-CalibrationModule::CalibrationModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT | MANTLE_MODULE_GUI) {
+BlobCalibrationModule::BlobCalibrationModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT | MANTLE_MODULE_GUI) {
   MODULE_INIT();
 
   // declare input/output
@@ -78,12 +78,12 @@ CalibrationModule::CalibrationModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MOD
   this->buildScreenPoints();
 }
 
-void CalibrationModule::resetCalibration() {
+void BlobCalibrationModule::resetCalibration() {
   this->last_id = -1;
   this->active_point = 0;
 }
 
-void CalibrationModule::buildScreenPoints() {
+void BlobCalibrationModule::buildScreenPoints() {
   // TODO handle saving of additionnal point in another list than screenPoints
   int mx = this->property("cols").asInteger();
   int my = this->property("rows").asInteger();
@@ -102,14 +102,14 @@ void CalibrationModule::buildScreenPoints() {
   this->notifyGui();
 }
 
-CalibrationModule::~CalibrationModule() {
+BlobCalibrationModule::~BlobCalibrationModule() {
   delete this->subdiv;
   this->subdiv = nullptr;
 }
 
-void CalibrationModule::guiFeedback(const std::string &type, double x, double y) { this->notifyGui(); }
+void BlobCalibrationModule::guiFeedback(const std::string &type, double x, double y) { this->notifyGui(); }
 
-void CalibrationModule::guiBuild() {
+void BlobCalibrationModule::guiBuild() {
   std::ostringstream oss;
   PointList screenPoints = this->property("screenPoints").asPointList();
   PointList::iterator it;
@@ -193,7 +193,7 @@ void CalibrationModule::guiBuild() {
   }
 }
 
-void CalibrationModule::triangulate() {
+void BlobCalibrationModule::triangulate() {
   // We first triangulate all the surfacePoints.
   // Afterwards, in transform mode when a new touch occurrs, we can
   // simply look up the triangle in which the touch was performed
@@ -220,7 +220,7 @@ void CalibrationModule::triangulate() {
   this->notifyGui();
 }
 
-void CalibrationModule::calibrate() {
+void BlobCalibrationModule::calibrate() {
   DataGenericList *blobs = static_cast<DataGenericList *>(input->getData());
   DataGenericContainer *touch = nullptr;
   PointList screenPoints;
@@ -304,7 +304,7 @@ void CalibrationModule::calibrate() {
   this->notifyGui();
 }
 
-void CalibrationModule::transformPoints() {
+void BlobCalibrationModule::transformPoints() {
   // Calibration & triangulation is done. Just convert the point coordinates.
   DataGenericList *blobs = static_cast<DataGenericList *>(input->getData());
   DataGenericList::iterator it;
@@ -390,9 +390,9 @@ void CalibrationModule::transformPoints() {
   this->notifyGui();
 }
 
-void CalibrationModule::notifyTriangulate() { this->retriangulate = true; }
+void BlobCalibrationModule::notifyTriangulate() { this->retriangulate = true; }
 
-void CalibrationModule::update() {
+void BlobCalibrationModule::update() {
   bool calibrate = this->property("calibrate").asBool();
 
   assert(this->input != nullptr);
@@ -410,14 +410,14 @@ void CalibrationModule::update() {
   this->input->unlock();
 }
 
-void CalibrationModule::notifyData(DataStream *input) {
+void BlobCalibrationModule::notifyData(DataStream *input) {
   assert(input != nullptr);
   assert(input == this->input);
   this->notifyUpdate();
 }
 
-void CalibrationModule::start() { Module::start(); }
+void BlobCalibrationModule::start() { Module::start(); }
 
-void CalibrationModule::stop() { Module::stop(); }
+void BlobCalibrationModule::stop() { Module::stop(); }
 
 }  // namespace mantle

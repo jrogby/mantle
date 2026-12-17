@@ -5,10 +5,10 @@
 
 namespace mantle {
 
-class JustifyModule : public Module {
+class BlobJustifyModule : public Module {
  public:
-  JustifyModule();
-  virtual ~JustifyModule();
+  BlobJustifyModule();
+  virtual ~BlobJustifyModule();
 
   virtual void notifyData(DataStream *input);
 
@@ -18,6 +18,7 @@ class JustifyModule : public Module {
   DataStream *input;
   DataStream *output;
   DataGenericList blobs;
+  void clearBlobs();
 
   MODULE_INTERNALS();
 };

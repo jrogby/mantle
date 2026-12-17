@@ -141,15 +141,17 @@ Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
 | Blur and edges       | `Smooth`, `Highpass`, `Canny`                                             |
 | Morphology           | `Erode`, `Dilate`, `DistanceTransform`                                    |
 | Threshold and masks  | `Threshold`, `YCrCbThreshold`, `BinaryMask`, `Mask`, `BackgroundSubtract` |
-| Geometry and combine | `MirrorImage`, `Roi`, `Justify`, `Calibration`, `Combine`                 |
+| Geometry and combine | `MirrorImage`, `Roi`, `Combine`                                           |
 
 ### Blob and marker tracking (from Movid)
 
 | Module               | What it does                                         |
 |----------------------|------------------------------------------------------|
 | `BlobFinder`         | Finds white regions and outputs them as blobs        |
-| `GreedyBlobTracker`  | Stable blob IDs by nearest-neighbour matching        |
-| `MunkresBlobTracker` | Stable blob IDs by optimal (Hungarian) matching      |
+| `BlobTrackerGreedy`  | Stable blob IDs by nearest-neighbour matching        |
+| `BlobTrackerMunkres` | Stable blob IDs by optimal (Hungarian) matching      |
+| `BlobJustify`        | Shifts, scales or rotates blob positions             |
+| `BlobCalibration`    | Maps blob positions from camera to screen            |
 | `FiducialFinder`     | reacTIVision fiducial markers: id, position, angle   |
 | `FingerTipFinder`    | A hand's fingertips and palm center                  |
 | `PeakFinder`         | Finds and boxes the brightest spots                  |

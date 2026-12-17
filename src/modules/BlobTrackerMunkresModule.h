@@ -1,16 +1,16 @@
 
 #pragma once
 
-#include "AbstractBlobTrackerModule.h"
+#include "BlobTrackerBaseModule.h"
 extern "C" {
 #include "match.h"
 }
 
 namespace mantle {
 
-class MunkresBlobTrackerModule : public AbstractBlobTrackerModule {
+class BlobTrackerMunkresModule : public BlobTrackerBaseModule {
  public:
-  MunkresBlobTrackerModule();
+  BlobTrackerMunkresModule();
 
  protected:
   virtual void trackBlobs();

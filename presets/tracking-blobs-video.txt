@@ -5,7 +5,7 @@ pipeline create Video v
 pipeline create GrayScale g
 pipeline create Threshold t
 pipeline create BlobFinder b
-pipeline create GreedyBlobTracker tr
+pipeline create BlobTrackerGreedy tr
 pipeline create Tuio tu
 pipeline create ImageDisplay d1
 pipeline create ImageDisplay d2

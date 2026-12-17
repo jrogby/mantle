@@ -12,6 +12,11 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
   pytest runs of every preset, headless; missing models or media skip with a note.
 - Fixes found by them: errors opening a video or camera now show in the GUI, exit code 1 when a pipeline
   file fails to load, VRFaceUnwarp `lens` auto after a reset or manual edit, calibration presets got no image.
+- Code clean-up: Windows code, CMake, doxygen and ptypes removed (standard C++ threads); web server split out
+  of `mantle.cpp` into `src/server/`; copied code in the face and GPU modules shared.
+- Blob modules renamed: BlobTrackerGreedy, BlobTrackerMunkres, BlobCalibration, BlobJustify (old names still load).
+- Fixes: BlobJustify output could not be connected, `/pipeline/gui` could stop the program, blank preview for
+  videos decoded by OpenCV, bad connections refused by the API, setting limits with decimals.
 
 ## 2026-12-15
 - SuperResolution module: VideoToolbox (quality, low latency), Real-ESRGAN, BSRGAN, UltraSharp,

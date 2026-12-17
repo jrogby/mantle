@@ -68,7 +68,7 @@ def test_errors(api):
 
 
 def test_refused_connections(api):
-    vid, gray, tracker = api.create("Video"), api.create("GrayScale"), api.create("GreedyBlobTracker")
+    vid, gray, tracker = api.create("Video"), api.create("GrayScale"), api.create("BlobTrackerGreedy")
 
     def connect(out, outidx, into, inidx):
         return api.get("/pipeline/connect", out=out, outidx=outidx, inidx=inidx, **{"in": into})

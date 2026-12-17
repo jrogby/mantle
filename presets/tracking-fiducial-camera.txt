@@ -6,7 +6,7 @@ pipeline create GrayScale gray
 pipeline create Threshold threshold
 pipeline create Smooth smooth
 pipeline create FiducialFinder finder
-pipeline create GreedyBlobTracker tracker
+pipeline create BlobTrackerGreedy tracker
 
 pipeline connect camera 0 smooth 0
 pipeline connect smooth 0 gray 0

@@ -15,13 +15,24 @@ LOG_DECLARE("Factory");
 
 static Factory *instance = nullptr;
 
+// Old module names: pipelines and slots saved with them still load
+static const std::map<std::string, std::string> RENAMED = {
+    {"Calibration", "BlobCalibration"},
+    {"GreedyBlobTracker", "BlobTrackerGreedy"},
+    {"Justify", "BlobJustify"},
+    {"MunkresBlobTracker", "BlobTrackerMunkres"},
+};
+
 void Factory::init() {
   // Keep the alphabetical order when adding new modules!
   REGISTER_MODULE(Amplify);
   REGISTER_MODULE(BackgroundSubtract);
   REGISTER_MODULE(BinaryMask);
-  REGISTER_MODULE(BlobFinder)
-  REGISTER_MODULE(Calibration);
+  REGISTER_MODULE(BlobCalibration);
+  REGISTER_MODULE(BlobFinder);
+  REGISTER_MODULE(BlobJustify);
+  REGISTER_MODULE(BlobTrackerGreedy);
+  REGISTER_MODULE(BlobTrackerMunkres);
   REGISTER_MODULE(Camera);
   REGISTER_MODULE(Canny);
   REGISTER_MODULE(Combine);
@@ -37,7 +48,6 @@ void Factory::init() {
   REGISTER_MODULE(FiducialFinder);
   REGISTER_MODULE(FingerTipFinder);
   REGISTER_MODULE(GrayScale);
-  REGISTER_MODULE(GreedyBlobTracker);
   REGISTER_MODULE(HeadPose);
   REGISTER_MODULE(Highpass);
   REGISTER_MODULE(Hsv);
@@ -50,7 +60,6 @@ void Factory::init() {
   REGISTER_MODULE(GpuTransform);
   REGISTER_MODULE(ProxyComposite);
   REGISTER_MODULE(ToneMap);
-  REGISTER_MODULE(Justify);
   REGISTER_MODULE(Mask);
   REGISTER_MODULE(MirrorImage);
   REGISTER_MODULE(MultiPersonTracker);
@@ -68,7 +77,6 @@ void Factory::init() {
   REGISTER_MODULE(SuperResolution);
   REGISTER_MODULE(FaceMask);
   REGISTER_MODULE(FaceSwap);
-  REGISTER_MODULE(MunkresBlobTracker);
   REGISTER_MODULE(PeakFinder);
   REGISTER_MODULE(Roi);
   REGISTER_MODULE(Smooth);
@@ -100,6 +108,9 @@ Module *Factory::create(const std::string &name) {
   std::string sname = std::string(name);
 
   if(sname.size() > 6 && sname.substr(sname.length() - 6, 6) == "Module") sname = sname.substr(0, sname.length() - 6);
+
+  auto renamed = RENAMED.find(sname);
+  if(renamed != RENAMED.end()) sname = renamed->second;
 
   std::map<std::string, FactoryCreateCallback>::iterator it;
   it = this->database.find(sname);

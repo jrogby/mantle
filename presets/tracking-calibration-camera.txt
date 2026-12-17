@@ -10,10 +10,10 @@ pipeline set threshold threshold 20
 pipeline create Smooth smooth
 pipeline set smooth size 3
 pipeline create BlobFinder blobs
-pipeline create GreedyBlobTracker tracker
+pipeline create BlobTrackerGreedy tracker
 pipeline create ImageDisplay win
 pipeline create ImageDisplay win2
-pipeline create Calibration calib
+pipeline create BlobCalibration calib
 pipeline create Tuio tuio
 
 pipeline connect cam 0 gray 0

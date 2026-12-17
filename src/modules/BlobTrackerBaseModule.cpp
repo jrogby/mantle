@@ -1,17 +1,17 @@
 
-#include "AbstractBlobTrackerModule.h"
+#include "BlobTrackerBaseModule.h"
 #include "../Log.h"
 #include "../Utils.h"
 
 namespace mantle {
 
-MODULE_DECLARE(AbstractBlobTracker, "native",
+MODULE_DECLARE(BlobTrackerBase, "native",
                "Base class for blob trackers (not meant to be used directly). Takes a 'blob' list, assigns persistent blob_id values "
-               "across frames and outputs a 'trackedblob' list; use GreedyBlobTracker or MunkresBlobTracker instead.");
+               "across frames and outputs a 'trackedblob' list; use BlobTrackerGreedy or BlobTrackerMunkres instead.");
 
-std::atomic<int> AbstractBlobTrackerModule::id_counter{0};
+std::atomic<int> BlobTrackerBaseModule::id_counter{0};
 
-AbstractBlobTrackerModule::AbstractBlobTrackerModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
+BlobTrackerBaseModule::BlobTrackerBaseModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
 
   // initialize input/output
@@ -33,15 +33,15 @@ AbstractBlobTrackerModule::AbstractBlobTrackerModule() : Module(MANTLE_MODULE_IN
   this->adolescent = new DataGenericList();
 }
 
-AbstractBlobTrackerModule::~AbstractBlobTrackerModule() { delete this->output; }
+BlobTrackerBaseModule::~BlobTrackerBaseModule() { delete this->output; }
 
-void AbstractBlobTrackerModule::trackBlobs() {
+void BlobTrackerBaseModule::trackBlobs() {
   // For every blob in this->new_blobs, find the corresponding blob
   // from the last frame in this->old_blobs and assign it the same
   // ID. If no such blob exists, make it a new blob and give it a new ID.
 }
 
-void AbstractBlobTrackerModule::trackAngles() {
+void BlobTrackerBaseModule::trackAngles() {
   // For every blob in this->new_blobs, if that blob has a volatile angle,
   // we need to keep track of the rotation on the tracking level.
   // A blob has a volatile angle if we only get the blob's bounding box'
@@ -98,7 +98,7 @@ void AbstractBlobTrackerModule::trackAngles() {
   }
 }
 
-void AbstractBlobTrackerModule::update() {
+void BlobTrackerBaseModule::update() {
   DataGenericList::iterator it, oit;
   DataGenericList* blobs = nullptr;
   std::string implements;
@@ -173,7 +173,7 @@ void AbstractBlobTrackerModule::update() {
   this->new_blobs = tmp;
 }
 
-void AbstractBlobTrackerModule::notifyData(DataStream* input) {
+void BlobTrackerBaseModule::notifyData(DataStream* input) {
   assert(input != nullptr);
   assert(input == this->input);
   this->notifyUpdate();

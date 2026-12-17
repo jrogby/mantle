@@ -38,7 +38,7 @@ namespace mantle {
 
 MODULE_DECLARE(Tuio, "native",
                "Sends tracked blobs as TUIO 1.1 messages over OSC/UDP to ip:port: /tuio/2Dcur for touches, /tuio/2Dobj for fiducials and "
-               "objects. Expects a 'trackedblob' list from a tracker or Calibration.");
+               "objects. Expects a 'trackedblob' list from a tracker or BlobCalibration.");
 
 enum {
   TUIO_UNKNOWN = 0,

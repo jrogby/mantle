@@ -11,10 +11,10 @@ namespace mantle {
 // Needed for thread-safe increment of the static ID if we have more than
 // one tracker.
 
-class AbstractBlobTrackerModule : public Module {
+class BlobTrackerBaseModule : public Module {
  public:
-  AbstractBlobTrackerModule();
-  virtual ~AbstractBlobTrackerModule();
+  BlobTrackerBaseModule();
+  virtual ~BlobTrackerBaseModule();
 
   void notifyData(DataStream* stream);
   void update();

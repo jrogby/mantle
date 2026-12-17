@@ -19,7 +19,7 @@ pipeline connect tracker 0 combine 1
 pipeline connect combine 0 display 0
 
 pipeline create Tuio tuio
-pipeline create GreedyBlobTracker ids
+pipeline create BlobTrackerGreedy ids
 pipeline connect tracker 1 ids 0
 pipeline connect ids 0 tuio 0
 

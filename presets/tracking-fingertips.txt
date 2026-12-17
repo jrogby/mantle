@@ -6,7 +6,7 @@ pipeline create YCrCbThreshold thresh
 pipeline create Smooth smooth
 pipeline create FingerTipFinder fingertips
 pipeline create ImageDisplay win
-pipeline create GreedyBlobTracker tracker
+pipeline create BlobTrackerGreedy tracker
 pipeline create Tuio tuio
 
 pipeline set cam index 1

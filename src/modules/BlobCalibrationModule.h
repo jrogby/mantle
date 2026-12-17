@@ -9,10 +9,10 @@
 
 namespace mantle {
 
-class CalibrationModule : public Module {
+class BlobCalibrationModule : public Module {
  public:
-  CalibrationModule();
-  virtual ~CalibrationModule();
+  BlobCalibrationModule();
+  virtual ~BlobCalibrationModule();
   virtual void guiFeedback(const std::string &type, double x, double y);
   virtual void guiBuild();
 
