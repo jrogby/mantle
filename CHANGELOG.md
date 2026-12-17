@@ -28,6 +28,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - FaceEdit `preset`: 13 ready-made expressions (big_grin, sad, angry, surprised, kiss, duck_face, crazy...).
 - FaceMesh: 478-point 3-D face mesh with irises (MediaPipe, ~2 ms per face on the CPU), drawn as wireframe, contours,
   points or shaded mask; points go on as `mesh478`. Presets face-mesh, fx-mesh-mask.
+- FaceTexture: paints tiger, skull, clown, zombie, cyborg, makeup or an own PNG (MediaPipe UV layout) onto faces,
+  following the mesh, ~5 ms. Preset fx-face-paint.
 - FaceWarp: big eyes, slim jaw, big head, swirl... bends faces along the mesh, 1-4 ms, 14 ready-made faces. Preset fx-face-warp.
 - FaceMesh measures expressions (open mouth, smile, kiss, raised brows, blink, wink); new `trigger` / `trigger_mode` on
   FaceWarp, FaceAge, FaceEdit and LaserEyes react to them. Presets fx-mouth-pop-eyes, fx-mouth-lasers, fx-wink-face,

@@ -71,6 +71,7 @@ libmantle_src = [
   'src/modules/FaceRestoreModule.cpp',
   'src/modules/FaceAgeModule.cpp',
   'src/modules/FaceWarpModule.cpp',
+  'src/modules/FaceTextureModule.cpp',
   'src/modules/FaceEditModule.cpp',
   'src/modules/SuperResolutionModule.cpp',
   'src/modules/FaceMaskModule.cpp',

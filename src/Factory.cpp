@@ -87,6 +87,7 @@ void Factory::init() {
   REGISTER_MODULE(FaceRestore);
   REGISTER_MODULE(FaceAge);
   REGISTER_MODULE(FaceWarp);
+  REGISTER_MODULE(FaceTexture);
   REGISTER_MODULE(FaceEdit);
   REGISTER_MODULE(SuperResolution);
   REGISTER_MODULE(FaceMask);

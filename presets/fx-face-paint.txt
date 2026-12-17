@@ -1,0 +1,20 @@
+# title: Fun: Face paint
+# category: Fun effects
+# description: Paints a tiger onto the face that follows every expression. Other pictures in 'texture': skull, clown, zombie, cyborg, makeup, or your own PNG ('image'; 'save_texture' writes the current one as a template to paint over).
+# tags: fx, face-edit
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style off
+create FaceTexture fx
+set fx texture tiger
+create ImageDisplay out
+set out name "Face paint"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 fx 0
+connect mesh 1 fx 1
+connect fx 0 out 0

@@ -126,6 +126,7 @@ Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
 | Module           | What it does                                           |
 |------------------|--------------------------------------------------------|
 | `FaceWarp`       | Big eyes, slim jaw, alien, swirl...: bends the face along FaceMesh's points, can react to expressions |
+| `FaceTexture`    | Paints a tiger, skull, clown, zombie, cyborg, makeup or your own PNG onto the face; follows the mesh |
 | `LaserEyes`      | Laser beams from the eyes in the direction you look    |
 | `NeonGaze`       | Paint glowing neon trails with your gaze               |
 | `GazeShooter`    | Game: shoot drifting rocks with laser eyes by looking  |

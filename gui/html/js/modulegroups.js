@@ -14,7 +14,7 @@ export const MODULE_GROUPS = [
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap', 'FaceAge', 'FaceEdit']],
     ['Upscaling', ['SuperResolution']],
     ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
-    ['Fun effects', ['AsciiMirror', 'Disguise', 'FaceWarp', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
+    ['Fun effects', ['AsciiMirror', 'Disguise', 'FaceWarp', 'FaceTexture', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
     ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
     ['Network (TUIO)', ['Tuio', 'Tuio2']],
 ];
@@ -80,6 +80,7 @@ export const MODULE_SUMMARIES = {
     FunhouseMirror: 'Funhouse warps on your face: big head, swirl, ripple',
     GazeShooter: 'Game: shoot drifting rocks with laser eyes by looking',
     FaceWarp: 'Big eyes, slim jaw, swirl...: bends the face along its mesh',
+    FaceTexture: 'Paints tiger, skull, clown, makeup or your PNG onto the face',
     LaserEyes: 'Laser beams from the eyes in the direction you look',
     NeonGaze: 'Paint glowing neon trails with your gaze',
     ParticleMirror: 'Your image as thousands of particles that react to you',
