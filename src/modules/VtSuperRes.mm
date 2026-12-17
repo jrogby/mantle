@@ -76,7 +76,9 @@ static bool toBuffer(const cv::Mat &bgr, CVPixelBufferRef pb) {
     cv::Mat Y(h, w, CV_8UC1, CVPixelBufferGetBaseAddressOfPlane(pb, 0), CVPixelBufferGetBytesPerRowOfPlane(pb, 0));
     cv::Mat UV(h / 2, w / 2, CV_8UC2, CVPixelBufferGetBaseAddressOfPlane(pb, 1), CVPixelBufferGetBytesPerRowOfPlane(pb, 1));
     i420.rowRange(0, h).copyTo(Y);
-    cv::Mat U = i420.rowRange(h, h + h / 4).reshape(1, h / 2), V = i420.rowRange(h + h / 4, h + h / 2).reshape(1, h / 2);
+    // the chroma planes follow Y; with h / 2 odd, V starts in the middle of a row
+    uint8_t *chroma = i420.ptr(h);
+    cv::Mat U(h / 2, w / 2, CV_8UC1, chroma), V(h / 2, w / 2, CV_8UC1, chroma + (size_t)(h / 2) * (w / 2));
     std::vector<cv::Mat> uv = {U, V};
     cv::merge(uv, UV);
     ok = true;
