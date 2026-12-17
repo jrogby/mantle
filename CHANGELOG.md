@@ -32,3 +32,25 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - CoreML backends, per-model settings and profiles, InfoOverlay, auto-rotate in FaceDetector.
 - GUI: module errors, reset to default, live values, sections; pause holds and re-runs a frame.
 - Models out of git (`scripts/download-models.sh`); sources formatted with clang-format.
+
+## 2026-12-06
+- GitHub Actions upgraded; first PLAN.md.
+
+## 2026-12-04
+- Project renamed to MANTLE: `namespace mantle`, no `mo` prefix, `#pragma once`, dead code removed.
+- Export pipelining (frames overlap between threaded modules), bypass for any module (GUI, B key).
+- VideoWriter: ProRes fix, fast codecs (mjpeg, utvideo, ffv1, raw), progress/ETA, valid file on early stop.
+- Presets flattened into `presets/<topic>-<name>.txt`; user save slots no longer tracked.
+- Tests reduced to integration tests; clang-format and safe clang-tidy fixes.
+- Install layout, packaging, GitHub build workflow; README, AUTHORS, LICENSE and third-party licences.
+- Legacy jQuery GUI removed.
+
+## 2026-12-03
+- Face AI modules on ONNX Runtime: FaceMask, FaceRestore, FaceSwap.
+- VideoWriter: H.264 / HEVC / ProRes via VideoToolbox, AVFoundation or software, source audio copied.
+- GUI: preset categories, module groups, file picker; presets 31–51 (restore, swap, bench, record).
+- Fixes: crash on stop, Dock icon, window and preview bugs; ONNX models out of git, download script.
+
+## 2025-10-21 – 2025-11-01
+- Revival of the old Movid code base: first iteration (contrib clean-up, removed MSVC and
+  WOscLib, Python integration tests with uv).
