@@ -139,4 +139,12 @@ cv::Scalar idColor(int id);
 
 }  // namespace Face
 
+// Following an aligned face between model runs (FaceEdit, FaceAge). Flows are
+// CV_32FC2 offsets in pixels of a 512 px face, whatever the size of the images.
+cv::Mat gray256(const cv::Mat &bgr);
+// the image with its pixels moved by 'amount' times the flow
+cv::Mat moved(const cv::Mat &crop, const cv::Mat &flow, double amount);
+// where each pixel of a is in b; preset: cv::DISOpticalFlow::PRESET_*, smooth: blur of the flow (sigma)
+cv::Mat flowBetween(const cv::Mat &a, const cv::Mat &b, int preset, double smooth);
+
 }  // namespace mantle

@@ -9,10 +9,12 @@
  *
  * Per face: align to the FFHQ template at 1024 px, run FRAN with
  * direction = [age, target_age] / 100, warp back and blend with a feathered
- * square. FRAN is heavy (~0.5 s per face on the GPU with fp16), so it runs on
- * a worker thread:
+ * square. 'quality' picks a one-pass rewrite of the model made by
+ * scripts/optimize-face-age.py (768 or 1024 px, 70-130 ms per face) or the
+ * original (nine passes, ~0.5 s). The aging, not the picture, is scaled up to
+ * 1024 px, so skin detail stays the camera's. It runs on a worker thread:
  *   - live input ('every_frame' off): faces are aged in turn; each frame pastes the
- *     latest result of its face, re-warped to where the face is now;
+ *     latest result of its face, moved along with the face (optical flow);
  *   - 'every_frame' on (video files, recording): every frame waits for the model.
  * 'apply' = difference adds (aged - original) to the current face, so the
  * live mouth and eyes stay; 'face' pastes the aged face itself.
@@ -22,15 +24,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <opencv2/video/tracking.hpp>
 #include "FaceAgeModule.h"
+#include "FaceUtils.h"
 #include "../Log.h"
+#include "../Utils.h"
 
 namespace mantle {
 
 MODULE_DECLARE(FaceAge, "native",
                "Makes faces older or younger (FRAN re-aging network). Set the person's age and the target age. Connect FaceDetector "
-               "'source' and 'faces' (or FaceLandmarks / HeadPose 'faces'). The model is slow (~0.5 s per face): live, the aged look "
-               "updates a few times per second; turn on 'every_frame' for video files and recordings.");
+               "'source' and 'faces' (or FaceLandmarks / HeadPose 'faces'). Live, the aged look updates about ten times "
+               "per second; turn on 'every_frame' for video files and recordings.");
 
 static void fa_model_changed(Property *property, void *userdata) { static_cast<FaceAgeModule *>(userdata)->requestModelReload(); }
 
@@ -41,8 +47,14 @@ FaceAgeModule::FaceAgeModule() : FaceFxBase() {
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with re-aged faces (3-channel BGR)");
   this->properties["model"] = new Property("data/models/face_age_fran.onnx", "FRAN ONNX model (1x3x1024x1024 'target' + 'direction')");
   this->properties["model"]->addCallback(fa_model_changed, this);
-  this->properties["backend"] =
-      new Property("coreml_fp16", OnnxModel::backendHelp() + std::string(". FRAN: coreml_fp16 ~0.5 s, coreml ~1 s, CPU ~9 s per face"));
+  this->properties["quality"] =
+      new Property("fast",
+                   "fast: one pass at 768 px; full: one pass at 1024 px, about half the speed, finer wrinkles; original: "
+                   "the model as published, nine passes, ~0.5 s per face. fast and full need the files from "
+                   "scripts/optimize-face-age.py (else the original runs)");
+  this->properties["quality"]->setChoices("fast;full;original");
+  this->properties["quality"]->addCallback(fa_model_changed, this);
+  this->properties["backend"] = new Property("coreml_fp16", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["backend"]->addCallback(fa_model_changed, this);
   this->properties["model_info"] = new Property("", "Loaded model: its inputs, inference engine and load time");
@@ -69,14 +81,14 @@ FaceAgeModule::FaceAgeModule() : FaceFxBase() {
   this->properties["feather"] = new Property(0.12, "Soft edge of the pasted face square, as a fraction of its size");
   this->properties["every_frame"] = new Property(false,
                                                  "Wait for the model on every frame: for video files and recordings (each frame then takes "
-                                                 "~0.5 s per face). Off = live: frames keep flowing and each face's aged look updates when "
+                                                 "~0.1 s per face). Off = live: frames keep flowing and each face's aged look updates when "
                                                  "the model gets to it");
   this->properties["max_faces"] = new Property(1, "Age at most this many faces (largest first). Speed: each face runs the model");
   this->properties["max_faces"]->setMin(1);
   this->properties["max_faces"]->setMax(8);
   this->properties["min_face"] = new Property(48, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
-  this->setPropertyGroup("Model", {"backend", "model", "model_info"});
+  this->setPropertyGroup("Model", {"quality", "backend", "model", "model_info"});
   this->setPropertyGroup("Age", {"age", "target_age", "apply", "keep_live", "blend", "feather", "every_frame"});
   this->setPropertyShowIf("apply=difference", {"keep_live"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
@@ -90,6 +102,7 @@ void FaceAgeModule::stop() {
   FaceFxBase::stop();
   std::lock_guard<std::mutex> g(this->wm);
   this->results.clear();
+  this->shown_delta.clear();
 }
 
 void FaceAgeModule::startWorker() {
@@ -111,7 +124,18 @@ void FaceAgeModule::stopWorker() {
 
 bool FaceAgeModule::loadModel() {
   this->reload = false;
-  std::string file = this->property("model").asString();
+  std::string file = this->property("model").asString(), quality = this->property("quality").asString();
+  this->net_size = FRAN_SIZE;
+  if(quality != "original" && file.size() > 5) {
+    int size = quality == "fast" ? 768 : 1024;
+    std::string rewritten = file.substr(0, file.size() - 5) + "_" + std::to_string(size) + ".onnx";
+    if(std::filesystem::exists(Utils::resolvePath(rewritten))) {
+      file = rewritten;
+      this->net_size = size;
+    } else {
+      LOGM(MANTLE_WARNING, "no " << rewritten << ", using the slow original: run uv run scripts/optimize-face-age.py");
+    }
+  }
   if(!this->net.load(file, this->property("backend").asString())) {
     this->setError("Unable to load " + file + " (scripts/download-models.sh edit): " + this->net.error());
     this->property("model_info").setInfo("");
@@ -127,7 +151,9 @@ bool FaceAgeModule::loadModel() {
 cv::Mat FaceAgeModule::infer(const Job &j) {
   if(this->reload && !this->loadModel()) return cv::Mat();
   if(this->net.empty()) return cv::Mat();
-  cv::Mat blob = cv::dnn::blobFromImage(j.crop, 1.0 / 255, j.crop.size(), cv::Scalar(), true, false, CV_32F);
+  cv::Mat small = j.crop;
+  if(this->net_size != j.crop.cols) cv::resize(j.crop, small, cv::Size(this->net_size, this->net_size), 0, 0, cv::INTER_AREA);
+  cv::Mat blob = cv::dnn::blobFromImage(small, 1.0 / 255, small.size(), cv::Scalar(), true, false, CV_32F);
   int one[1] = {2};
   cv::Mat dir(1, one, CV_32F);
   dir.at<float>(0) = j.dir[0];
@@ -147,6 +173,12 @@ cv::Mat FaceAgeModule::infer(const Job &j) {
   for(int c = 0; c < 3; c++) cv::Mat(H, W, CV_32F, out.ptr<float>(0, c)).convertTo(ch[2 - c], CV_8U, 255.0);  // RGB 0..1 -> BGR
   cv::Mat face;
   cv::merge(ch, face);
+  if(face.size() != j.crop.size()) {
+    cv::Mat change;
+    cv::subtract(face, small, change, cv::noArray(), CV_16SC3);
+    cv::resize(change, change, j.crop.size(), 0, 0, cv::INTER_LINEAR);
+    cv::add(j.crop, change, face, cv::noArray(), CV_8UC3);
+  }
   return face;
 }
 
@@ -161,8 +193,9 @@ void FaceAgeModule::workerLoop() {
     int64 t0 = cv::getTickCount();
     cv::Mat aged = this->infer(j);
     double ms = msSince(t0);
-    cv::Mat delta, delta_live;
+    cv::Mat delta, delta_live, before;
     if(!aged.empty()) {
+      before = gray256(j.crop);
       cv::subtract(aged, j.crop, delta, cv::noArray(), CV_16SC3);
       // the same, faded out over the eyes and mouth (FFHQ template spots), for later frames
       if(this->live_mask.empty()) {
@@ -189,6 +222,7 @@ void FaceAgeModule::workerLoop() {
       Result &r = this->results[j.id];
       r.aged = aged;
       r.delta = delta;
+      r.before = before;
       r.delta_live = delta_live;
       r.dir[0] = j.dir[0];
       r.dir[1] = j.dir[1];
@@ -286,6 +320,8 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
     else
       ++it;
   }
+  for(auto it = this->shown_delta.begin(); it != this->shown_delta.end();)
+    it = this->results.count(it->first) ? std::next(it) : this->shown_delta.erase(it);
   double ms = this->last_ms;
   this->shown = (int)paste.size();
   this->pending = pending;
@@ -298,20 +334,31 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
     cv::Mat face;
     bool live = keep_live && r.done != this->frame_no;  // result from an earlier frame
     // a result from another pose or expression (head turned, mouth opened since)
-    // no longer fits: fade it out until the model has caught up
+    // no longer fits: move it along, fade it out when too far off until the model has caught up
     double fade = 1;
     if(r.done != this->frame_no) {
       cv::Point2f now[5];
       alignedShape(p, Ms[i], N, now);
       double d = 0;
       for(int k = 0; k < 5; k++) d += cv::norm(now[k] - r.shape[k]) / 5;
-      double x = std::min(1.0, std::max(0.0, (d - 0.012) / (0.035 - 0.012)));
+      double x = std::min(1.0, std::max(0.0, (d - 0.05) / (0.12 - 0.05)));
       fade = 1 - x * x * (3 - 2 * x);
       if(fade <= 0.01) continue;
     }
-    if(diff)
-      cv::add(crops[i], live ? r.delta_live : r.delta, face, cv::noArray(), CV_8UC3);  // saturates
-    else
+    if(diff) {
+      cv::Mat delta = live ? r.delta_live : r.delta;
+      if(r.done != this->frame_no) {
+        delta = moved(delta, flowBetween(gray256(crops[i]), r.before, cv::DISOpticalFlow::PRESET_FAST, 4), 1);
+        // glide to a new result within ~0.1 s instead of jumping
+        cv::Mat &shown = this->shown_delta[p.id];
+        if(!shown.empty()) {
+          double step = 1 - std::exp(-dt / 0.06);
+          cv::addWeighted(shown, 1 - step, delta, step, 0, delta);
+        }
+        shown = delta;
+      }
+      cv::add(crops[i], delta, face, cv::noArray(), CV_8UC3);  // saturates
+    } else
       face = r.aged;
     pasteAligned(frame, face, Ms[i], paste_mask, blend * p.pose_weight * fade);
     if(this->debugOn())

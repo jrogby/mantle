@@ -34,8 +34,9 @@
 #include <cstring>
 #include <filesystem>
 #include <future>
-#include <opencv2/video.hpp>
+#include <opencv2/video/tracking.hpp>
 #include "FaceEditModule.h"
+#include "FaceUtils.h"
 #include "../Log.h"
 #include "../Utils.h"
 
@@ -452,35 +453,6 @@ cv::Mat FaceEditModule::generate(const Job &j) {
   cv::merge(ch, face);
   if(face.size() != j.crop.size()) cv::resize(face, face, j.crop.size(), 0, 0, cv::INTER_LINEAR);
   return face;
-}
-
-static cv::Mat gray256(const cv::Mat &bgr) {
-  cv::Mat g, s;
-  cv::cvtColor(bgr, g, cv::COLOR_BGR2GRAY);
-  cv::resize(g, s, cv::Size(256, 256), 0, 0, cv::INTER_AREA);
-  return s;
-}
-
-// the image with its pixels moved by the flow (offsets in pixels of a 512 px face)
-static cv::Mat moved(const cv::Mat &crop, const cv::Mat &flow, double amount) {
-  cv::Mat map, out;
-  cv::resize(flow, map, crop.size(), 0, 0, cv::INTER_LINEAR);
-  amount *= crop.cols / 512.0;
-  for(int y = 0; y < map.rows; y++) {
-    cv::Vec2f *m = map.ptr<cv::Vec2f>(y);
-    for(int x = 0; x < map.cols; x++) m[x] = cv::Vec2f(x + m[x][0] * (float)amount, y + m[x][1] * (float)amount);
-  }
-  cv::remap(crop, out, map, cv::noArray(), cv::INTER_LINEAR, cv::BORDER_REPLICATE);
-  return out;
-}
-
-// where each pixel of a is in b
-static cv::Mat flowBetween(const cv::Mat &a, const cv::Mat &b, int preset, double smooth) {
-  cv::Mat flow;
-  cv::DISOpticalFlow::create(preset)->calc(a, b, flow);
-  flow *= 512.0 / a.cols;
-  cv::GaussianBlur(flow, flow, cv::Size(), smooth);
-  return flow;
 }
 
 FaceEditModule::Change FaceEditModule::findChange(const cv::Mat &before, const cv::Mat &after) {

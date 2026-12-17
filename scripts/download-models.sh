@@ -114,6 +114,17 @@ if wanted $FILTER && [ -f "$NAME" ] && [ ! -f "${NAME%.onnx}_fast.onnx" ]; then
     fi
 fi
 
+# FaceAge: one pass instead of nine, about 10x faster
+NAME=face_age_fran.onnx
+# shellcheck disable=SC2086
+if wanted $FILTER && [ -f "$NAME" ] && { [ ! -f "${NAME%.onnx}_768.onnx" ] || [ ! -f "${NAME%.onnx}_1024.onnx" ]; }; then
+    if command -v uv >/dev/null && [ -f "$here/optimize-face-age.py" ]; then
+        uv run "$here/optimize-face-age.py" "$dest"
+    else
+        echo "note: FaceAge is faster after: uv run $here/optimize-face-age.py $dest (needs uv)"
+    fi
+fi
+
 if [ ! -f face_mask_occluder.onnx ] && wanted $FILTER; then
     echo "note: face_mask_occluder.onnx (FaceMask 'occluder' mode) has no public"
     echo "      download; copy it into data/models by hand."

@@ -27,7 +27,7 @@ mkdir -p "$out/bin" "$out/share/mantle/gui" "$out/share/mantle/data/models"
 
 cp build/mantle "$out/bin/"
 cp scripts/download-models.sh "$out/bin/mantle-download-models"
-cp scripts/optimize-liveportrait.py "$out/bin/"  # run by it
+cp scripts/optimize-liveportrait.py scripts/optimize-face-age.py "$out/bin/"  # run by it
 cp -R gui/html "$out/share/mantle/gui/"
 mkdir -p "$out/share/mantle/presets"
 cp presets/*.txt "$out/share/mantle/presets/"

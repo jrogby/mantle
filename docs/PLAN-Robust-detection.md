@@ -25,7 +25,7 @@ Build order (1–6 done 2026-12-11):
    5 points for head-only tracks, One-Euro smoothing per ID. ~14 ms on CoreML (batch 1).
 3. ✅ `HeadPose` (HFHPE hgnetv2 default, vitt / 6DRepNet360 selectable): `head_yaw/pitch/roll`, κ,
    `pose_weight` fade; FaceSwap/FaceRestore/FaceAge/FaceEdit scale their blend by it.
-4. ✅ `FaceAge` (FRAN): age + target age, worker thread (~0.45 s/face, CoreML fp16), difference mode.
+4. ✅ `FaceAge` (FRAN): age + target age, worker thread (~0.1 s/face, one-pass rewrite), difference mode.
 5. ✅ `FaceEdit` (LivePortrait): FaceFusion's sliders, worker thread. Its 3-D convolutions ran on the CPU (~1.1 s/face);
    `scripts/optimize-liveportrait.py` rewrites them as 2-D ones: ~0.15 s/face, same result. Live, frames in
    between get the latest change (optical flow + detail) applied to their own pixels.

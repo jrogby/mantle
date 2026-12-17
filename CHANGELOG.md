@@ -25,6 +25,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - FaceEdit ~8x faster (1.1 s -> ~0.15 s per face): LivePortrait rewritten for CoreML by
   `scripts/optimize-liveportrait.py` (run by download-models.sh). Live, the edit follows the face at full frame rate.
 - FaceEdit `preset`: 13 ready-made expressions (big_grin, sad, angry, surprised, kiss, duck_face, crazy...).
+- FaceAge: ~5x faster (0.47 → 0.1 s per face), model in one pass instead of nine (`scripts/optimize-face-age.py`), `quality` =
+  fast / full / original; live, the aging follows the face instead of fading out when it moves.
 - FaceEdit, FaceAge: setting `wait` is now `every_frame` (old files still load).
 - Blob modules renamed: BlobTrackerGreedy, BlobTrackerMunkres, BlobCalibration, BlobJustify (old names still load).
 - Fixes: BlobJustify output could not be connected, `/pipeline/gui` could stop the program, blank preview for
