@@ -69,7 +69,7 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Core moved from the OpenCV C API (IplImage) to `cv::Mat`; ImageFilterModule and the filter
   modules rewritten.
 - New web GUI (graph editor on canvas, properties panel, REST API client) replacing the Flash GUI.
-- TUIO 2 output module, TUIO / OSC fixes; old MSVC projects and WOscLib removed.
+- TUIO 2 and TUIO output reworked, OSC fixes; old MSVC projects and WOscLib removed.
 
 ## 2025-10-21 — Start of the remake
 - Imported the original Movid code base (pipeline, modules, Flash/jQuery GUI, presets) as the
