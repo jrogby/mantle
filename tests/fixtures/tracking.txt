@@ -1,4 +1,4 @@
-# Blob tracking pipeline used by tests/integration/test_tracking_pipeline.py
+# Blob tracking pipeline used by tests/integration/test_tracking.py
 pipeline create Video v
 pipeline create GrayScale g
 pipeline create Threshold t

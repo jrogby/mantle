@@ -8,6 +8,10 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
   BT.2390 / Hable / ACES / AgX / Reinhard / Mobius, presets. Presets basic-hdr-tone-map, record-hdr-to-sdr.
 - 10-bit (x420) frames in Frame, ProxyComposite and the VR kernels; `scripts/make-hdr-clips.py`.
 - `feature/vr-face-swap` merged into main; plan split into short entries + `docs/PLAN-*.md`.
+- Tests redone: C++ unit tests (`build/mantle-tests`: Frame, ToneMap and VR kernels, settings, presets) and
+  pytest runs of every preset, headless; missing models or media skip with a note.
+- Fixes found by them: errors opening a video or camera now show in the GUI, exit code 1 when a pipeline
+  file fails to load, VRFaceUnwarp `lens` auto after a reset or manual edit, calibration presets got no image.
 
 ## 2026-12-15
 - SuperResolution module: VideoToolbox (quality, low latency), Real-ESRGAN, BSRGAN, UltraSharp,

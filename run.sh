@@ -13,9 +13,10 @@ Usage: ./run.sh [command]
   start     Build if needed, then start MANTLE (default)
   build     Build with SCons (pass --clean / --debug through)
   rebuild   Clean + build
-  test      Build if needed, run Python integration tests via uv
+  test      Build, run the unit tests, then the integration tests (pytest via uv;
+            arguments go to pytest, e.g. ./run.sh test -k basic)
   sync      Install Python deps (uv sync)
-  format    clang-format all sources in src/
+  format    clang-format src/ and tests/unit/
   lint      clang-tidy over src/ (uses build/compile_commands.json)
   help      Show this help
 
@@ -47,10 +48,11 @@ case "$cmd" in
     build)   build "$@" ;;
     rebuild) build --clean "$@" ;;
     test)
-        ensure_built
+        need scons "Install: brew install scons"
+        scons -Q build/mantle build/mantle-tests
         sync_py
-        uv run python tests/integration/test_api.py "$@" \
-            && uv run python tests/integration/test_tracking_pipeline.py "$@"
+        ./build/mantle-tests
+        uv run pytest "$@"
         ;;
     sync)    sync_py ;;
     format)

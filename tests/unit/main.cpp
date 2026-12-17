@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include "Factory.h"
+#include "Log.h"
 #include "test.h"
 
 namespace mantle {
@@ -14,6 +15,7 @@ int g_config_delay = 5;  // defined by the daemon (mantle.cpp), used by Pipeline
 int main(int argc, char **argv) {
   using namespace mantle;
   const char *filter = argc > 1 ? argv[1] : "";
+  g_loglevel = MANTLE_ERROR;
   Factory::init();
   int passed = 0, failed = 0, skipped = 0;
   for(const test::Case &c : test::cases()) {

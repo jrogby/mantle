@@ -167,7 +167,7 @@ You need Xcode command line tools and Homebrew.
 xcode-select --install
 brew install opencv scons pkg-config ffmpeg
 brew install onnxruntime        # optional: face models on CoreML instead of the CPU
-brew install uv                 # optional: Python integration tests
+brew install uv                 # optional: integration tests
 
 git clone https://github.com/<owner>/mantle.git
 cd mantle
@@ -195,7 +195,7 @@ Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 | `start` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle`   |
 | `build`           | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through)   |
 | `rebuild`         | Clean, then build                                                       |
-| `test`            | Build if needed, install Python deps with uv, run the integration tests |
+| `test`            | Build, run the unit tests, install Python deps with uv, run the integration tests (arguments go to pytest) |
 | `sync`            | Install Python deps only (`uv sync`)                                    |
 | `format`          | clang-format all sources in `src/`                                      |
 | `lint`            | clang-tidy over `src/` (uses `build/compile_commands.json`)             |
@@ -231,7 +231,7 @@ do the same through the runner.
 |------------------|------------------------------------------------------------------------------------------------------|
 | `onnxruntime`    | Runs the face models on CoreML (Neural Engine / GPU). Without it they run on OpenCV dnn, on the CPU. |
 | `ffmpeg`         | `VideoWriter` with the VideoToolbox encoders, and copying sound into recordings.                     |
-| `uv`             | Python integration tests.                                                                            |
+| `uv`             | Integration tests (pytest).                                                                           |
 
 OpenCV must be found by `pkg-config opencv5`. The Homebrew build includes the
 contrib modules (`xobjdetect` is needed by the eye trackers).
@@ -311,8 +311,10 @@ source tree, everything stays in the repository as before.
 ./run.sh test
 ```
 
-Python integration tests that start `build/mantle`, drive it over the HTTP API
-and stop it again; see [tests/README.md](tests/README.md).
+C++ unit tests (GPU kernels, settings) and Python integration tests that run
+`build/mantle` headless with every preset; no windows, no camera. Presets whose
+models or media are not on the machine are skipped with a note; see
+[tests/README.md](tests/README.md).
 
 ---
 
@@ -379,7 +381,7 @@ gui/html/         browser GUI
 presets/          ready-made pipelines
 data/             cascades and small models (large ONNX models are downloaded)
 media/            sample video and images
-tests/            Python integration tests
+tests/            Unit tests (C++) and integration tests (Python)
 scripts/          release packaging
 contrib/          bundled third-party libs (ptypes, libfidtrack, munkres)
 docs/             pipeline file format
