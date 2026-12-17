@@ -236,12 +236,7 @@ do the same through the runner.
 OpenCV must be found by `pkg-config opencv5`. The Homebrew build includes the
 contrib modules (`xobjdetect` is needed by the eye trackers).
 
-A `CMakeLists.txt` is kept in sync for IDE integration. It links the contrib
-libraries that SCons builds, so run `./build.sh` once first:
-
-```bash
-cmake -S . -B build/cmake && cmake --build build/cmake
-```
+The build writes `build/compile_commands.json` for editors and clang-tidy.
 
 ### Models
 
@@ -351,8 +346,8 @@ Bug reports and patches are welcome.
    `ImageFilterModule` for a simple image in → image out filter).
 2. Use `MODULE_DECLARE(Name, "native", "One-line description")` and declare
    inputs, outputs and properties in the constructor.
-3. Register it in `src/Factory.cpp` and add the source to `SConstruct` and
-   `CMakeLists.txt`.
+3. Register it in `src/Factory.cpp` and add the source to
+   `SConstruct`.
 4. Add a one-liner and a group for it in `gui/html/js/modulegroups.js` so it
    shows up in the right place in the GUI.
 5. Add a preset `presets/<topic>-<name>.txt` if it is useful on its own.

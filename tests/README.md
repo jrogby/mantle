@@ -27,3 +27,9 @@ place of the camera, and sends recordings to a temporary folder. Logs are in
 
 Unit tests use the small harness in `unit/test.h` (`TEST`, `CHECK*`, `SKIP`); add
 new files to `unit_src` in `SConstruct`.
+
+When adding tests:
+- Wait for a condition (`Mantle.wait`), never for a fixed time.
+- Compare GPU results with an independent reference (a standard, CPU maths), not
+  with a copy of the kernel. A new Metal kernel needs a unit test.
+- A new preset is tested automatically.

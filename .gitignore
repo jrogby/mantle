@@ -25,12 +25,6 @@ ptypesn_test
 .sconf_temp/
 config.log
 
-# CMake files
-CMakeCache.txt
-CMakeFiles/
-cmake_install.cmake
-Makefile.cmake
-
 # IDE files
 .vscode/
 .idea/
