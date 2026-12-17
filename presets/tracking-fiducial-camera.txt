@@ -1,6 +1,7 @@
 # title: Fiducials (camera)
 # category: Tracking
 # description: Camera fiducial finder + tracker → TUIO, overlay shown in a window.
+# tags: fiducials
 create Camera camera
 create ColorSpace gray
 set gray to gray

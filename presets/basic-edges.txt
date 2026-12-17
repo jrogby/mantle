@@ -1,6 +1,8 @@
 # title: Canny edges
-# category: Basic filters
+# category: Basic
 # description: Grayscale, light blur, then Canny edge detection.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

@@ -1,6 +1,7 @@
 # title: Fiducials (image)
 # category: Tracking
 # description: Finds fiducials in media/fidtest1.jpg and dumps them to the log.
+# tags: fiducials
 create Image image
 set image filename media/fidtest1.jpg
 create ColorSpace gray

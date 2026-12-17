@@ -1,6 +1,7 @@
 # title: Bench swap: compare restorers
 # category: Benchmark
-# description: One swap, three windows: raw swap, + GPEN-256, + GFPGAN. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+# description: One swap, three windows: raw swap, + GPEN-256, + GFPGAN. For CodeFormer set 'preset' to codeformer and 'fidelity' to 0.7 on a restore module. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+# tags: face-swap, face-restore, face-mask, benchmark, compare
 create Video vid
 set vid filename media/target-1080p.mp4
 set vid loop 1

@@ -1,6 +1,7 @@
 # title: Bench swap: basic
 # category: Benchmark
-# description: YuNet + inswapper 128 fp16, no mask, no restore: the fastest baseline. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+# description: YuNet + inswapper 128 fp16, no mask, no restore: the fastest baseline. To compare, set 'detector' to scrfd_640 on vfaces and cfaces, or the swap 'preset' to moderno_core_v1.1. Target: media/target-1080p.mp4, source: your face from the camera. Only swap faces of people who consented.
+# tags: face-swap, benchmark
 create Video vid
 set vid filename media/target-1080p.mp4
 set vid loop 1

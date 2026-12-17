@@ -1,6 +1,8 @@
 # title: Grayscale + equalize
-# category: Basic filters
+# category: Basic
 # description: Grayscale conversion with histogram equalization for contrast.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

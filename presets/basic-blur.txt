@@ -1,6 +1,8 @@
 # title: Gaussian blur
-# category: Basic filters
+# category: Basic
 # description: Smooth the camera image with a gaussian filter.
+# tags: filter
+# source: camera, video
 create Camera cam
 create Blur blur
 create ImageDisplay out

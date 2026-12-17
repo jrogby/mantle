@@ -1,6 +1,8 @@
 # title: Fun: Gaze shooter game
 # category: Fun effects
 # description: Look at the drifting rocks to lock and blast them with lasers from your eyes, blink to drop a bomb. Rocks reaching your face cost lives.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

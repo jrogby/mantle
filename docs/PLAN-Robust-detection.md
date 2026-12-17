@@ -28,7 +28,7 @@ Build order (1–6 done 2026-12-11):
 4. ✅ `FaceAge` (FRAN): age + target age, worker thread (~0.45 s/face, CoreML fp16), difference mode.
 5. ✅ `FaceEdit` (LivePortrait): FaceFusion's sliders, worker thread (~1.1 s/face: generator's 3-D
    warp runs on the CPU).
-6. ✅ Presets `face-edit-camera`, `tracking-head-pose-camera`; VR swap presets per eye + heads.
+6. ✅ Presets `face-edit`, `tracking-head-pose-camera`; VR swap presets per eye + heads.
 7. Later: stereo-triangulated HRFFA points for VR near tier (metric pose + distance), SegFace export,
    faster LivePortrait (generator split so the warp is not the only CPU part; or a smaller generator),
    age estimation for FaceAge.

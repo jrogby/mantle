@@ -1,6 +1,8 @@
 # title: Face swap (between people)
 # category: Face swap
 # description: Two or more people in view swap faces with each other (left to right). Set swap source to 'capture' and toggle 'capture' to freeze one person's face onto everyone instead. Only with everyone's consent.
+# tags: face-swap, face-mask, people
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create FaceMask mask

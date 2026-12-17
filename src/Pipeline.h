@@ -1,6 +1,7 @@
 
 #pragma once
 
+#include <istream>
 #include <vector>
 #include <string>
 #include "Module.h"
@@ -60,9 +61,14 @@ class Pipeline : public Module {
   /*! \brief Parse a file, and inject to the current pipeline
 	 */
   bool parse(const std::string &filename);
-  bool parseFile(const std::string &filename);
+
+  /*! \brief Same, for the content of a pipeline file
+	 */
+  bool parseText(const std::string &text);
 
  private:
+  bool parseLines(std::istream &f);
+
   std::vector<Module *> modules;
   bool is_group{};
   std::string last_internal_error;

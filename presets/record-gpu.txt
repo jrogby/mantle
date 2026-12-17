@@ -1,6 +1,7 @@
 # title: Record on the GPU
-# category: Record
+# category: Recording
 # description: Video decoded by VideoToolbox, scaled to 4K on the GPU and encoded to HEVC by VideoToolbox: frames never leave GPU memory (8K source → 4K file at ~90 fps, under 2 ms CPU per frame). The preview shows a GPU-made proxy.
+# tags: record
 create Video vid
 set vid filename media/target-1080p.mp4
 set vid decoder videotoolbox

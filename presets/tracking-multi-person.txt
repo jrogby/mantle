@@ -1,6 +1,8 @@
 # title: Multi-person tracker
 # category: Tracking
 # description: Tracks every face with a persistent ID plus per-person gaze. Outputs: annotated image, face data, clean source frame.
+# tags: people, eyes
+# source: camera, video
 create Camera cam
 create MultiPersonTracker people
 create ImageDisplay out

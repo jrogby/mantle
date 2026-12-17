@@ -1,6 +1,8 @@
 # title: Fun: Laser eyes
 # category: Fun effects
 # description: Laser beams shoot from your eyes where you look. Look around, blink to reset the charge with a flash.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

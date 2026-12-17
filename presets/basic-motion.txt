@@ -1,6 +1,8 @@
 # title: Motion (background subtraction)
-# category: Basic filters
+# category: Basic
 # description: Shows what changed since the first frame. Set recapture on the BackgroundSubtract module to grab a new background.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

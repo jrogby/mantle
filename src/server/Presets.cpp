@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <sstream>
 
 #include <sys/stat.h>
 
@@ -69,7 +70,9 @@ void slotSave(Request &r) {
 //
 // Named presets: <resource root>/presets/*.txt plus <user dir>/presets/*.txt
 // (a user preset with the same name wins). First lines may contain
-// "# title: ...", "# category: ..." and "# description: ..." used by the GUI.
+// "# title: ...", "# category: ...", "# description: ..." and "# tags: a, b"
+// used by the GUI. "# source: camera, video" marks a preset whose only source
+// can be loaded as either of the two.
 //
 static std::vector<std::string> presetDirs() {
   std::vector<std::string> dirs = {Utils::userDir() + "/presets/"};
@@ -93,6 +96,73 @@ static bool presetNameValid(const std::string &name) {
          std::all_of(name.begin(), name.end(), [](unsigned char c) { return isalnum(c) || c == '-' || c == '_'; });
 }
 
+struct PresetHeader {
+  std::string title, description, category = "Other";
+  std::vector<std::string> tags, sources;
+};
+
+// "a, b" → {"a", "b"}
+static std::vector<std::string> splitList(const std::string &text) {
+  std::vector<std::string> items;
+  std::istringstream in(text);
+  std::string item;
+  while(std::getline(in, item, ',')) {
+    size_t a = item.find_first_not_of(" \t\r"), b = item.find_last_not_of(" \t\r");
+    if(a != std::string::npos) items.push_back(item.substr(a, b - a + 1));
+  }
+  return items;
+}
+
+static PresetHeader readHeader(std::istream &in) {
+  PresetHeader h;
+  std::string line, tags, sources;
+  while(std::getline(in, line) && !line.empty() && line[0] == '#') {
+    auto read = [&line](const std::string &key, std::string &value) {
+      if(line.compare(0, key.size(), key) == 0) value = line.substr(key.size());
+    };
+    read("# title: ", h.title);
+    read("# category: ", h.category);
+    read("# description: ", h.description);
+    read("# tags: ", tags);
+    read("# source: ", sources);
+  }
+  h.tags = splitList(tags);
+  h.sources = splitList(sources);
+  return h;
+}
+
+// the sample clip a preset plays when its camera is replaced by a video
+static const char *const SAMPLE_VIDEO = "media/target-1080p.mp4";
+
+// The pipeline text with its source module turned into a Camera or a Video.
+// Settings both have are kept; those of the replaced module are dropped.
+static std::string withSource(const std::string &text, const std::string &source) {
+  const std::string wanted = source == "camera" ? "Camera" : "Video";
+  std::istringstream in(text);
+  std::ostringstream out;
+  std::set<std::string> replaced;
+  std::string line;
+  while(std::getline(in, line)) {
+    std::istringstream words(line);
+    std::string command, a, b;
+    words >> command >> a >> b;
+    if(command == "create" && (a == "Camera" || a == "Video") && a != wanted) {
+      replaced.insert(b);
+      out << "create " << wanted << " " << b << "\n";
+      if(wanted == "Video") out << "set " << b << " filename " << SAMPLE_VIDEO << "\nset " << b << " loop 1\n";
+      continue;
+    }
+    if(command == "set" && replaced.count(a) != 0 && b != "scale" && b != "use_thread") continue;
+    out << line << "\n";
+  }
+  return out.str();
+}
+
+static void addStrings(cJSON *parent, const char *key, const std::vector<std::string> &items) {
+  cJSON *array = cJSON_AddArrayToObject(parent, key);
+  for(const std::string &item : items) cJSON_AddItemToArray(array, cJSON_CreateString(item.c_str()));
+}
+
 void presetList(Request &r) {
   std::set<std::string> names;
   for(const std::string &dir : presetDirs()) {
@@ -106,33 +176,40 @@ void presetList(Request &r) {
   cJSON *root = Request::ok();
   cJSON *presets = cJSON_AddArrayToObject(root, "presets");
   for(const std::string &name : names) {
-    std::string title = name, description, category = "Other", line;
     std::ifstream in(presetPath(name));
-    while(std::getline(in, line) && !line.empty() && line[0] == '#') {
-      auto read = [&line](const std::string &key, std::string &value) {
-        if(line.compare(0, key.size(), key) == 0) value = line.substr(key.size());
-      };
-      read("# title: ", title);
-      read("# category: ", category);
-      read("# description: ", description);
-    }
+    PresetHeader h = readHeader(in);
     cJSON *preset = cJSON_CreateObject();
     cJSON_AddItemToArray(presets, preset);
     cJSON_AddStringToObject(preset, "name", name.c_str());
-    cJSON_AddStringToObject(preset, "title", title.c_str());
-    cJSON_AddStringToObject(preset, "description", description.c_str());
-    cJSON_AddStringToObject(preset, "category", category.c_str());
+    cJSON_AddStringToObject(preset, "title", h.title.empty() ? name.c_str() : h.title.c_str());
+    cJSON_AddStringToObject(preset, "description", h.description.c_str());
+    cJSON_AddStringToObject(preset, "category", h.category.c_str());
+    addStrings(preset, "tags", h.tags);
+    addStrings(preset, "sources", h.sources);
   }
   r.json(root);
 }
 
+// ?name=<preset>[&source=camera|video]
 void presetLoad(Request &r) {
   std::string name = r.get("name");
   if(!presetNameValid(name)) return r.error("invalid preset name");
   std::string path = presetPath(name);
   if(path.empty()) return r.error("preset not found");
+  std::ifstream in(path);
+  std::stringstream content;
+  content << in.rdbuf();
+  if(!in) return r.error("unable to read preset");
+  std::string text = content.str();
+  if(r.has("source")) {
+    const std::string source = r.get("source");
+    const std::vector<std::string> sources = readHeader(content).sources;
+    if((source != "camera" && source != "video") || std::find(sources.begin(), sources.end(), source) == sources.end())
+      return r.error("preset has no source " + source);
+    text = withSource(text, source);
+  }
   r.pipeline.clear();
-  if(!r.pipeline.parse(path)) return r.error("unable to parse preset");
+  if(!r.pipeline.parseText(text)) return r.error("unable to parse preset");
   r.message("ok");
 }
 

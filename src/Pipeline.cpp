@@ -177,25 +177,30 @@ std::string Pipeline::getLastError() {
   } while(0);
 
 bool Pipeline::parse(const std::string &filename) {
-  Module::loading = true;
-  bool ok = this->parseFile(filename);
-  Module::loading = false;
-  return ok;
-}
-
-bool Pipeline::parseFile(const std::string &filename) {
-  Module *module1 = nullptr, *module2 = nullptr;
-  std::string line;
-  int line_idx = 0;
-  int inidx = 0, outidx = 0;
-  std::ifstream f(Utils::resolvePath(filename).c_str());
-
-  // ensure that the file is open
+  std::ifstream f(Utils::resolvePath(filename));
   if(!f.is_open()) {
     LOG(MANTLE_ERROR, "unable to open file <" << filename << ">");
     this->last_internal_error = "unable to open file";
     return false;
   }
+  std::ostringstream text;
+  text << f.rdbuf();
+  return this->parseText(text.str());
+}
+
+bool Pipeline::parseText(const std::string &text) {
+  std::istringstream lines(text);
+  Module::loading = true;
+  bool ok = this->parseLines(lines);
+  Module::loading = false;
+  return ok;
+}
+
+bool Pipeline::parseLines(std::istream &f) {
+  Module *module1 = nullptr, *module2 = nullptr;
+  std::string line;
+  int line_idx = 0;
+  int inidx = 0, outidx = 0;
 
   bool datamode = false;
   std::vector<std::valarray<std::string> > data_lateset;

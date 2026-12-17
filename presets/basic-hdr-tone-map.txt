@@ -1,6 +1,7 @@
 # title: HDR tone mapping
 # category: Basic
 # description: HDR video (HDR10/PQ, HLG, Dolby Vision base layer) kept at 10 bit by Video (hdr keep) and tone mapped to SDR by ToneMap on the GPU. Try the looks in 'preset' (natural = BT.2390 reference, filmic, aces, agx, punchy, bright = auto exposure, soft), set exposure in f-stops, or turn metering on and adjust compensation. Compare with Video's hdr sdr (macOS's own conversion). Plays media/hdr-pq-1080p.mp4: make it with uv run scripts/make-hdr-clips.py, or open your own HDR file (e.g. iPhone HLG).
+# tags: filter, hdr
 create Video vid
 set vid filename media/hdr-pq-1080p.mp4
 set vid decoder videotoolbox

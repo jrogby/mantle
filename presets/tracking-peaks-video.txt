@@ -1,6 +1,7 @@
 # title: Peak finder (video)
 # category: Tracking
 # description: Distance transform peaks in media/blob.avi.
+# tags: blobs
 create Video video
 create ColorSpace gray
 set gray to gray

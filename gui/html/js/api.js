@@ -125,8 +125,10 @@ export class API {
         return (data && data.presets) ? data.presets : [];
     }
 
-    async loadPreset(name) {
-        return await this.request(`/pipeline/preset/load?name=${encodeURIComponent(name)}`);
+    // source: 'camera' or 'video', for presets that list it in 'sources'
+    async loadPreset(name, source = null) {
+        const query = source ? `&source=${source}` : '';
+        return await this.request(`/pipeline/preset/load?name=${encodeURIComponent(name)}${query}`);
     }
 
     // Get stream URL for a module

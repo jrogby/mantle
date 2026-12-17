@@ -1,6 +1,8 @@
 # title: Record face swap (HEVC, hardware)
 # category: Recording
 # description: Face swap on the camera at 50% scale, recorded with the VideoToolbox HEVC encoder to recordings/. Set swap 'source_image' to a photo of a person who agreed to this. Only swap and record faces of people who consented.
+# tags: face-swap, record
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create FaceSwap swap

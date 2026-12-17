@@ -1,6 +1,7 @@
 # title: Blob tracking (video)
 # category: Tracking
 # description: media/blob.avi → threshold → blobs → tracker → TUIO on 127.0.0.1:3333.
+# tags: blobs
 create Video v
 create ColorSpace g
 set g to gray

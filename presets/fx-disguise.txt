@@ -1,6 +1,8 @@
 # title: Fun: Disguise
 # category: Fun effects
 # description: Drawn-on sunglasses, moustache, top hat, clown, cat, pirate, nerd and cyber visor that follow your head. Blink to change outfit.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

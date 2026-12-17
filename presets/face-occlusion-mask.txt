@@ -1,6 +1,8 @@
 # title: Face occlusion mask
 # category: Face restore & mask
 # description: FaceMask with box + occlusion model: green = face area kept, hands, hair and glasses in front of the face are cut out. Second window shows the raw mask.
+# tags: face-mask
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create FaceMask mask

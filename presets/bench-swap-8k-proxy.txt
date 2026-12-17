@@ -1,6 +1,7 @@
 # title: Bench swap: 8K via proxy
 # category: Benchmark
-# description: The face swap of swap-video on an 8K file: processed on a 3840 proxy (Video 'proxy'), put back at full resolution by ProxyComposite on the GPU and recorded to HEVC without copies. Make the file once: ffmpeg -i media/target-1080p.mp4 -vf scale=7680:4320 -c:v hevc_videotoolbox -b:v 100M -tag:v hvc1 media/test-8k.mp4. Only swap faces of people who consented.
+# description: The face swap of swap-image on an 8K file: processed on a 3840 proxy (Video 'proxy'), put back at full resolution by ProxyComposite on the GPU and recorded to HEVC without copies. Make the file once: ffmpeg -i media/target-1080p.mp4 -vf scale=7680:4320 -c:v hevc_videotoolbox -b:v 100M -tag:v hvc1 media/test-8k.mp4. Only swap faces of people who consented.
+# tags: face-swap, face-restore, face-mask, 8k, record, benchmark
 create Video vid
 set vid filename media/test-8k.mp4
 set vid loop 1
@@ -23,7 +24,7 @@ set mask display original
 set mask template arcface_128
 set swap preset inswapper_128_fp16
 set swap source image
-set swap source_image media/source-face.jpg
+set swap source_image media/training/source-face.jpg
 set restore preset gpen_256
 set restore interval 1
 set out name "Face swap: image -> video"

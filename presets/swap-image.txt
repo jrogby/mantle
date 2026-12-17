@@ -1,6 +1,8 @@
-# title: Face swap (image source)
+# title: Face swap (from an image)
 # category: Face swap
-# description: Puts the face from 'source_image' on everyone in view (inswapper 128 + ArcFace, CoreML), occluders kept by FaceMask, sharpened with GPEN-256. Set swap 'source_image' to a photo of a person who agreed to this. Only swap faces of people who consented.
+# description: Puts the face from 'source_image' on everyone in view (inswapper 128 + ArcFace, CoreML), occluders kept by FaceMask, sharpened with GPEN-256. Source face: media/training/source-face.jpg (add your own image, or set swap 'source_image'). Only swap faces of people who consented.
+# tags: face-swap, face-restore, face-mask
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create FaceMask mask
@@ -20,7 +22,7 @@ set faces markers 0
 set mask display original
 set mask template arcface_128
 set swap source image
-set swap source_image ""
+set swap source_image media/training/source-face.jpg
 set restore preset gpen_256
 set restore interval 1
 set out name "Face swap"

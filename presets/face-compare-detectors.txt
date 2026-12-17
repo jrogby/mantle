@@ -1,6 +1,8 @@
 # title: Compare: Haar vs face detector
 # category: Face detection
 # description: Same camera into the EyeTracker twice - left window uses built-in Haar detection, right window uses FaceDetector (YuNet). Useful to compare stability.
+# tags: face-detect, eyes, compare
+# source: camera, video
 create Camera cam
 create EyeTracker haar
 create FaceDetector faces

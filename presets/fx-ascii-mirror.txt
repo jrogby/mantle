@@ -1,6 +1,8 @@
 # title: Fun: Matrix mirror
 # category: Fun effects
 # description: Your face appears in falling Matrix glyph rain; the spot you look at lights up, a blink glitches the screen.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

@@ -1,6 +1,8 @@
 # title: Skin color
-# category: Basic filters
+# category: Basic
 # description: Segment skin-colored regions with a YCrCb threshold.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorRange skin
 set skin space ycrcb

@@ -1,8 +1,9 @@
-# title: Record VR swap: equirect
+# title: Record VR swap
 # category: Recording
-# description: VR face swap on media/target-vr-34695.mp4 (VR180 equirect, side by side, lens detected automatically), recorded at full resolution with VideoToolbox HEVC to recordings/ straight from the GPU frame. The display is bypassed for speed: un-bypass 'out' to watch. Source face: media/training/source-face.jpg. Only swap faces of people who consented.
+# description: VR face swap on side-by-side VR video (equirect or fisheye, lens detected automatically; plays media/target-vr-71933.mp4), recorded at full resolution with VideoToolbox HEVC to recordings/ straight from the GPU frame. The display is bypassed for speed: un-bypass 'out' to watch. Source face: media/training/source-face.jpg. Only swap faces of people who consented.
+# tags: face-swap, face-restore, face-mask, vr, record
 create Video vid
-set vid filename media/target-vr-34695.mp4
+set vid filename media/target-vr-71933.mp4
 set vid loop 1
 set vid proxy 1920
 create FaceDetector vrfaces
@@ -27,7 +28,7 @@ create FaceRestore restore
 set restore preset gpen_256
 create VRFaceRewarp rewarp
 create ImageDisplay out
-set out name "Record VR swap: equirect"
+set out name "Record VR swap"
 connect vid 1 unwarp 0
 connect vid 0 vrfaces 0
 connect vrfaces 1 unwarp 1

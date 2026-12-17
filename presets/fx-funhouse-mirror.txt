@@ -1,6 +1,8 @@
 # title: Fun: Funhouse mirror
 # category: Fun effects
 # description: Big head, alien eyes, swirl, squeeze, ripple and jelly wobble that stick to your face. Blink to switch.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

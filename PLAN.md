@@ -15,15 +15,7 @@
 ### 2. Categorize modules with base classes
 Status: Not started
 - Base classes by task (detection, face FX, filter, source, output) and by engine (CPU, GPU, ONNX).
-- Feeds the UI (lists, icons) and the preset/module tags.
-
-
-### 3. Tags for presets and modules
-Status: Not started
-- Ask about cleanup interactivly - too many presets now.
-- Some modules lack a simple preset to test it. Like for face edits. The one that exist do use that module to too much other stuff.
-- Presets should be available for camera and video file (default to target-1080p.mp4)
-- Tags such as face swap, face edit, 8k, vr, hdr; agree on them interactively, then a UI filter.
+- Feeds the UI (lists, icons). Tag modules with the preset tags (list: `tests/integration/test_presets.py`) and filter on them.
 
 
 ## Next

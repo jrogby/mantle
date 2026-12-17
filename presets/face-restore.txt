@@ -1,6 +1,8 @@
-# title: Face restore (GFPGAN)
+# title: Face restore
 # category: Face restore & mask
-# description: Restores faces with an ONNX model, occluders (hands, hair) kept by FaceMask. Switch 'preset' on the restore module between gfpgan_1.4 and codeformer. About 90 ms per face with CoreML (backend auto), each face re-restored every 3 frames.
+# description: Restores faces with an ONNX model, occluders (hands, hair) kept by FaceMask. About 90 ms per face with CoreML, each face re-restored every 3 frames. Other models in 'preset' on the restore module: gpen_256 is about 10x lighter (set 'interval' to 1), codeformer has 'fidelity' (0.7; lower = stronger restoration).
+# tags: face-restore, face-mask
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create FaceMask mask

@@ -1,6 +1,8 @@
 # title: Highpass + amplify
-# category: Basic filters
+# category: Basic
 # description: Keep fine detail (highpass) and boost it; classic multitouch preprocessing.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

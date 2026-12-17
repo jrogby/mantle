@@ -1,6 +1,7 @@
 # title: GPU transform
 # category: Basic
-# description: Video decoded on the GPU (VideoToolbox), cropped, rotated and resized in one Metal pass without copying frames to the CPU; only the displayed result is converted to an image.
+# description: Video decoded on the GPU (VideoToolbox), cropped, rotated and resized in one Metal pass without copying frames to the CPU. Common transforms are in 'preset' (rotate, mirror, one eye of a VR video, zoom); only the displayed result is converted to an image.
+# tags: filter
 create Video vid
 set vid filename media/target-1080p.mp4
 set vid decoder videotoolbox

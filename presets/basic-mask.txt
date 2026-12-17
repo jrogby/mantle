@@ -1,0 +1,15 @@
+# title: Mask
+# category: Basic
+# description: Keeps the image where a mask is white and blacks out the rest. The mask is the skin color from ColorRange; a mask image file works too (Mask 'filename').
+# tags: filter
+# source: camera, video
+create Camera cam
+create ColorRange skin
+set skin space ycrcb
+create Mask mask
+create ImageDisplay out
+set out name "Mask"
+connect cam 0 skin 0
+connect cam 0 mask 0
+connect skin 0 mask 1
+connect mask 0 out 0

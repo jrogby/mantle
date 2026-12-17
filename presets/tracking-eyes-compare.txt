@@ -1,6 +1,8 @@
 # title: Compare: EyeTracker v1 vs v2
 # category: Tracking
 # description: Same camera into the original EyeTracker (left window) and the landmark-based EyeTracker2 (right window).
+# tags: eyes, compare
+# source: camera, video
 create Camera cam
 create EyeTracker v1
 create EyeTracker2 v2

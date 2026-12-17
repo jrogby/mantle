@@ -1,6 +1,7 @@
 # title: Bench decode: 8K
 # category: Benchmark
 # description: Hardware (VideoToolbox, GPU-converted) vs software (OpenCV/FFmpeg) decoding of the same 8K file, both scaled to 25% for display. Compare ms per frame on the two Video nodes. Make the file once: ffmpeg -i media/target-1080p.mp4 -vf scale=7680:4320 -c:v hevc_videotoolbox -b:v 100M -tag:v hvc1 media/test-8k.mp4
+# tags: 8k, benchmark, compare
 create Video hw
 set hw filename media/test-8k.mp4
 set hw decoder videotoolbox

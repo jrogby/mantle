@@ -1,6 +1,8 @@
 # title: Fun: Thermal scan
 # category: Fun effects
 # description: Sci-fi thermal camera: faces glow hot and get a target lock-on with ID, range and gaze readouts, scan sweep and radar.
+# tags: fx, eyes
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create EyeTracker2 eyes

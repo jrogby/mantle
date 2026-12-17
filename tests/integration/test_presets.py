@@ -7,7 +7,14 @@ from mantle import LOG_DIR, MODEL_TIMEOUT, ROOT, Mantle, headless
 
 PRESETS = sorted((ROOT / "presets").glob("*.txt"))
 FIXTURES = ROOT / "tests" / "fixtures"
-CATEGORIES = {"basic", "tracking", "face", "fx", "swap", "bench", "record"}
+TOPICS = {"basic", "tracking", "face", "fx", "swap", "bench", "record"}
+TAGS = {
+    "face-detect", "face-swap", "face-edit", "face-restore", "face-mask",
+    "eyes", "head-pose", "people", "blobs", "fiducials", "hands",
+    "filter", "upscale", "fx",
+    "hdr", "vr", "8k",
+    "record", "benchmark", "compare",
+}  # fmt: skip
 # these work in notifyData() and do not count frames (TUIO: see test_tracking.py)
 UNCOUNTED = {"Dump", "Tuio", "Tuio2"}
 
@@ -74,10 +81,42 @@ def test_preset_runs(preset, tmp_path):
 
 @pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p.stem)
 def test_preset_header(preset):
-    assert preset.stem.split("-")[0] in CATEGORIES
-    head = preset.read_text().splitlines()[:3]
-    for line, key in zip(head, ("title", "category", "description"), strict=True):
+    assert preset.stem.split("-")[0] in TOPICS
+    head = preset.read_text().splitlines()[:4]
+    for line, key in zip(head, ("title", "category", "description", "tags"), strict=True):
         assert re.match(rf"# {key}: \S", line), f"line '{line}' is not the {key}"
+    tags = head[3].removeprefix("# tags: ").split(", ")
+    assert set(tags) <= TAGS and len(set(tags)) == len(tags)
+
+
+def test_preset_source():
+    """A preset marked '# source: camera, video' loads with either; the rest of the pipeline stays."""
+
+    with Mantle("preset-source") as m:
+        presets = {p["name"]: p for p in m.ok("/pipeline/preset/list")["presets"]}
+        for path in PRESETS:
+            name = path.stem
+            if not presets[name]["sources"]:
+                assert m.get("/pipeline/preset/load", name=name, source="video")["success"] == 0
+                continue
+            assert presets[name]["sources"] == ["camera", "video"]
+            m.ok("/pipeline/preset/load", name=name)
+            shipped = m.modules()
+            (src,) = [mid for mid, mod in shipped.items() if mod["name"] in ("Camera", "Video")]
+            for source, kind in (("camera", "Camera"), ("video", "Video")):
+                m.ok("/pipeline/preset/load", name=name, source=source)
+                loaded = m.modules()
+                assert loaded[src]["name"] == kind
+                assert loaded[src]["properties"]["scale"] == shipped[src]["properties"]["scale"]
+                if kind == "Video":
+                    assert loaded[src]["properties"]["filename"] == "media/target-1080p.mp4"
+                assert loaded[src]["outputs"][0]["links"] == shipped[src]["outputs"][0]["links"]
+                del loaded[src]
+                assert loaded.keys() == shipped.keys() - {src}
+                for mid, mod in loaded.items():
+                    assert mod["properties"] == shipped[mid]["properties"]
+                    assert [o["links"] for o in mod.get("outputs", [])] == [o["links"] for o in shipped[mid].get("outputs", [])]
+        assert m.get("/pipeline/preset/load", name="basic-blur", source="disk")["success"] == 0
 
 
 def test_missing_video_is_reported():

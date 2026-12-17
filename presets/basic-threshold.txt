@@ -1,6 +1,8 @@
 # title: Adaptive threshold
-# category: Basic filters
+# category: Basic
 # description: Black/white image using an adaptive (local mean) threshold.
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

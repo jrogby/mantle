@@ -1,0 +1,12 @@
+# title: Info overlay
+# category: Basic
+# description: Writes a label and one line per module (model, engine, ms per frame) on the image.
+# tags: filter
+# source: camera, video
+create Camera cam
+create InfoOverlay info
+set info text "Info overlay"
+create ImageDisplay out
+set out name "Info overlay"
+connect cam 0 info 0
+connect info 0 out 0

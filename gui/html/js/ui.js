@@ -634,86 +634,134 @@ export class UIManager {
 
     async showPresetDialog() {
         if (!this.elements.modal || !this.elements.modalBody) return;
+        let presets;
         try {
-            const presets = await this.app.api.getPresets();
-            this.elements.modalTitle.textContent = 'Camera Presets';
-            this.elements.modalBody.innerHTML = '<p class="preset-hint">Camera → filters → display. Loading replaces the current pipeline.</p><div class="preset-categories"></div><div class="slot-list preset-list"></div>';
-            const list = this.elements.modalBody.querySelector('.preset-list');
-            const bar = this.elements.modalBody.querySelector('.preset-categories');
-            if (presets.length === 0) {
-                list.innerHTML = '<div class="slot-item">No presets found in presets/</div>';
-            }
-
-            // categories in preset order (presets are sorted by file name)
-            const categories = [];
-            presets.forEach(p => {
-                p.category = p.category || 'Other';
-                if (!categories.includes(p.category)) categories.push(p.category);
-            });
-            let current = null;
-            try { current = localStorage.getItem('mantle.presetCategory'); } catch (e) { /* storage unavailable */ }
-            if (!categories.includes(current)) current = categories[0] || null;
-            const showCategory = (cat) => {
-                current = cat;
-                try { localStorage.setItem('mantle.presetCategory', cat); } catch (e) { /* storage unavailable */ }
-                bar.querySelectorAll('.preset-category').forEach(b => b.classList.toggle('active', b.dataset.category === cat));
-                list.querySelectorAll('.preset-item').forEach(i => {
-                    const show = i.dataset.category === cat;
-                    i.style.display = show ? '' : 'none';
-                    if (!show) i.classList.remove('selected');
-                });
-                list.scrollTop = 0;
-            };
-            categories.forEach(cat => {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'preset-category';
-                b.dataset.category = cat;
-                const n = presets.filter(p => p.category === cat).length;
-                b.textContent = `${cat} (${n})`;
-                b.addEventListener('click', () => showCategory(cat));
-                bar.appendChild(b);
-            });
-
-            presets.forEach(p => {
-                const item = document.createElement('div');
-                item.className = 'slot-item preset-item';
-                item.dataset.name = p.name;
-                item.dataset.title = p.title;
-                item.dataset.category = p.category;
-                const t = document.createElement('div');
-                t.className = 'preset-title';
-                t.textContent = p.title;
-                const d = document.createElement('div');
-                d.className = 'preset-desc';
-                d.textContent = p.description;
-                item.append(t, d);
-                item.addEventListener('click', () => {
-                    list.querySelectorAll('.slot-item').forEach(i => i.classList.remove('selected'));
-                    item.classList.add('selected');
-                });
-                item.addEventListener('dblclick', () => {
-                    this.app.loadPreset(p.name, p.title);
-                    this.hideModal();
-                });
-                list.appendChild(item);
-            });
-            if (current) showCategory(current);
-
-            this.elements.modalConfirm.textContent = 'Load';
-            this.elements.modalConfirm.onclick = () => {
-                const selected = list.querySelector('.slot-item.selected');
-                if (selected) {
-                    this.app.loadPreset(selected.dataset.name, selected.dataset.title);
-                    this.hideModal();
-                }
-            };
-            this.elements.modalCancel.onclick = () => this.hideModal();
-            this.elements.modalClose.onclick = () => this.hideModal();
-            this.elements.modal.style.display = 'flex';
+            presets = await this.app.api.getPresets();
         } catch (error) {
             this.showToast('Failed to load preset list', 'error');
+            return;
         }
+        const ALL = 'All';
+        const remembered = (key) => {
+            try { return localStorage.getItem(key); } catch (e) { return null; /* storage unavailable */ }
+        };
+        const remember = (key, value) => {
+            try { localStorage.setItem(key, value); } catch (e) { /* storage unavailable */ }
+        };
+
+        this.elements.modalTitle.textContent = 'Presets';
+        this.elements.modalBody.innerHTML = `
+            <p class="preset-hint">Loading replaces the current pipeline.</p>
+            <div class="preset-source">
+                <span>Source</span>
+                <button type="button" class="preset-category" data-source="camera">Camera</button>
+                <button type="button" class="preset-category" data-source="video">Video</button>
+                <span class="preset-source-note"></span>
+            </div>
+            <div class="preset-categories"></div>
+            <div class="preset-tags"></div>
+            <div class="slot-list preset-list"></div>`;
+        const find = (selector) => this.elements.modalBody.querySelector(selector);
+        const list = find('.preset-list');
+        const bar = find('.preset-categories');
+        const tagBar = find('.preset-tags');
+        const sourceNote = find('.preset-source-note');
+        const sourceButtons = [...this.elements.modalBody.querySelectorAll('[data-source]')];
+
+        // categories in preset order (presets are sorted by file name)
+        const categories = [ALL, ...new Set(presets.map(p => p.category))];
+        const tags = [...new Set(presets.flatMap(p => p.tags))].sort();
+        let category = remembered('mantle.presetCategory');
+        if (!categories.includes(category)) category = ALL;
+        let source = remembered('mantle.presetSource') === 'video' ? 'video' : 'camera';
+        let selected = null;
+        const activeTags = new Set();
+
+        const hasTags = (p) => [...activeTags].every(t => p.tags.includes(t));
+        const inCategory = (p, cat) => cat === ALL || p.category === cat;
+        const load = (p) => {
+            this.app.loadPreset(p.name, p.title, p.sources.includes(source) ? source : null);
+            this.hideModal();
+        };
+        const chip = (text, className, active, onClick) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = className;
+            b.textContent = text;
+            b.classList.toggle('active', active);
+            b.addEventListener('click', onClick);
+            return b;
+        };
+
+        const showSource = () => {
+            const fixed = selected !== null && selected.sources.length === 0;
+            sourceButtons.forEach(b => {
+                b.disabled = fixed;
+                b.classList.toggle('active', !fixed && b.dataset.source === source);
+            });
+            sourceNote.textContent = fixed ? 'This preset has its own source.' : '';
+        };
+        const select = (p) => {
+            selected = p;
+            list.querySelectorAll('.preset-item').forEach(i => i.classList.toggle('selected', p !== null && i.dataset.name === p.name));
+            showSource();
+        };
+        // categories and tags show how many presets a click would leave
+        const refresh = () => {
+            const shown = presets.filter(p => inCategory(p, category) && hasTags(p));
+            bar.replaceChildren(...categories.map(cat => {
+                const n = presets.filter(p => inCategory(p, cat) && hasTags(p)).length;
+                const b = chip(`${cat} (${n})`, 'preset-category', cat === category, () => {
+                    category = cat;
+                    remember('mantle.presetCategory', cat);
+                    refresh();
+                });
+                b.disabled = n === 0;
+                return b;
+            }));
+            tagBar.replaceChildren(...tags.filter(t => shown.some(p => p.tags.includes(t))).map(t => {
+                const n = shown.filter(p => p.tags.includes(t)).length;
+                return chip(`${t} ${n}`, 'preset-tag', activeTags.has(t), () => {
+                    if (!activeTags.delete(t)) activeTags.add(t);
+                    refresh();
+                });
+            }));
+            list.querySelectorAll('.preset-item').forEach((item, i) => {
+                item.style.display = shown.includes(presets[i]) ? '' : 'none';
+            });
+            list.scrollTop = 0;
+            if (selected && !shown.includes(selected)) select(null);
+        };
+
+        if (presets.length === 0) list.innerHTML = '<div class="slot-item">No presets found in presets/</div>';
+        presets.forEach(p => {
+            const item = document.createElement('div');
+            item.className = 'slot-item preset-item';
+            item.dataset.name = p.name;
+            const part = (className, text) => {
+                const d = document.createElement('div');
+                d.className = className;
+                d.textContent = text;
+                return d;
+            };
+            item.append(part('preset-title', p.title), part('preset-desc', p.description), part('preset-item-tags', p.tags.join(' · ')));
+            item.addEventListener('click', () => select(p));
+            item.addEventListener('dblclick', () => load(p));
+            list.appendChild(item);
+        });
+        sourceButtons.forEach(b => b.addEventListener('click', () => {
+            source = b.dataset.source;
+            remember('mantle.presetSource', source);
+            showSource();
+        }));
+        refresh();
+        showSource();
+
+        this.elements.modalConfirm.textContent = 'Load';
+        this.elements.modalConfirm.onclick = () => { if (selected) load(selected); };
+        this.elements.modalCancel.onclick = () => this.hideModal();
+        this.elements.modalClose.onclick = () => this.hideModal();
+        this.elements.modal.style.display = 'flex';
     }
 
     showSaveDialog() {

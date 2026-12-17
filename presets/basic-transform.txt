@@ -1,0 +1,16 @@
+# title: Crop + mirror
+# category: Basic
+# description: Cuts a 960x540 region out of the image and mirrors it left to right.
+# tags: filter
+# source: camera, video
+create Camera cam
+create Transform transform
+set transform left 160
+set transform top 90
+set transform width 960
+set transform height 540
+set transform mirrorAxis y
+create ImageDisplay out
+set out name "Crop + mirror"
+connect cam 0 transform 0
+connect transform 0 out 0

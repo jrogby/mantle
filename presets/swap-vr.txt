@@ -1,8 +1,9 @@
 # title: Swap VR180 / fisheye (one person)
-# category: Swap
-# description: Face swap on side-by-side VR video (equirect or fisheye, lens detected automatically). VRFaceUnwarp renders an upright view of the face from each eye, the face modules work on those views, VRFaceRewarp puts them back at full resolution on the GPU. Puts the face from media/source-face.jpg on the person in media/target-vr.mp4 (add your own files). Connect 'preview' of unwarp to a display to check the detected lens. Only swap faces of people who consented.
+# category: Face swap
+# description: Face swap on side-by-side VR video (equirect or fisheye, lens detected automatically). VRFaceUnwarp renders an upright view of the face from each eye, the face modules work on those views, VRFaceRewarp puts them back at full resolution on the GPU. Puts the face from media/training/source-face.jpg on the person in media/target-vr-71933.mp4 (add your own files). Connect 'preview' of unwarp to a display to check the detected lens. Only swap faces of people who consented.
+# tags: face-swap, face-restore, face-mask, vr
 create Video vid
-set vid filename media/target-vr.mp4
+set vid filename media/target-vr-71933.mp4
 set vid loop 1
 set vid proxy 1920
 create FaceDetector vrfaces
@@ -22,7 +23,7 @@ set mask display original
 set mask template arcface_128
 create FaceSwap swap
 set swap source image
-set swap source_image media/source-face.jpg
+set swap source_image media/training/source-face.jpg
 create FaceRestore restore
 set restore preset gpen_256
 create VRFaceRewarp rewarp

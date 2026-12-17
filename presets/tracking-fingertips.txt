@@ -1,6 +1,7 @@
 # title: Fingertips (camera)
 # category: Tracking
 # description: Skin threshold → fingertip finder → tracker → TUIO.
+# tags: hands
 create Camera cam
 create ColorRange thresh
 set thresh space ycrcb

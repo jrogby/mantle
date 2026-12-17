@@ -15,5 +15,5 @@
 - Never format or lint `contrib/`.
 
 ## Presets
-- Flat `presets/<topic>-<name>.txt` (basic, tracking, face, fx, swap, bench, record) with `# title:`, `# category:`, `# description:` headers.
+- Flat `presets/<topic>-<name>.txt` (basic, tracking, face, fx, swap, bench, record) with `# title:`, `# category:`, `# description:`, `# tags:` headers (tags: list in `tests/integration/test_presets.py`); `# source: camera, video` if the single source can be either.
 - Test pipelines go in `tests/fixtures/`. Tests: `./run.sh test`.

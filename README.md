@@ -55,8 +55,8 @@ pass its input straight through.
   module.
 - Modules are grouped by task, the module list can be folded away, and file
   properties can be typed, dropped from Finder or picked in a file browser.
-- Presets have categories you can filter on in the preset dialog. Ten save
-  slots keep your own pipelines.
+- The preset dialog filters on category and tags, and loads most presets with
+  the camera or a video. Ten save slots keep your own pipelines.
 - Video files get a transport bar: frame-exact seek and step, jump to a time,
   in/out points, and recording of just the in → out range
   ([gui/html/README.md](gui/html/README.md)).
@@ -210,8 +210,9 @@ Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 
 `presets/` holds ready-made pipelines, named by topic: `basic-`, `tracking-`,
 `face-`, `fx-`, `swap-`, `bench-` and `record-`. The first lines of a preset
-(`# title:`, `# category:`, `# description:`) are shown in the GUI. The file
-format is described in [docs/PIPELINE_CONFIG.md](docs/PIPELINE_CONFIG.md).
+(`# title:`, `# category:`, `# description:`, `# tags:`) are shown in the GUI.
+`# source: camera, video` lets the GUI load the preset with a camera or with
+`media/target-1080p.mp4`. The file format is described in [docs/PIPELINE_CONFIG.md](docs/PIPELINE_CONFIG.md).
 
 ---
 

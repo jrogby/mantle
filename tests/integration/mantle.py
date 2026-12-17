@@ -139,12 +139,13 @@ def headless(text: str, out_dir: Path, tuio_port: int = 9) -> str:
         elif t[0] == "set":
             if t[1] in displays or (created.get(t[1]) == "Camera" and t[2] == "index"):
                 continue
-            if created.get(t[1]) == "VideoWriter" and t[2] == "filename":
+            if created.get(t[1]) == "VideoWriter" and t[2] in ("filename", "record"):
                 continue
         result.append(line)
     for mid, kind in created.items():
         if kind == "VideoWriter":
             result.append(f"set {mid} filename {out_dir / mid}.mp4")
+            result.append(f"set {mid} record true")
         if kind in ("Tuio", "Tuio2"):
             result.append(f"set {mid} port {tuio_port}")
     return "\n".join(result) + "\n"

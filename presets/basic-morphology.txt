@@ -1,6 +1,8 @@
 # title: Threshold + erode/dilate
-# category: Basic filters
+# category: Basic
 # description: Binary threshold cleaned up with erosion then dilation (morphological opening).
+# tags: filter
+# source: camera, video
 create Camera cam
 create ColorSpace gray
 set gray to gray

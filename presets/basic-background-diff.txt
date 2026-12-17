@@ -1,6 +1,8 @@
 # title: Background difference
-# category: Basic filters
+# category: Basic
 # description: Camera minus a learned background image.
+# tags: filter
+# source: camera, video
 create Camera camera
 create BackgroundSubtract bgsub
 set bgsub toggle true

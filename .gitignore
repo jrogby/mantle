@@ -58,7 +58,7 @@ __pycache__/
 dist/
 
 # media/: only the shipped samples; your own clips and face images
-# (e.g. media/source-face.jpg for presets/swap-video.txt) stay local
+# (e.g. media/training/source-face.jpg for presets/swap-image.txt) stay local
 media/*
 !media/blob.avi
 !media/fidtest1.jpg

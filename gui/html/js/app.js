@@ -547,11 +547,11 @@ class MantleApp {
         }
     }
 
-    async loadPreset(name, title) {
+    async loadPreset(name, title, source = null) {
         try {
             const wasRunning = this.isRunning;
             if (wasRunning) await this.api.stopPipeline?.();
-            await this.api.loadPreset(name);
+            await this.api.loadPreset(name, source);
             await this.updateStatus();
             this.canvas.autoLayout?.();
             this.ui.showToast(`Loaded preset "${title || name}" - press Start to run`, 'success');

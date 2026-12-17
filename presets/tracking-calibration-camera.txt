@@ -1,6 +1,7 @@
 # title: Calibration (camera)
 # category: Tracking
 # description: Camera blob tracking with background subtraction, Calibration (3×3, calibrating) → TUIO.
+# tags: blobs
 create Camera cam
 
 create ColorSpace gray

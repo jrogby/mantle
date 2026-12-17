@@ -1,0 +1,20 @@
+# title: Face expression
+# category: Face edit
+# description: Changes the expression of a face (FaceEdit, LivePortrait): smile, eyebrows, eyes, mouth and head turn. FaceLandmarks adds the 68 points FaceEdit needs. The model takes about 1 s per face: the effect updates slowly while the video stays live. Turn on 'wait' for video files. Only edit faces of people who consented.
+# tags: face-edit
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+set faces max_faces 1
+create FaceLandmarks landmarks
+create FaceEdit edit
+set edit smile 0.6
+create ImageDisplay out
+set out name "Face expression"
+connect cam 0 faces 0
+connect faces 2 landmarks 0
+connect faces 1 landmarks 1
+connect landmarks 0 edit 0
+connect landmarks 1 edit 1
+connect edit 0 out 0

@@ -1,6 +1,7 @@
 # title: Blob finder
 # category: Tracking
 # description: Highpass + threshold, then outline bright blobs.
+# tags: blobs
 create Camera cam
 create ColorSpace gray
 set gray to gray

@@ -1,6 +1,7 @@
 # title: Calibration (video)
 # category: Tracking
 # description: Blob tracking from media/blob.avi with a 3×3 BlobCalibration module.
+# tags: blobs
 create Video video
 set video filename media/blob.avi
 create ColorSpace gray

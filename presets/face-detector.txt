@@ -1,6 +1,8 @@
-# title: Face detector (YuNet)
+# title: Face detector
 # category: Face detection
-# description: Fast CNN face detection with IDs and 5 landmarks (eyes, nose, mouth corners) for every face.
+# description: Fast CNN face detection with IDs and 5 landmarks (eyes, nose, mouth corners) for every face. Set 'detector' to scrfd_640 (about 7 ms on CoreML) for small, turned and partly hidden faces.
+# tags: face-detect
+# source: camera, video
 create Camera cam
 create FaceDetector faces
 create ImageDisplay out

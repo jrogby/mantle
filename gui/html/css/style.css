@@ -972,8 +972,58 @@ body {
     color: white;
 }
 
+.preset-category:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.preset-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+}
+
+.preset-tag {
+    background: none;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.8em;
+    cursor: pointer;
+}
+
+.preset-tag:hover {
+    background: var(--bg-hover);
+}
+
+.preset-tag.active {
+    border-color: var(--primary-color);
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.preset-item-tags {
+    font-size: 0.75em;
+    opacity: 0.6;
+    margin-top: 0.2rem;
+}
+
+.preset-source {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.preset-source-note {
+    color: var(--text-secondary);
+    font-size: 0.85em;
+}
+
 .preset-list {
-    max-height: 60vh;
+    max-height: 38vh;
     overflow-y: auto;
 }
 
