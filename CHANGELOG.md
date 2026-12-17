@@ -51,6 +51,26 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - GUI: preset categories, module groups, file picker; presets 31–51 (restore, swap, bench, record).
 - Fixes: crash on stop, Dock icon, window and preview bugs; ONNX models out of git, download script.
 
-## 2025-10-21 – 2025-11-01
-- Revival of the old Movid code base: first iteration (contrib clean-up, removed MSVC and
-  WOscLib, Python integration tests with uv).
+## 2026-12-01 (one large commit after the remake)
+- Eye and face tracking: EyeTracker (Haar), EyeTracker2 (MediaPipe iris landmarks), FaceDetector
+  (YuNet, bundled with its MIT licence), MultiPersonTracker, shared FaceTrackerBase / FaceUtils.
+- Face effects on FaceFxBase: LaserEyes, ThermalScan, NeonGaze, FunhouseMirror, AsciiMirror,
+  Disguise, GazeShooter (game), ParticleMirror.
+- Port to OpenCV 5: Calibration (cv::Subdiv2D), FiducialFinder, FingerTipFinder and
+  HuObjectFinder working again; WindowSize helper for macOS.
+- Presets: camera 01–30 (basics, blobs, eye trackers, face detector, face mask, detector
+  comparison, all effects).
+- Web GUI: port types and colours in the graph editor, larger canvas and properties panel rework.
+
+## 2025-11-01
+- Test suite set up: Python integration tests (API, tracking pipeline), C++ unit tests, GUI test page.
+
+## 2025-10-31 — First iteration of the remake
+- Core moved from the OpenCV C API (IplImage) to `cv::Mat`; ImageFilterModule and the filter
+  modules rewritten.
+- New web GUI (graph editor on canvas, properties panel, REST API client) replacing the Flash GUI.
+- TUIO 2 output module, TUIO / OSC fixes; old MSVC projects and WOscLib removed.
+
+## 2025-10-21 — Start of the remake
+- Imported the original Movid code base (pipeline, modules, Flash/jQuery GUI, presets) as the
+  starting point.
