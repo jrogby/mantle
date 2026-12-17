@@ -1,6 +1,6 @@
 # title: Face age
 # category: Face edit
-# description: Makes the face look older or younger (FaceAge, FRAN). Set 'age' to the person's real age and 'target_age' to the wanted one. The model takes about 0.5 s per face: the effect updates a few times per second while the video stays live. Turn on 'wait' for video files. Only edit faces of people who consented.
+# description: Makes the face look older or younger (FaceAge, FRAN). Set 'age' to the person's real age and 'target_age' to the wanted one. The model takes about 0.5 s per face: the effect updates a few times per second while the video stays live. Turn on 'every_frame' for video files. Only edit faces of people who consented.
 # tags: face-edit
 # source: camera, video
 create Camera cam

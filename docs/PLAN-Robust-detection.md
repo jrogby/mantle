@@ -26,9 +26,9 @@ Build order (1–6 done 2026-12-11):
 3. ✅ `HeadPose` (HFHPE hgnetv2 default, vitt / 6DRepNet360 selectable): `head_yaw/pitch/roll`, κ,
    `pose_weight` fade; FaceSwap/FaceRestore/FaceAge/FaceEdit scale their blend by it.
 4. ✅ `FaceAge` (FRAN): age + target age, worker thread (~0.45 s/face, CoreML fp16), difference mode.
-5. ✅ `FaceEdit` (LivePortrait): FaceFusion's sliders, worker thread (~1.1 s/face: generator's 3-D
-   warp runs on the CPU).
+5. ✅ `FaceEdit` (LivePortrait): FaceFusion's sliders, worker thread. Its 3-D convolutions ran on the CPU (~1.1 s/face);
+   `scripts/optimize-liveportrait.py` rewrites them as 2-D ones: ~0.15 s/face, same result. Live, frames in
+   between get the latest change (optical flow + detail) applied to their own pixels.
 6. ✅ Presets `face-edit`, `tracking-head-pose-camera`; VR swap presets per eye + heads.
 7. Later: stereo-triangulated HRFFA points for VR near tier (metric pose + distance), SegFace export,
-   faster LivePortrait (generator split so the warp is not the only CPU part; or a smaller generator),
    age estimation for FaceAge.

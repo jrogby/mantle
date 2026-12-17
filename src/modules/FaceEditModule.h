@@ -11,8 +11,8 @@ namespace mantle {
 
 /*
  * FaceEdit: changes expressions (smile, eyebrows, gaze, mouth, eye/lip
- * opening) and head rotation with LivePortrait. ~1 s per face, so it runs on
- * a worker thread. See FaceEditModule.cpp.
+ * opening) and head rotation with LivePortrait, on a worker thread. Between
+ * model runs the latest change is applied to each frame. See FaceEditModule.cpp.
  */
 class FaceEditModule : public FaceFxBase {
  public:
@@ -42,9 +42,17 @@ class FaceEditModule : public FaceFxBase {
     Edit edit;
     cv::Point2f shape[5];  // landmarks in aligned space (0..1)
     long frame = 0;
+    bool live = false;  // the change is needed too
+  };
+  // an edit as a change of the face it was made from, to apply to later frames
+  struct Change {
+    cv::Mat before;  // 256 x 256 gray: the face the edit was made from
+    cv::Mat flow;    // 256 x 256 CV_32FC2: where each pixel comes from (offset in 512 px)
+    cv::Mat detail;  // 512 x 512 CV_32FC3: what moving pixels cannot give (teeth, eyelids, shading)
   };
   struct Result {
-    cv::Mat face;  // edited 512 x 512 BGR
+    cv::Mat face;   // edited 512 x 512 BGR
+    Change change;  // live: what the edit did to the face
     Edit edit;
     cv::Point2f shape[5];
     long done = 0;
@@ -56,6 +64,9 @@ class FaceEditModule : public FaceFxBase {
   void workerLoop();
   bool loadModels();                 // worker thread
   cv::Mat generate(const Job &job);  // worker thread
+  static Change findChange(const cv::Mat &before, const cv::Mat &after);
+  static Change follow(const Change &change, const cv::Mat &crop);
+  static cv::Mat applyChange(const cv::Mat &crop, const Change &change, double motion, double detail);
 
   enum { FEATURE, MOTION, STITCHER, EYE, LIP, GENERATOR, NMODELS };
   OnnxModel nets[NMODELS];
@@ -68,6 +79,7 @@ class FaceEditModule : public FaceFxBase {
   bool quit = false, has_job = false;
   Job job;
   std::map<int, Result> results;
+  std::map<int, Change> shown_change;  // render(): glides from one result to the next
   double last_ms = 0;
 
   long frame_no = 0;

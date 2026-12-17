@@ -306,6 +306,8 @@ bool Pipeline::parseLines(std::istream &f) {
         value = (a == std::string::npos) ? "" : value.substr(a, b - a + 1);
         if(value.size() >= 2 && value[0] == '"' && value[value.size() - 1] == '"') value = value.substr(1, value.size() - 2);
       }
+      // FaceAge and FaceEdit: 'every_frame' used to be 'wait'
+      if(tokens[2] == "wait" && module1->getProperties().count("wait") == 0) tokens[2] = "every_frame";
       module1->property(tokens[2]).set(value);
 
       if(module1->haveError()) PIPELINE_PARSE_ERROR("module error:" << module1->getLastError());

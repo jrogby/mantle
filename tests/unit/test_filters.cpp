@@ -5,6 +5,7 @@
 #include "Factory.h"
 #include "Module.h"
 #include "OpenCVCompat.h"
+#include "Pipeline.h"
 #include "Property.h"
 #include "test.h"
 
@@ -94,6 +95,16 @@ TEST(transform_crops_then_flips) {
   CHECK(same(filter("Transform", {}, gray({1, 2, 3, 4})), gray({1, 2, 3, 4})));
   CHECK(same(filter("Transform", {{"left", "1"}, {"width", "2"}, {"mirrorAxis", "y"}}, gray({1, 2, 3, 4})), gray({3, 2})));
   CHECK(filter("Transform", {{"left", "99"}}, gray({1, 2})).total() == 1);  // outside: never empty
+}
+
+TEST(old_setting_names) {
+  Pipeline p;
+  CHECK(p.parseText("create FaceEdit edit\nset edit wait true\ncreate FaceAge age\nset age every_frame true\n"));
+  for(const char *id : {"edit", "age"}) {
+    CHECK(p.getModuleById(id)->property("every_frame").asBool());
+    CHECK(p.getModuleById(id)->getProperties().count("wait") == 0);
+  }
+  p.clear();
 }
 
 TEST(old_module_names) {

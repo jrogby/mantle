@@ -22,6 +22,9 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Preset tags (`# tags:`) with a filter in the GUI; most presets load with the camera or media/target-1080p.mp4.
 - GpuTransform `preset`: rotate, mirror, one half (VR eye), zoom.
 - Fix: Apple super resolution failed on videos whose scaled height is not a multiple of 4.
+- FaceEdit ~8x faster (1.1 s -> ~0.15 s per face): LivePortrait rewritten for CoreML by
+  `scripts/optimize-liveportrait.py` (run by download-models.sh). Live, the edit follows the face at full frame rate.
+- FaceEdit, FaceAge: setting `wait` is now `every_frame` (old files still load).
 - Blob modules renamed: BlobTrackerGreedy, BlobTrackerMunkres, BlobCalibration, BlobJustify (old names still load).
 - Fixes: BlobJustify output could not be connected, `/pipeline/gui` could stop the program, blank preview for
   videos decoded by OpenCV, bad connections refused by the API, setting limits with decimals.

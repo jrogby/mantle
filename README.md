@@ -96,7 +96,7 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 | `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)                  |
 | `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)                             |
 | `FaceAge`            | Makes faces older or younger (FRAN, ~0.5 s per face, beside the video)                 |
-| `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~1 s per face)                    |
+| `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~0.15 s per face, beside the video) |
 
 ### Upscaling
 

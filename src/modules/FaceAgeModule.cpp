@@ -11,9 +11,9 @@
  * direction = [age, target_age] / 100, warp back and blend with a feathered
  * square. FRAN is heavy (~0.5 s per face on the GPU with fp16), so it runs on
  * a worker thread:
- *   - live input ('wait' off): faces are aged in turn; each frame pastes the
+ *   - live input ('every_frame' off): faces are aged in turn; each frame pastes the
  *     latest result of its face, re-warped to where the face is now;
- *   - 'wait' on (video files, recording): every frame waits for the model.
+ *   - 'every_frame' on (video files, recording): every frame waits for the model.
  * 'apply' = difference adds (aged - original) to the current face, so the
  * live mouth and eyes stay; 'face' pastes the aged face itself.
  *
@@ -30,7 +30,7 @@ namespace mantle {
 MODULE_DECLARE(FaceAge, "native",
                "Makes faces older or younger (FRAN re-aging network). Set the person's age and the target age. Connect FaceDetector "
                "'source' and 'faces' (or FaceLandmarks / HeadPose 'faces'). The model is slow (~0.5 s per face): live, the aged look "
-               "updates a few times per second; turn on 'wait' for video files and recordings.");
+               "updates a few times per second; turn on 'every_frame' for video files and recordings.");
 
 static void fa_model_changed(Property *property, void *userdata) { static_cast<FaceAgeModule *>(userdata)->requestModelReload(); }
 
@@ -67,17 +67,17 @@ FaceAgeModule::FaceAgeModule() : FaceFxBase() {
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
   this->properties["feather"] = new Property(0.12, "Soft edge of the pasted face square, as a fraction of its size");
-  this->properties["wait"] = new Property(false,
-                                          "Wait for the model on every frame: for video files and recordings (each frame then takes "
-                                          "~0.5 s per face). Off = live: frames keep flowing and each face's aged look updates when "
-                                          "the model gets to it");
+  this->properties["every_frame"] = new Property(false,
+                                                 "Wait for the model on every frame: for video files and recordings (each frame then takes "
+                                                 "~0.5 s per face). Off = live: frames keep flowing and each face's aged look updates when "
+                                                 "the model gets to it");
   this->properties["max_faces"] = new Property(1, "Age at most this many faces (largest first). Speed: each face runs the model");
   this->properties["max_faces"]->setMin(1);
   this->properties["max_faces"]->setMax(8);
   this->properties["min_face"] = new Property(48, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
   this->setPropertyGroup("Model", {"backend", "model", "model_info"});
-  this->setPropertyGroup("Age", {"age", "target_age", "apply", "keep_live", "blend", "feather", "wait"});
+  this->setPropertyGroup("Age", {"age", "target_age", "apply", "keep_live", "blend", "feather", "every_frame"});
   this->setPropertyShowIf("apply=difference", {"keep_live"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->addDebugProperties();
@@ -207,7 +207,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
   this->frame_no++;
   const int N = FRAN_SIZE;
   double blend = this->property("blend").asDouble();
-  bool wait = this->property("wait").asBool(), diff = this->property("apply").asString() == "difference";
+  bool every = this->property("every_frame").asBool(), diff = this->property("apply").asString() == "difference";
   bool keep_live = this->property("keep_live").asBool();
   float dir[2] = {(float)std::min(1.0, std::max(0.0, this->property("age").asDouble() / 100)),
                   (float)std::min(1.0, std::max(0.0, this->property("target_age").asDouble() / 100))};
@@ -231,7 +231,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
     Result &r = this->results[p.id];
     r.seen = (int)this->frame_no;
     bool stale = r.aged.empty() || r.dir[0] != dir[0] || r.dir[1] != dir[1];
-    if(wait) {
+    if(every) {
       // run this face now and wait for it
       this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
       this->job.id = p.id;
@@ -247,7 +247,7 @@ void FaceAgeModule::render(cv::Mat &frame, const std::vector<Person> &people, do
       pending++;
     }
   }
-  if(!wait && !this->has_job && !order.empty()) {
+  if(!every && !this->has_job && !order.empty()) {
     // live: hand the worker the face whose result is oldest (or missing / out of date)
     int best = -1;
     long best_done = 0;

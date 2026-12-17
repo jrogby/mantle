@@ -17,24 +17,34 @@
  *   eye/lip retargeting, then the stitcher;
  *   generator(volume, source, target) -> 512 px face, pasted back with a
  *   feathered square.
- * The generator takes ~1 s per face (M3 Max, its 3-D warp runs on the CPU), so
- * the models run on a worker thread like FaceAge: live input shows each
- * face's latest result (faded out while the face has moved on), 'wait' makes
- * every frame wait (video files, recording).
+ * The models are rewritten for CoreML by scripts/optimize-liveportrait.py
+ * (~0.13 s per face on an M3 Max GPU; the originals, used when the rewritten
+ * files are missing, take ~1.1 s as their 3-D convolutions run on the CPU).
+ *
+ * They run on a worker thread. Live, a result is a few frames old, and pasting
+ * an old face would freeze mouth and eyes. So the edit is kept as a change:
+ * an optical flow from the face before to the face after the edit, and the
+ * detail the flow cannot explain (teeth, eyelids). Every frame gets the latest
+ * change applied to its own pixels. 'every_frame' runs the models for each
+ * frame instead and pastes their result (video files, recording).
  */
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <future>
+#include <opencv2/video.hpp>
 #include "FaceEditModule.h"
 #include "../Log.h"
+#include "../Utils.h"
 
 namespace mantle {
 
 MODULE_DECLARE(FaceEdit, "native",
                "Changes facial expressions and head rotation (LivePortrait): smile, eyebrows, gaze, mouth, eye and lip opening. "
-               "Connect FaceDetector 'source' and FaceLandmarks 'faces' (68 points for eye/lip opening). Slow (~1 s per face): live, "
-               "the edited face updates about once a second; turn on 'wait' for video files and recordings.");
+               "Connect FaceDetector 'source' and FaceLandmarks 'faces' (68 points for eye/lip opening). The models take ~0.13 s per "
+               "face; live, frames in between follow the latest result. Turn on 'every_frame' for video files and recordings.");
 
 static void fe_model_changed(Property *property, void *userdata) { static_cast<FaceEditModule *>(userdata)->requestModelReload(); }
 
@@ -229,7 +239,7 @@ static cv::Mat kpMat(Kp &k) {
 FaceEditModule::FaceEditModule() : FaceFxBase() {
   MODULE_INIT();
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with edited faces (3-channel BGR)");
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
+  this->properties["backend"] = new Property("coreml_gpu", OnnxModel::backendHelp());
   this->properties["backend"]->setChoices(OnnxModel::backendChoices());
   this->properties["backend"]->addCallback(fe_model_changed, this);
   this->properties["model_info"] = new Property("", "Loaded models: engine and load time");
@@ -244,10 +254,10 @@ FaceEditModule::FaceEditModule() : FaceFxBase() {
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
   this->properties["feather"] = new Property(0.15, "Soft edge of the pasted square, as a fraction of its size");
-  this->properties["wait"] = new Property(false,
-                                          "Wait for the models on every frame: for video files and recordings (~1 s per face and "
-                                          "frame). Off = live: frames keep flowing and each face's edit updates when the models "
-                                          "get to it");
+  this->properties["every_frame"] =
+      new Property(false,
+                   "Run the models on every frame, for video files and recordings: exact, ~0.13 s per face and frame. Off = live: full "
+                   "frame rate, the edit follows the face between model runs");
   this->properties["max_faces"] = new Property(1, "Edit at most this many faces (largest first). Speed: each face runs the models");
   this->properties["max_faces"]->setMin(1);
   this->properties["max_faces"]->setMax(8);
@@ -257,7 +267,7 @@ FaceEditModule::FaceEditModule() : FaceFxBase() {
   this->setPropertyGroup("Expression",
                          {"smile", "grim", "pout", "purse", "mouth_x", "mouth_y", "eyebrow", "gaze_x", "gaze_y", "eye_open", "lip_open"});
   this->setPropertyGroup("Head", {"head_pitch", "head_yaw", "head_roll"});
-  this->setPropertyGroup("Paste", {"blend", "feather", "wait"});
+  this->setPropertyGroup("Paste", {"blend", "feather", "every_frame"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->addDebugProperties();
 }
@@ -269,6 +279,7 @@ void FaceEditModule::stop() {
   FaceFxBase::stop();
   std::lock_guard<std::mutex> g(this->wm);
   this->results.clear();
+  this->shown_change.clear();
 }
 
 void FaceEditModule::startWorker() {
@@ -291,17 +302,30 @@ bool FaceEditModule::loadModels() {
   this->reload = false;
   std::string backend = this->property("backend").asString(), info;
   int64 t0 = cv::getTickCount();
+  bool fast = true;
   for(int i = 0; i < NMODELS; i++) {
-    if(!this->nets[i].load(MODEL_FILES[i], backend)) {
-      this->setError(std::string("Unable to load ") + MODEL_FILES[i] +
-                     " (scripts/download-models.sh liveportrait): " + this->nets[i].error());
+    std::string file = MODEL_FILES[i];
+    if(i == FEATURE || i == GENERATOR) {
+      std::string rewritten = file.substr(0, file.size() - 5) + "_fast.onnx";
+      if(std::filesystem::exists(Utils::resolvePath(rewritten)))
+        file = rewritten;
+      else
+        fast = false;
+    }
+    // CoreML needs 10-40 s to load the motion extractor, the CPU runs it in 30 ms
+    // (beside the feature extractor); the small nets take no time anywhere
+    bool gpu = i == FEATURE || i == GENERATOR || (backend.rfind("coreml", 0) != 0 && backend != "auto");
+    if(!this->nets[i].load(file, gpu ? backend : "ort_cpu")) {
+      this->setError("Unable to load " + file + " (scripts/download-models.sh liveportrait): " + this->nets[i].error());
       this->nets[GENERATOR].release();
       return false;
     }
   }
+  if(!fast) LOGM(MANTLE_WARNING, "original LivePortrait models, ~8x slower: run uv run scripts/optimize-liveportrait.py");
   std::string eng = this->nets[GENERATOR].engine();
   this->property("model_info")
-      .setInfo("LivePortrait, 6 models, " + eng + ", loaded in " + std::to_string((int)std::lround(msSince(t0))) + " ms");
+      .setInfo(std::string("LivePortrait, 6 models") + (fast ? "" : " (slow originals, see scripts/optimize-liveportrait.py)") + ", " +
+               eng + ", loaded in " + std::to_string((int)std::lround(msSince(t0))) + " ms");
   std::lock_guard<std::mutex> g(this->wm);
   this->engine_name = eng;
   this->results.clear();
@@ -316,8 +340,10 @@ cv::Mat FaceEditModule::generate(const Job &j) {
   cv::Mat small;
   cv::resize(j.crop, small, cv::Size(256, 256), 0, 0, cv::INTER_AREA);
   cv::Mat blob = cv::dnn::blobFromImage(small, 1.0 / 255, small.size(), cv::Scalar(), true, false, CV_32F);
-  cv::Mat volume = this->nets[FEATURE].run({std::make_pair(std::string(), blob)});
+  std::future<cv::Mat> features =
+      std::async(std::launch::async, [&] { return this->nets[FEATURE].run({std::make_pair(std::string(), blob)}); });
   std::map<std::string, cv::Mat> m = this->nets[MOTION].runAll({std::make_pair(std::string(), blob)});
+  cv::Mat volume = features.get();
   double pitch = first(m, "pitch"), yaw = first(m, "yaw"), roll = first(m, "roll"), scale = first(m, "scale");
   float t[3];
   std::memcpy(t, m["translation"].ptr<float>(), sizeof(t));
@@ -375,6 +401,74 @@ cv::Mat FaceEditModule::generate(const Job &j) {
   return face;
 }
 
+static cv::Mat gray256(const cv::Mat &bgr) {
+  cv::Mat g, s;
+  cv::cvtColor(bgr, g, cv::COLOR_BGR2GRAY);
+  cv::resize(g, s, cv::Size(256, 256), 0, 0, cv::INTER_AREA);
+  return s;
+}
+
+// the image with its pixels moved by the flow (offsets in pixels of a 512 px face)
+static cv::Mat moved(const cv::Mat &crop, const cv::Mat &flow, double amount) {
+  cv::Mat map, out;
+  cv::resize(flow, map, crop.size(), 0, 0, cv::INTER_LINEAR);
+  amount *= crop.cols / 512.0;
+  for(int y = 0; y < map.rows; y++) {
+    cv::Vec2f *m = map.ptr<cv::Vec2f>(y);
+    for(int x = 0; x < map.cols; x++) m[x] = cv::Vec2f(x + m[x][0] * (float)amount, y + m[x][1] * (float)amount);
+  }
+  cv::remap(crop, out, map, cv::noArray(), cv::INTER_LINEAR, cv::BORDER_REPLICATE);
+  return out;
+}
+
+// where each pixel of a is in b
+static cv::Mat flowBetween(const cv::Mat &a, const cv::Mat &b, int preset, double smooth) {
+  cv::Mat flow;
+  cv::DISOpticalFlow::create(preset)->calc(a, b, flow);
+  flow *= 512.0 / a.cols;
+  cv::GaussianBlur(flow, flow, cv::Size(), smooth);
+  return flow;
+}
+
+FaceEditModule::Change FaceEditModule::findChange(const cv::Mat &before, const cv::Mat &after) {
+  Change c;
+  c.before = gray256(before);
+  c.flow = flowBetween(gray256(after), c.before, cv::DISOpticalFlow::PRESET_MEDIUM, 3);
+
+  // The generator's picture is softer than the camera's: only clear differences
+  // count as detail, or every live frame would get that softness.
+  cv::Mat a, b, size;
+  after.convertTo(a, CV_32F);
+  moved(before, c.flow, 1).convertTo(b, CV_32F);
+  c.detail = a - b;
+  cv::GaussianBlur(c.detail, c.detail, cv::Size(), 1);
+  cv::Mat ch[3];
+  cv::split(cv::abs(c.detail), ch);
+  size = cv::max(ch[0], cv::max(ch[1], ch[2]));
+  cv::GaussianBlur(size, size, cv::Size(), 4);
+  size = cv::min(cv::max((size - 6) / 12, 0), 1);
+  cv::merge(std::vector<cv::Mat>(3, size), b);
+  c.detail = c.detail.mul(b);
+  return c;
+}
+
+// The change where the face is now: the head may have turned and the mouth moved
+// since, which aligning by landmarks (shift, scale, roll) does not cover.
+FaceEditModule::Change FaceEditModule::follow(const Change &change, const cv::Mat &crop) {
+  cv::Mat to_before = flowBetween(gray256(crop), change.before, cv::DISOpticalFlow::PRESET_FAST, 4);
+  Change c;
+  c.flow = moved(change.flow, to_before, 1);
+  c.detail = moved(change.detail, to_before, 1);
+  return c;
+}
+
+cv::Mat FaceEditModule::applyChange(const cv::Mat &crop, const Change &change, double motion, double detail) {
+  cv::Mat out = moved(crop, change.flow, motion);
+  if(detail > 0.01) cv::scaleAdd(change.detail, detail, cv::Mat_<cv::Vec3f>(out), out);
+  out.convertTo(out, CV_8U);
+  return out;
+}
+
 void FaceEditModule::workerLoop() {
   std::unique_lock<std::mutex> lk(this->wm);
   while(true) {
@@ -384,8 +478,10 @@ void FaceEditModule::workerLoop() {
     lk.unlock();
     int64 t0 = cv::getTickCount();
     cv::Mat face;
+    Change change;
     try {
       face = this->generate(j);
+      if(j.live && !face.empty()) change = findChange(j.crop, face);
     } catch(std::exception &e) {
       LOGM(MANTLE_ERROR, "LivePortrait failed: " << e.what());
       this->setError(std::string("LivePortrait failed: ") + e.what());
@@ -396,6 +492,7 @@ void FaceEditModule::workerLoop() {
     if(!face.empty()) {
       Result &r = this->results[j.id];
       r.face = face;
+      r.change = change;
       r.edit = j.edit;
       for(int k = 0; k < 5; k++) r.shape[k] = j.shape[k];
       r.done = j.frame;
@@ -411,7 +508,7 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
   this->frame_no++;
   const int N = 512;
   double blend = this->property("blend").asDouble();
-  bool wait = this->property("wait").asBool();
+  bool every = this->property("every_frame").asBool();
   Edit edit;
   bool any = false;
   for(int i = 0; i < 14; i++) {
@@ -450,6 +547,7 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     this->job.edit = edit;
     alignedShape(*order[i], Ms[i], N, this->job.shape);
     this->job.frame = this->frame_no;
+    this->job.live = !every;
     this->has_job = true;
     this->wcv.notify_all();
   };
@@ -457,7 +555,7 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     if(crops[i].empty()) continue;
     Result &r = this->results[order[i]->id];
     r.seen = (int)this->frame_no;
-    if(wait) {
+    if(every) {
       this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
       submit(i);
       this->wcv.wait(lk, [this] { return !this->has_job || this->quit; });
@@ -465,7 +563,7 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
       pending++;
     }
   }
-  if(!wait && !this->has_job) {
+  if(!every && !this->has_job) {
     // live: the face whose result is oldest (or missing / for other slider values)
     int best = -1;
     long best_done = 0;
@@ -492,6 +590,8 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     else
       ++it;
   }
+  for(auto it = this->shown_change.begin(); it != this->shown_change.end();)
+    it = this->results.count(it->first) ? std::next(it) : this->shown_change.erase(it);
   double ms = this->last_ms;
   this->shown = (int)paste.size();
   this->pending = pending;
@@ -501,18 +601,33 @@ void FaceEditModule::render(cv::Mat &frame, const std::vector<Person> &people, d
     size_t i = paste[k].first;
     const Result &r = paste[k].second;
     const Person &p = *order[i];
-    // a result from another pose or expression no longer fits: fade it out until the models catch up
+    cv::Mat face = r.face;
     double fade = 1;
     if(r.done != this->frame_no) {
+      if(r.change.flow.empty()) continue;  // from before 'every_frame' was turned off
+      // the detail belongs to the expression it was made from, the motion also fits others
       cv::Point2f now[5];
       alignedShape(p, Ms[i], N, now);
       double d = 0;
       for(int q = 0; q < 5; q++) d += cv::norm(now[q] - r.shape[q]) / 5;
-      double x = std::min(1.0, std::max(0.0, (d - 0.008) / (0.025 - 0.008)));
-      fade = 1 - x * x * (3 - 2 * x);
-      if(fade <= 0.01) continue;
+      auto fadeOut = [d](double from, double to) {
+        double x = std::min(1.0, std::max(0.0, (d - from) / (to - from)));
+        return 1 - x * x * (3 - 2 * x);
+      };
+      fade = fadeOut(0.06, 0.15);
+      // glide to a new result within ~0.1 s instead of jumping
+      Change now_change = follow(r.change, crops[i]);
+      Change &c = this->shown_change[p.id];
+      if(c.flow.empty()) {
+        c = now_change;
+      } else {
+        double step = 1 - std::exp(-dt / 0.06);
+        cv::addWeighted(c.flow, 1 - step, now_change.flow, step, 0, c.flow);
+        cv::addWeighted(c.detail, 1 - step, now_change.detail, step, 0, c.detail);
+      }
+      face = applyChange(crops[i], c, fade, fadeOut(0.04, 0.1));
     }
-    pasteAligned(frame, r.face, Ms[i], paste_mask, blend * p.pose_weight * fade);
+    pasteAligned(frame, face, Ms[i], paste_mask, blend * p.pose_weight * (r.done == this->frame_no ? 1 : std::min(1.0, fade * 4)));
     if(this->debugOn())
       this->debugFace(p, Ms[i], N, r.done == this->frame_no ? DEBUG_RAN : DEBUG_REUSED,
                       "edited " + std::to_string((int)std::lround(ms)) + " ms, " + std::to_string(this->frame_no - r.done) + " frames old");

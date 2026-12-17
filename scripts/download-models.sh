@@ -103,6 +103,17 @@ echo "$MODELS" | while read -r NAME SIZE URL; do
     mv "$NAME.part" "$NAME"
 done
 
+# FaceEdit: the same models rewritten for CoreML, about 8x faster
+NAME=face_edit_liveportrait_generator.onnx
+# shellcheck disable=SC2086
+if wanted $FILTER && [ -f "$NAME" ] && [ ! -f "${NAME%.onnx}_fast.onnx" ]; then
+    if command -v uv >/dev/null && [ -f "$here/optimize-liveportrait.py" ]; then
+        uv run "$here/optimize-liveportrait.py" "$dest"
+    else
+        echo "note: FaceEdit is ~8x faster after: uv run $here/optimize-liveportrait.py $dest (needs uv)"
+    fi
+fi
+
 if [ ! -f face_mask_occluder.onnx ] && wanted $FILTER; then
     echo "note: face_mask_occluder.onnx (FaceMask 'occluder' mode) has no public"
     echo "      download; copy it into data/models by hand."
