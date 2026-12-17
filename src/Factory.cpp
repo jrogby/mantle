@@ -60,6 +60,7 @@ void Factory::init() {
   REGISTER_MODULE(EyeTracker2);
   REGISTER_MODULE(FaceDetector);
   REGISTER_MODULE(FaceLandmarks);
+  REGISTER_MODULE(FaceMesh);
   REGISTER_MODULE(FiducialFinder);
   REGISTER_MODULE(FingerTipFinder);
   REGISTER_MODULE(HeadPose);

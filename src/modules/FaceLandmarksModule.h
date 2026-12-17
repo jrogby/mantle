@@ -1,9 +1,8 @@
 #pragma once
 
-#include <map>
-#include <vector>
 #include "FaceAnalysisBase.h"
 #include "OnnxModel.h"
+#include "PointSmoother.h"
 
 namespace mantle {
 
@@ -27,13 +26,7 @@ class FaceLandmarksModule : public FaceAnalysisBase {
   bool model_loaded = false;
   int net_size = 256;
 
-  // One-Euro smoothing per face ID
-  struct Track {
-    std::vector<cv::Point2f> pts;
-    float speed = 0;
-    long last = 0;
-  };
-  std::map<int, Track> tracks;
+  PointSmoother<cv::Point2f> smoother;
   long frame_no = 0;
   int64 last_tick = 0;
   int filled = 0, refined = 0;

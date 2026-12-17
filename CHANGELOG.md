@@ -25,6 +25,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - FaceEdit ~8x faster (1.1 s -> ~0.15 s per face): LivePortrait rewritten for CoreML by
   `scripts/optimize-liveportrait.py` (run by download-models.sh). Live, the edit follows the face at full frame rate.
 - FaceEdit `preset`: 13 ready-made expressions (big_grin, sad, angry, surprised, kiss, duck_face, crazy...).
+- FaceMesh: 478-point 3-D face mesh with irises (MediaPipe, ~2 ms per face on the CPU), drawn as wireframe, contours,
+  points or shaded mask; points go on as `mesh478`. Presets face-mesh, fx-mesh-mask.
 - FaceAge: ~5x faster (0.47 → 0.1 s per face), model in one pass instead of nine (`scripts/optimize-face-age.py`), `quality` =
   fast / full / original; live, the aging follows the face instead of fading out when it moves.
 - FaceEdit, FaceAge: setting `wait` is now `every_frame` (old files still load).

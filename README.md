@@ -88,6 +88,7 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 |----------------------|----------------------------------------------------------------------------------------|
 | `FaceDetector`       | Face detection (YuNet / SCRFD) with landmarks and IDs; per-eye VR tiles, head detector |
 | `FaceLandmarks`      | 68 landmarks from the head crop (HRFFA), robust at extreme angles                      |
+| `FaceMesh`           | 478-point 3-D face mesh with irises (MediaPipe, ~2 ms): wireframe, contours, shaded mask |
 | `HeadPose`           | Full-range head yaw/pitch/roll (HFHPE); fades face effects at hard angles              |
 | `EyeTracker`         | Eyes, irises and gaze direction of one person                                          |
 | `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)                     |

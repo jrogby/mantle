@@ -73,7 +73,7 @@ FaceLandmarksModule::~FaceLandmarksModule() {}
 
 void FaceLandmarksModule::stop() {
   FaceAnalysisBase::stop();
-  this->tracks.clear();
+  this->smoother.clear();
   this->last_tick = 0;
 }
 
@@ -181,28 +181,7 @@ void FaceLandmarksModule::analyze(const cv::Mat &frame, DataGenericList &faces, 
                            (float)(IT.at<double>(1, 0) * x + IT.at<double>(1, 1) * y + IT.at<double>(1, 2)));
       if(vp) vis[k] = (int)(std::max_element(vp + 3 * k, vp + 3 * k + 3) - (vp + 3 * k));
     }
-    // One-Euro per face ID: speed in face widths per second
-    int id = (int)num(c, "id", -1);
-    if(id >= 0 && sm > 0) {
-      Track &t = this->tracks[id];
-      cv::Rect fb = cv::boundingRect(pts);
-      float width = std::max(8.f, (float)fb.width);
-      if(t.pts.size() != 68 || this->frame_no - t.last > 2) {
-        t.pts = pts;
-        t.speed = 0;
-      } else {
-        auto alpha = [dt](double cutoff) { return 1.0 / (1.0 + 1.0 / (2 * CV_PI * cutoff * dt)); };
-        double move = 0;
-        for(int k = 0; k < 68; k++) move += cv::norm(pts[k] - t.pts[k]);
-        double speed = move / 68 / width / dt;
-        t.speed = (float)(t.speed + alpha(1.0) * (speed - t.speed));
-        double cutoff = 4.0 * (1 - sm) + 0.15 * sm + 25.0 * t.speed;
-        float a = (float)alpha(cutoff);
-        for(int k = 0; k < 68; k++) t.pts[k] += (pts[k] - t.pts[k]) * a;
-      }
-      t.last = this->frame_no;
-      pts = t.pts;
-    }
+    if(sm > 0) this->smoother.apply((int)num(c, "id", -1), pts, (float)cv::boundingRect(pts).width, sm, dt, this->frame_no);
 
     int nv = 0;  // visible nose (27-35) and mouth (48-67) points
     for(int k = 27; k < 36; k++) nv += vis[k] == 2;
@@ -249,9 +228,7 @@ void FaceLandmarksModule::analyze(const cv::Mat &frame, DataGenericList &faces, 
       }
     }
   }
-  // forget faces not seen for a while
-  for(auto it = this->tracks.begin(); it != this->tracks.end();)
-    it = this->frame_no - it->second.last > 60 ? this->tracks.erase(it) : std::next(it);
+  this->smoother.forget(this->frame_no);
 }
 
 }  // namespace mantle

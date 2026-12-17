@@ -58,6 +58,7 @@ libmantle_src = [
   'src/modules/FaceFxBase.cpp',
   'src/modules/FaceAnalysisBase.cpp',
   'src/modules/FaceLandmarksModule.cpp',
+  'src/modules/FaceMeshModule.cpp',
   'src/modules/HeadPoseModule.cpp',
   'src/modules/LaserEyesModule.cpp',
   'src/modules/ThermalScanModule.cpp',
