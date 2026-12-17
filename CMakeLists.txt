@@ -146,12 +146,6 @@ set(DAEMON_SOURCES
     src/mantle.cpp
 )
 
-# Platform-specific sources
-if(WIN32)
-    list(APPEND DAEMON_SOURCES contrib/XgetOpt/XgetOpt.cxx)
-    add_definitions(-DWIN32)
-endif()
-
 # Build libmantle library
 add_library(libmantle STATIC ${LIBMANTLE_SOURCES})
 target_link_libraries(libmantle ${OpenCV_LIBS} ${CMAKE_THREAD_LIBS_INIT} ${LIBLO_LIBRARIES}
@@ -163,11 +157,6 @@ target_link_directories(libmantle PUBLIC ${LIBLO_LIBRARY_DIRS})
 add_executable(mantle ${DAEMON_SOURCES})
 target_link_libraries(mantle libmantle "-framework Cocoa" "-framework VideoToolbox" ${OpenCV_LIBS} ${CJSON_LIBRARIES} ${LIBEVENT_LIBRARIES})
 target_link_directories(mantle PRIVATE ${CJSON_LIBRARY_DIRS} ${LIBEVENT_LIBRARY_DIRS})
-
-# Platform-specific linking
-if(WIN32)
-    target_link_libraries(mantle ws2_32 user32)
-endif()
 
 # Installation rules
 install(TARGETS mantle DESTINATION bin)

@@ -1,10 +1,6 @@
 #include "Utils.h"
 
-#ifdef _WIN32
-#include <windows.h>
-#else  // _WIN32
 #include <sys/time.h>
-#endif  // _WIN32
 
 #include <limits.h>
 #include <mach-o/dyld.h>
@@ -98,13 +94,9 @@ std::vector<std::string> Utils::tokenize(const std::string &str, const std::stri
 }
 
 double Utils::time() {
-#ifdef _WIN32
-  return ((double)GetTickCount()) / 1000000.;
-#else   // _WIN32
   struct timeval tv{};
   gettimeofday(&tv, nullptr);
   return ((double)tv.tv_sec) + ((double)tv.tv_usec) / 1000000.;
-#endif  // _WIN32
 }
 
 bool Utils::inList(const std::string &pattern, const std::string &str, const std::string &delimiters) {

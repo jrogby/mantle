@@ -1,7 +1,7 @@
 
 
 //
-// Basic abstraction of thread/semaphore for WIN32 and Posix
+// Basic abstraction of thread/semaphore
 //
 
 #include "Thread.h"

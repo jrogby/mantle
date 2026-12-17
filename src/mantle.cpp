@@ -1,26 +1,15 @@
 #include <stdio.h>
 
-#ifdef WIN32
-#include <Ws2tcpip.h>
-#include <Wspiapi.h>
-#include <winsock2.h>
-#include <windows.h>
-#include <Xgetopt.h>
-
-#else
 #include <getopt.h>
-#endif
 
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/queue.h>
 #include <signal.h>
 
-#ifndef WIN32
 #include <sys/socket.h>
 #include <unistd.h>
 #include <netdb.h>
-#endif
 
 #include <iostream>
 #include <sstream>
@@ -84,16 +73,6 @@ static std::string config_pidfile = "/var/run/mantle.pid";
 static struct evhttp *server = nullptr;
 namespace mantle {
 int g_config_delay = 5;
-}
-
-char *strsep(char **stringp, const char *delim) {
-  char *s = *stringp;
-  char *e = nullptr;
-  if(!s) return nullptr;
-  e = strpbrk(s, delim);
-  if(e) *e++ = '\0';
-  *stringp = e;
-  return s;
 }
 
 class otStreamModule : public Module {
@@ -1659,19 +1638,13 @@ void describe(const char *name) {
 
 int parse_options(int *argc, char ***argv) {
   int ch = 0;
-#ifndef WIN32
   static struct option options[] = {{"info", 1, nullptr, 'i'},    {"pipeline", 1, nullptr, 'l'}, {"syslog", 0, nullptr, 's'},
                                     {"detach", 0, nullptr, 'd'},  {"pidfile", 1, nullptr, 'p'},  {"guidir", 1, nullptr, 'g'},
                                     {"no_http", 0, nullptr, 'n'}, {"test", 0, nullptr, 't'},     {"port", 1, nullptr, 'P'},
                                     {"help", 0, nullptr, 'h'},    {nullptr, 0, nullptr, 0}};
-#endif
   while(1) {
     int option_index = 0;
-#ifndef WIN32
     ch = getopt_long(*argc, *argv, "hp:g:l:sdni:tP:", options, &option_index);
-#else
-    ch = getopt(*argc, *argv, "hp:g:l:sdni:tP:");
-#endif
     if(ch == -1) break;
     switch(ch) {
       case 's':
@@ -1730,9 +1703,7 @@ int main(int argc, char **argv) {
 #endif
 
   // initialize all signals
-#ifndef _WIN32
   signal(SIGPIPE, SIG_IGN);
-#endif
   signal(SIGTERM, signal_term);
   signal(SIGINT, signal_term);
 
@@ -1790,12 +1761,7 @@ int main(int argc, char **argv) {
         perror("HTTP server");
         LOG(MANTLE_ERROR, "unable to open socket for 127.0.0.1:" << config_port << "... retry in 3s");
 
-#ifdef WIN32
-        Sleep(3);
-#endif
-#ifndef WIN32
         sleep(3);
-#endif
 
         // Ctrl+C / SIGTERM while waiting for the port: give up
         if(want_quit) goto exit_standard;
