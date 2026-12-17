@@ -79,14 +79,14 @@ cv::Mat gpuSharedMat(int rows, int cols, int type) {
 static const char *kKernels = R"(
 #include <metal_stdlib>
 using namespace metal;
-struct Params { uint w, h, stride, taps; float kr, kgu, kgv, kb; float4 m0, m1; };
+struct Params { uint w, h, stride, taps; float kr, kgu, kgv, kb; float4 range; float4 m0, m1; };
 constant bool IN_NV12 [[function_constant(0)]];
 
 static float3 fetch(texture2d<float> t0, texture2d<float> t1, float2 uv, constant Params &p) {
   constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
-  if(IN_NV12) {
-    float y = (t0.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
-    float2 c = (t1.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
+  if(IN_NV12) {  // NV12 or x420: range = Y offset, Y scale, CbCr offset, CbCr scale
+    float y = (t0.sample(s, uv).r - p.range.x) * p.range.y;
+    float2 c = (t1.sample(s, uv).rg - p.range.z) * p.range.w;
     return float3(y + p.kr * c.y, y + p.kgu * c.x + p.kgv * c.y, y + p.kb * c.x);
   }
   return t0.sample(s, uv).rgb;  // BGRA texture: .rgb is RGB
@@ -116,7 +116,7 @@ kernel void to_bgr(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[tex
 
 // full-resolution composite: full frame where the mask is 0, the processed
 // proxy (packed BGR buffer, bilinear) where it is 1
-struct CParams { uint w, h, pw, ph, pstride, mw, mh, mstride; float kr, kgu, kgv, kb; };
+struct CParams { uint w, h, pw, ph, pstride, mw, mh, mstride; float kr, kgu, kgv, kb, yo, ys, co, cs; };
 constant bool C_NV12 [[function_constant(1)]];
 
 static float3 bgrAt(device const uchar *b, uint stride, int x, int y) {
@@ -132,8 +132,8 @@ kernel void composite(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[
   constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
   float3 base;
   if(C_NV12) {
-    float y = (t0.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
-    float2 c = (t1.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
+    float y = (t0.sample(s, uv).r - p.yo) * p.ys;
+    float2 c = (t1.sample(s, uv).rg - p.co) * p.cs;
     base = float3(y + p.kr * c.y, y + p.kgu * c.x + p.kgv * c.y, y + p.kb * c.x);
   } else
     base = t0.sample(s, uv).rgb;
@@ -164,6 +164,7 @@ kernel void to_bgra(texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[te
 struct Params {
   uint32_t w, h, stride, taps;
   float kr, kgu, kgv, kb;
+  float range[4];
   float m0[4], m1[4];
 };
 
@@ -268,6 +269,30 @@ void coefficients(CVPixelBufferRef pb, Params &p) {
   if(m) CFRelease(m);
 }
 
+// how the kernels read a pixel buffer: NV12 (8-bit) or x420 (10-bit in the
+// high bits of 16), both video range, or BGRA
+bool sourceFormat(CVPixelBufferRef pb, GpuSource &s) {
+  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
+  if(fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) {
+    s.yuv = true, s.f0 = MTLPixelFormatR8Unorm, s.f1 = MTLPixelFormatRG8Unorm;
+    s.range[0] = 16.0f / 255, s.range[1] = 255.0f / 219, s.range[2] = 128.0f / 255, s.range[3] = 255.0f / 224;
+    return true;
+  }
+  if(fmt == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange) {
+    // unorm value = code * 64 / 65535
+    const float q = 64.0f / 65535;
+    s.yuv = true, s.f0 = MTLPixelFormatR16Unorm, s.f1 = MTLPixelFormatRG16Unorm;
+    s.range[0] = 64 * q, s.range[1] = 1 / (876 * q), s.range[2] = 512 * q, s.range[3] = 1 / (896 * q);
+    return true;
+  }
+  if(fmt == kCVPixelFormatType_32BGRA) {
+    s.yuv = false, s.f0 = s.f1 = MTLPixelFormatBGRA8Unorm;
+    s.range[0] = 0, s.range[1] = 1, s.range[2] = 0, s.range[3] = 1;
+    return true;
+  }
+  return false;
+}
+
 CVMetalTextureRef planeTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat fmt) {
   CVMetalTextureRef t = nullptr;
   bool planar = CVPixelBufferIsPlanar(pb);
@@ -281,13 +306,14 @@ CVMetalTextureRef planeTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat
 bool renderInto(CVPixelBufferRef pb, const float m[6], int ow, int oh, cv::Mat *out_mat, CVPixelBufferRef out_pb) {
   Gpu &g = gpu();
   if(!g.ok) return false;
-  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
-  bool nv12 = fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
-  if(!nv12 && fmt != kCVPixelFormatType_32BGRA) {
-    LOG(MANTLE_ERROR, "Frame: unsupported pixel format (NV12 video range or BGRA only)");
+  GpuSource src;
+  if(!sourceFormat(pb, src)) {
+    LOG(MANTLE_ERROR, "Frame: unsupported pixel format (NV12, x420 video range or BGRA only)");
     return false;
   }
+  bool nv12 = src.yuv;
   Params p = {};
+  for(int i = 0; i < 4; i++) p.range[i] = src.range[i];
   p.w = ow, p.h = oh, p.stride = out_mat ? (uint32_t)out_mat->step[0] : 0;
   // source pixels per output pixel -> taps of the box filter
   double iw = CVPixelBufferGetWidth(pb), ih = CVPixelBufferGetHeight(pb);
@@ -300,8 +326,8 @@ bool renderInto(CVPixelBufferRef pb, const float m[6], int ow, int oh, cv::Mat *
   bool ok = false;
   @autoreleasepool {
     std::lock_guard<std::mutex> lk(g.mtx);
-    CVMetalTextureRef t0 = planeTexture(pb, 0, nv12 ? MTLPixelFormatR8Unorm : MTLPixelFormatBGRA8Unorm);
-    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, MTLPixelFormatRG8Unorm) : nullptr;
+    CVMetalTextureRef t0 = planeTexture(pb, 0, src.f0);
+    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, src.f1) : nullptr;
     CVMetalTextureRef to = out_pb ? planeTexture(out_pb, 0, MTLPixelFormatBGRA8Unorm) : nullptr;
     id<MTLBuffer> buf = nil;
     if(out_mat)
@@ -342,6 +368,7 @@ id<MTLDevice> gpuDevice() { return gpu().device; }
 id<MTLCommandQueue> gpuQueue() { return gpu().queue; }
 std::mutex &gpuMutex() { return gpu().mtx; }
 CVMetalTextureRef gpuPlaneTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat fmt) { return planeTexture(pb, plane, fmt); }
+bool gpuSourceFormat(CVPixelBufferRef pb, GpuSource &s) { return sourceFormat(pb, s); }
 CVPixelBufferRef gpuNewBGRA(int w, int h) { return gpu().newBGRA(w, h); }
 void gpuYuvCoefficients(CVPixelBufferRef pb, float k[4]) {
   Params p = {};
@@ -394,9 +421,9 @@ FramePtr compositeProxy(const FramePtr &full, const cv::Mat &proxy_bgr, const cv
   Gpu &g = gpu();
   if(!g.ok || !full || proxy_bgr.empty() || proxy_bgr.type() != CV_8UC3 || mask.empty() || mask.type() != CV_8UC1) return nullptr;
   CVPixelBufferRef pb = (CVPixelBufferRef)full->pixelBuffer();
-  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
-  bool nv12 = fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
-  if(!nv12 && fmt != kCVPixelFormatType_32BGRA) return nullptr;
+  GpuSource src;
+  if(!sourceFormat(pb, src)) return nullptr;
+  bool nv12 = src.yuv;
   int w = full->width(), h = full->height();
   cv::Mat proc = proxy_bgr.isContinuous() ? proxy_bgr : proxy_bgr.clone();
   cv::Mat msk = mask.isContinuous() ? mask : mask.clone();
@@ -404,7 +431,7 @@ FramePtr compositeProxy(const FramePtr &full, const cv::Mat &proxy_bgr, const cv
   if(nv12) coefficients(pb, cp);
   struct CParams {
     uint32_t w, h, pw, ph, pstride, mw, mh, mstride;
-    float kr, kgu, kgv, kb;
+    float kr, kgu, kgv, kb, yo, ys, co, cs;
   } p = {(uint32_t)w,
          (uint32_t)h,
          (uint32_t)proc.cols,
@@ -416,14 +443,18 @@ FramePtr compositeProxy(const FramePtr &full, const cv::Mat &proxy_bgr, const cv
          cp.kr,
          cp.kgu,
          cp.kgv,
-         cp.kb};
+         cp.kb,
+         src.range[0],
+         src.range[1],
+         src.range[2],
+         src.range[3]};
   FramePtr result;
   @autoreleasepool {
     std::lock_guard<std::mutex> lk(g.mtx);
     CVPixelBufferRef out = g.newBGRA(w, h);
     if(out == nullptr) return nullptr;
-    CVMetalTextureRef t0 = planeTexture(pb, 0, nv12 ? MTLPixelFormatR8Unorm : MTLPixelFormatBGRA8Unorm);
-    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, MTLPixelFormatRG8Unorm) : nullptr;
+    CVMetalTextureRef t0 = planeTexture(pb, 0, src.f0);
+    CVMetalTextureRef t1 = nv12 ? planeTexture(pb, 1, src.f1) : nullptr;
     CVMetalTextureRef to = planeTexture(out, 0, MTLPixelFormatBGRA8Unorm);
     // proxy-size inputs are copied into GPU buffers (a few MB)
     id<MTLBuffer> pbuf = [g.device newBufferWithBytes:proc.data length:proc.step[0] * proc.rows options:MTLResourceStorageModeShared];

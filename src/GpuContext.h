@@ -18,6 +18,16 @@ bool gpuAvailable();
 id<MTLDevice> gpuDevice();
 id<MTLCommandQueue> gpuQueue();
 std::mutex &gpuMutex();
+// How GPU code reads a frame's pixel buffer: yuv = NV12 (8-bit) or x420
+// (10-bit), both video range: plane 0 Y (f0), plane 1 CbCr (f1), normalized
+// as (Y - range[0]) * range[1] and (CbCr - range[2]) * range[3]; else BGRA
+// (f0). False for other pixel formats.
+struct GpuSource {
+  bool yuv = false;
+  MTLPixelFormat f0 = MTLPixelFormatInvalid, f1 = MTLPixelFormatInvalid;
+  float range[4] = {0, 1, 0, 1};
+};
+bool gpuSourceFormat(CVPixelBufferRef pb, GpuSource &s);
 // Metal texture of one plane of a pixel buffer (release with CFRelease); gpuMutex held
 CVMetalTextureRef gpuPlaneTexture(CVPixelBufferRef pb, size_t plane, MTLPixelFormat fmt);
 // new BGRA IOSurface pixel buffer from a pool (release with CVPixelBufferRelease); gpuMutex held

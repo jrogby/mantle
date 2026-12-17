@@ -60,12 +60,42 @@ bool VtDecoder::open(const std::string &path) {
     CGSize sz = t.naturalSize;
     this->w = (int)sz.width;
     this->h = (int)sz.height;
+    this->probeRange();
     if(!this->startReader()) {
       this->close();
       return false;
     }
   }
   return true;
+}
+
+void VtDecoder::probeRange() {
+  this->hdr_src = false;
+  this->range_name = "SDR";
+  NSArray *fds = this->impl->track.formatDescriptions;
+  if(fds.count == 0) return;
+  CMFormatDescriptionRef fd = (CMFormatDescriptionRef)fds[0];
+  CFTypeRef tf = CMFormatDescriptionGetExtension(fd, kCMFormatDescriptionExtension_TransferFunction);
+  bool pq = tf && CFEqual(tf, kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ);
+  bool hlg = tf && CFEqual(tf, kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG);
+  // Dolby Vision: its own codec type, or a dvcC / dvvC box next to an HEVC base layer
+  FourCharCode sub = CMFormatDescriptionGetMediaSubType(fd);
+  bool dv = sub == 'dvh1' || sub == 'dvhe' || sub == 'dva1' || sub == 'dvav';
+  CFDictionaryRef atoms =
+      (CFDictionaryRef)CMFormatDescriptionGetExtension(fd, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms);
+  if(atoms && (CFDictionaryContainsKey(atoms, CFSTR("dvcC")) || CFDictionaryContainsKey(atoms, CFSTR("dvvC")))) dv = true;
+  bool hdr_char = false;
+  if(@available(macOS 11.0, *)) hdr_char = [this->impl->track hasMediaCharacteristic:AVMediaCharacteristicContainsHDRVideo];
+  this->hdr_src = pq || hlg || dv || hdr_char;
+  if(dv)
+    this->range_name = pq ? "Dolby Vision (PQ)" : hlg ? "Dolby Vision (HLG)" : "Dolby Vision";
+  else if(pq)
+    this->range_name = "HDR10 (PQ)";
+  else if(hlg)
+    this->range_name = "HLG";
+  else if(this->hdr_src)
+    this->range_name = "HDR";
+  this->ten_bit = this->hdr_src && this->hdr_mode == Hdr::KEEP;
 }
 
 bool VtDecoder::startReader(double from) {
@@ -78,16 +108,25 @@ bool VtDecoder::startReader(double from) {
     return false;
   }
   if(from > 0) im->reader.timeRange = CMTimeRangeMake(CMTimeMakeWithSeconds(from, 90000), kCMTimePositiveInfinity);
-  // NV12 (the decoder's native format: fastest), IOSurface-backed for Metal
-  NSDictionary *settings = @{
-    (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+  // NV12 (the decoder's native format: fastest), IOSurface-backed for Metal;
+  // x420 (10-bit) to keep HDR. HDR -> SDR: asking for BT.709 colour makes
+  // AVFoundation tone map (the conversion QuickTime Player uses)
+  NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary:@{
+    (id)kCVPixelBufferPixelFormatTypeKey :
+        @(this->ten_bit ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
     (id)kCVPixelBufferIOSurfacePropertiesKey : @{},
     (id)kCVPixelBufferMetalCompatibilityKey : @YES,
-  };
+  }];
+  if(this->hdr_src && this->hdr_mode == Hdr::SDR)
+    settings[AVVideoColorPropertiesKey] = @{
+      AVVideoColorPrimariesKey : AVVideoColorPrimaries_ITU_R_709_2,
+      AVVideoTransferFunctionKey : AVVideoTransferFunction_ITU_R_709_2,
+      AVVideoYCbCrMatrixKey : AVVideoYCbCrMatrix_ITU_R_709_2,
+    };
   im->output = [[AVAssetReaderTrackOutput alloc] initWithTrack:im->track outputSettings:settings];
   im->output.alwaysCopiesSampleData = false;
   if(![im->reader canAddOutput:im->output]) {
-    this->err = "the video track cannot be decoded to NV12";
+    this->err = this->ten_bit ? "the video track cannot be decoded to 10-bit x420" : "the video track cannot be decoded to NV12";
     return false;
   }
   [im->reader addOutput:im->output];

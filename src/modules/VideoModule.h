@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <mutex>
 #include <string>
 #include "../Module.h"
 #include "OpenCVCompat.h"
@@ -74,8 +75,10 @@ class VideoModule : public Module {
   double next_due;   // real-time playback: time the next frame is due
   std::atomic<double> src_fps{0};
   std::string playing;
-  cv::Mat frame;       // must outlive update(): the stream holds a pointer to it
-  FramePtr frame_out;  // pushed on fstream (the stream holds a pointer to it)
+  std::mutex info_mtx;
+  std::string range_info;  // source dynamic range for the status line (info_mtx)
+  cv::Mat frame;           // must outlive update(): the stream holds a pointer to it
+  FramePtr frame_out;      // pushed on fstream (the stream holds a pointer to it)
   FramePtr held_frame;
   cv::Mat held;  // last frame read, re-pushed while paused
   long held_gen = -1;

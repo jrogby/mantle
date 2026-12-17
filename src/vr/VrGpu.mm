@@ -23,15 +23,15 @@ using namespace metal;
 // 3 flat: a = tan(hfov/2), b = tan(vfov/2); 1 fisheye, 2 equisolid: a = fov/2 (rad)
 struct GLens { int proj; float a, b, cx, cy, rx, ry, ex, ey, ew, eh; };
 struct GCrop { float r[9]; float tan_half; int eye, cell_x, cell_y, cell, taps, bx0, by0, bx1, by1; };
-struct UParams { uint aw, ah, astride, ncrops, fw, fh; float k[4]; GLens lens[2]; GCrop crops[8]; };
-struct RParams { uint fw, fh, aw, ah, astride, wstride, ncrops, wscale; float k[4]; GLens lens[2]; GCrop crops[8]; };
+struct UParams { uint aw, ah, astride, ncrops, fw, fh; float k[8]; GLens lens[2]; GCrop crops[8]; };
+struct RParams { uint fw, fh, aw, ah, astride, wstride, ncrops, wscale; float k[8]; GLens lens[2]; GCrop crops[8]; };
 constant bool IN_NV12 [[function_constant(0)]];
 
 static float3 fetch(texture2d<float> t0, texture2d<float> t1, float2 uv, constant float *k) {
   constexpr sampler s(coord::normalized, filter::linear, address::clamp_to_edge);
-  if(IN_NV12) {
-    float y = (t0.sample(s, uv).r - 16.0 / 255.0) * (255.0 / 219.0);
-    float2 c = (t1.sample(s, uv).rg - 128.0 / 255.0) * (255.0 / 224.0);
+  if(IN_NV12) {  // k[4..7]: Y offset, Y scale, CbCr offset, CbCr scale (8 or 10 bit)
+    float y = (t0.sample(s, uv).r - k[4]) * k[5];
+    float2 c = (t1.sample(s, uv).rg - k[6]) * k[7];
     return float3(y + k[0] * c.y, y + k[1] * c.x + k[2] * c.y, y + k[3] * c.x);
   }
   return t0.sample(s, uv).rgb;
@@ -167,13 +167,13 @@ struct GCrop {
 static const int kMaxCrops = 8;
 struct UParams {
   uint32_t aw, ah, astride, ncrops, fw, fh;
-  float k[4];
+  float k[8];
   GLens lens[2];
   GCrop crops[kMaxCrops];
 };
 struct RParams {
   uint32_t fw, fh, aw, ah, astride, wstride, ncrops, wscale;
-  float k[4];
+  float k[8];
   GLens lens[2];
   GCrop crops[kMaxCrops];
 };
@@ -249,12 +249,20 @@ int fillCrops(const CropSet &s, GCrop *out) {
   return n;
 }
 
+// YCbCr coefficients and range of the frame into k[0..7]
+void frameCoefficients(CVPixelBufferRef pb, float k[8]) {
+  gpuYuvCoefficients(pb, k);
+  GpuSource src;
+  gpuSourceFormat(pb, src);
+  for(int i = 0; i < 4; i++) k[4 + i] = src.range[i];
+}
+
 bool frameTextures(CVPixelBufferRef pb, bool &nv12, CVMetalTextureRef &t0, CVMetalTextureRef &t1) {
-  OSType fmt = CVPixelBufferGetPixelFormatType(pb);
-  nv12 = fmt == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
-  if(!nv12 && fmt != kCVPixelFormatType_32BGRA) return false;
-  t0 = gpuPlaneTexture(pb, 0, nv12 ? MTLPixelFormatR8Unorm : MTLPixelFormatBGRA8Unorm);
-  t1 = nv12 ? gpuPlaneTexture(pb, 1, MTLPixelFormatRG8Unorm) : nullptr;
+  GpuSource src;
+  if(!gpuSourceFormat(pb, src)) return false;
+  nv12 = src.yuv;
+  t0 = gpuPlaneTexture(pb, 0, src.f0);
+  t1 = nv12 ? gpuPlaneTexture(pb, 1, src.f1) : nullptr;
   return t0 != nullptr && (!nv12 || t1 != nullptr);
 }
 }  // namespace
@@ -269,7 +277,7 @@ cv::Mat gpuUnwarp(const CropSet &s) {
   for(int e = 0; e < 2; e++) fillLens(s.eyes[e < s.eye_count ? e : 0], p.lens[e]);
   p.ncrops = fillCrops(s, p.crops);
   CVPixelBufferRef pb = (CVPixelBufferRef)s.frame->pixelBuffer();
-  gpuYuvCoefficients(pb, p.k);
+  frameCoefficients(pb, p.k);
 
   bool ok = false;
   @autoreleasepool {
@@ -321,7 +329,7 @@ FramePtr gpuRewarp(const CropSet &s, const cv::Mat &atlas_in, const cv::Mat &wei
   for(int e = 0; e < 2; e++) fillLens(s.eyes[e < s.eye_count ? e : 0], p.lens[e]);
   p.ncrops = fillCrops(s, p.crops);
   CVPixelBufferRef pb = (CVPixelBufferRef)s.frame->pixelBuffer();
-  gpuYuvCoefficients(pb, p.k);
+  frameCoefficients(pb, p.k);
 
   FramePtr result;
   @autoreleasepool {

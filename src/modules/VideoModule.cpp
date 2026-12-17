@@ -35,10 +35,12 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
 
   // declare outputs
   this->declareOutput(0, &this->stream, new DataStreamInfo("video", "cv::Mat", "Video frames (3-channel BGR, 8-bit)"));
-  this->declareOutput(1, &this->fstream,
-                      new DataStreamInfo("frame", "Frame",
-                                         "Decoded frames in GPU memory (NV12, no copy; decoder = videotoolbox only). The 'video' "
-                                         "output is only converted when something is connected to it"));
+  this->declareOutput(
+      1, &this->fstream,
+      new DataStreamInfo(
+          "frame", "Frame",
+          "Decoded frames in GPU memory (NV12; 10-bit x420 with hdr = keep; no copy; decoder = videotoolbox only). The 'video' "
+          "output is only converted when something is connected to it"));
 
   // declare properties
   this->properties["filename"] = new Property("", "Path of the video file to play");
@@ -63,6 +65,13 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
                                              "on the GPU (8K capable, almost no CPU); opencv = FFmpeg software decoding on the CPU");
   this->properties["decoder"]->setChoices("videotoolbox;opencv");
   this->properties["decoder"]->addCallback(videoFileChanged, this);
+  this->properties["hdr"] = new Property("sdr",
+                                         "HDR sources (HDR10/PQ, HLG, Dolby Vision): sdr = macOS tone maps to SDR BT.709 while "
+                                         "decoding (as QuickTime Player shows it); keep = 10-bit frames with their HDR signal on the "
+                                         "'frame' output, for the ToneMap module (exposure, operators, presets); raw = 8-bit without "
+                                         "conversion (washed out). SDR sources are not affected. videotoolbox decoder only");
+  this->properties["hdr"]->setChoices("sdr;keep;raw");
+  this->properties["hdr"]->addCallback(videoFileChanged, this);
   this->properties["in_frame"] = new Property(0,
                                               "Range: first frame (1-based; 0 = from the start). A recording starts here; "
                                               "looping playback jumps back here");
@@ -97,13 +106,24 @@ bool VideoModule::openVideo() {
   }
 
   std::string path = Utils::resolvePath(filename);
+  {
+    std::lock_guard<std::mutex> lk(this->info_mtx);
+    this->range_info.clear();
+  }
   if(this->property("decoder").asString() == "videotoolbox") {
     VtDecoder *d = new VtDecoder();
+    std::string hdr = this->property("hdr").asString();
+    d->setHdr(hdr == "keep" ? VtDecoder::Hdr::KEEP : hdr == "raw" ? VtDecoder::Hdr::RAW : VtDecoder::Hdr::SDR);
     if(d->open(path)) {
       this->vt = d;
       this->numframes = d->frameCount();
       this->src_fps = d->fps();
-      LOGM(MANTLE_INFO, "hardware decoding " << d->width() << "x" << d->height() << " @ " << d->fps() << " fps");
+      {
+        std::lock_guard<std::mutex> lk(this->info_mtx);
+        this->range_info = d->dynamicRange();
+        if(d->isHdr()) this->range_info += d->tenBit() ? " 10-bit" : hdr == "raw" ? " raw" : " → SDR";
+      }
+      LOGM(MANTLE_INFO, "hardware decoding " << d->width() << "x" << d->height() << " @ " << d->fps() << " fps, " << d->dynamicRange());
     } else {
       LOGM(MANTLE_WARNING, "hardware decoder cannot play " << filename << " (" << d->error() << "): using OpenCV");
       delete d;
@@ -432,6 +452,8 @@ std::string VideoModule::statusText() {
     oss << "export · ";
   oss << "frame " << this->pos_frame;
   if(this->numframes > 0) oss << " / " << this->numframes;
+  std::lock_guard<std::mutex> lk(this->info_mtx);
+  if(!this->range_info.empty() && this->range_info != "SDR") oss << " · " << this->range_info;
   return oss.str();
 }
 
