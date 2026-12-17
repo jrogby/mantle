@@ -1,6 +1,6 @@
 # title: Face expression
 # category: Face edit
-# description: Changes the expression of a face (FaceEdit, LivePortrait): smile, eyebrows, eyes, mouth and head turn. FaceLandmarks adds the 68 points FaceEdit needs. The models take about 0.13 s per face; frames in between follow the latest result, so the video stays live. Turn on 'every_frame' for recordings. Only edit faces of people who consented.
+# description: Changes the expression of a face (FaceEdit, LivePortrait): smile, eyebrows, eyes, mouth and head turn. Ready-made ones in 'preset': big_grin, sad, angry, surprised, kiss, duck_face, sleepy, crazy... FaceLandmarks adds the 68 points FaceEdit needs. The models take about 0.13 s per face; frames in between follow the latest result, so the video stays live. Turn on 'every_frame' for recordings. Only edit faces of people who consented.
 # tags: face-edit
 # source: camera, video
 create Camera cam

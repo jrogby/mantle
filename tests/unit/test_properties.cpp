@@ -174,6 +174,17 @@ TEST(gpu_transform_preset_becomes_custom) {
   CHECK_EQ(m->property("rotate").asString(), std::string("90"));
 }
 
+TEST(face_edit_preset_becomes_custom) {
+  ModulePtr m = create("FaceEdit");
+  CHECK_EQ(m->property("preset").asString(), std::string("smile"));
+  m->property("preset").set("surprised");
+  CHECK_EQ(m->property("smile").asDouble(), 0.0);
+  CHECK_EQ(m->property("eye_open").asDouble(), 1.0);
+  m->property("smile").set(0.5);
+  CHECK_EQ(m->property("preset").asString(), std::string("custom"));
+  CHECK_EQ(m->property("eye_open").asDouble(), 1.0);
+}
+
 TEST(model_preset_sets_model_input) {
   ModulePtr m = create("FaceRestore");
   m->property("preset").set("gpen_256");

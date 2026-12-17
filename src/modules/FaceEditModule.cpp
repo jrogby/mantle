@@ -46,6 +46,8 @@ MODULE_DECLARE(FaceEdit, "native",
                "Connect FaceDetector 'source' and FaceLandmarks 'faces' (68 points for eye/lip opening). The models take ~0.13 s per "
                "face; live, frames in between follow the latest result. Turn on 'every_frame' for video files and recordings.");
 
+static void fe_preset(Property *, void *userdata) { static_cast<FaceEditModule *>(userdata)->applyPreset(); }
+static void fe_slider(Property *, void *userdata) { static_cast<FaceEditModule *>(userdata)->sliderChanged(); }
 static void fe_model_changed(Property *property, void *userdata) { static_cast<FaceEditModule *>(userdata)->requestModelReload(); }
 
 static const char *EDIT_NAMES[14] = {"smile",  "grim",   "pout",     "purse",    "mouth_x",    "mouth_y",  "eyebrow",
@@ -54,7 +56,7 @@ static const char *EDIT_HELP[14] = {
     "Smile (+) or frown (-)",
     "Grimace: bare teeth (+) or press the lips (-)",
     "Pout: push the lips out (+) or in (-)",
-    "Purse the lips (+) or stretch them (-)",
+    "Press the lips thin (+) or pucker them (-)",
     "Move the mouth left (-) or right (+)",
     "Move the mouth up (+) or down (-)",
     "Raise (+) or lower (-) the eyebrows",
@@ -67,6 +69,27 @@ static const char *EDIT_HELP[14] = {
     "Roll the head, up to 15 degrees",
 };
 enum { SMILE, GRIM, POUT, PURSE, MOUTH_X, MOUTH_Y, EYEBROW, GAZE_X, GAZE_Y, EYE_OPEN, LIP_OPEN, HEAD_PITCH, HEAD_YAW, HEAD_ROLL };
+
+// Ready-made expressions: all sliders, in the order of EDIT_NAMES
+static const struct Preset {
+  const char *name;
+  double v[14];
+} PRESETS[] = {
+    //            smile grim  pout  purse mouth_x/y   brow  gaze_x/y    eyes  lips  pitch yaw   roll
+    {"smile", {0.6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+    {"big_grin", {1, 0.2, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0}},
+    {"sad", {-1, 0, 0.3, 0, 0, -0.4, -0.5, 0, -0.5, -0.3, 0, -0.4, 0, 0}},
+    {"angry", {-0.6, 0.7, 0, 0, 0, 0, -1, 0, 0, -0.2, 0, -0.3, 0, 0}},
+    {"surprised", {0, 0, 0.3, 0, 0, 0, 1, 0, 0, 1, 0.8, 0.1, 0, 0}},
+    {"kiss", {0, 0, 0, -1, 0, 0, 0.3, 0, 0, -0.7, 0, 0, 0, 0.3}},
+    {"smirk", {0.5, 0, 0, 0, 0.8, 0.3, 0.3, 0.4, 0, -0.2, 0, 0, 0, 0.3}},
+    {"duck_face", {0.4, 0, 1, -1, 0, 0, 0.8, 0, 0, 0.3, 0, 0.3, 0, 0}},
+    {"sleepy", {-0.2, 0, 0, 0, 0, 0, 0.4, 0, -0.8, -0.9, 0, -0.5, 0, 0.5}},
+    {"eye_roll", {-0.4, 0, 0, 0, 0.3, 0, 0.5, 0.5, 1, 0.3, 0, 0.3, 0, 0.2}},
+    {"suspicious", {-0.3, 0, 0, 0.4, -0.4, 0, -0.7, -1, 0, -0.5, 0, 0, 0.1, 0}},
+    {"toothless", {0, 0, -1, 1, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0}},
+    {"crazy", {1, 1, 0, -1, 0, 0, 1, 0, 0, 1, 0.6, 0, 0, -0.6}},
+};
 
 static const char *MODEL_FILES[6] = {
     "data/models/face_edit_liveportrait_feature_extractor.onnx", "data/models/face_edit_liveportrait_motion_extractor.onnx",
@@ -244,12 +267,18 @@ FaceEditModule::FaceEditModule() : FaceFxBase() {
   this->properties["backend"]->addCallback(fe_model_changed, this);
   this->properties["model_info"] = new Property("", "Loaded models: engine and load time");
   this->properties["model_info"]->setReadOnly(true);
+  std::string names;
+  for(const Preset &p : PRESETS) names += std::string(p.name) + ";";
+  this->properties["preset"] = new Property("smile", "Ready-made expression, sets all sliders; custom = your own. Speed: no cost");
+  this->properties["preset"]->setChoices(names + "custom");
+  this->properties["preset"]->addCallback(fe_preset, this);
   for(int i = 0; i < 14; i++) {
     this->properties[EDIT_NAMES[i]] = new Property(0.0, std::string(EDIT_HELP[i]) + ", -1..1. Speed: no cost");
     this->properties[EDIT_NAMES[i]]->setMin(-1);
     this->properties[EDIT_NAMES[i]]->setMax(1);
   }
-  this->properties["smile"]->set(0.6);
+  this->applyPreset();
+  for(const char *name : EDIT_NAMES) this->properties[name]->addCallback(fe_slider, this);
   this->properties["blend"] = new Property(1.0, "Strength of the effect 0..1");
   this->properties["blend"]->setMin(0);
   this->properties["blend"]->setMax(1);
@@ -264,12 +293,36 @@ FaceEditModule::FaceEditModule() : FaceFxBase() {
   this->properties["min_face"] = new Property(48, "Skip faces narrower than this (px)");
   this->properties["min_face"]->setMin(0);
   this->setPropertyGroup("Model", {"backend", "model_info"});
-  this->setPropertyGroup("Expression",
-                         {"smile", "grim", "pout", "purse", "mouth_x", "mouth_y", "eyebrow", "gaze_x", "gaze_y", "eye_open", "lip_open"});
+  this->setPropertyGroup("Expression", {"preset", "smile", "grim", "pout", "purse", "mouth_x", "mouth_y", "eyebrow", "gaze_x", "gaze_y",
+                                        "eye_open", "lip_open"});
   this->setPropertyGroup("Head", {"head_pitch", "head_yaw", "head_roll"});
   this->setPropertyGroup("Paste", {"blend", "feather", "every_frame"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
   this->addDebugProperties();
+}
+
+void FaceEditModule::applyPreset() {
+  std::string name = this->property("preset").asString();
+  for(const Preset &p : PRESETS) {
+    if(name != p.name) continue;
+    this->applying = true;
+    for(int i = 0; i < 14; i++) this->property(EDIT_NAMES[i]).set(p.v[i]);
+    this->applying = false;
+  }
+}
+
+void FaceEditModule::sliderChanged() {
+  if(this->applying) return;
+  std::string name = this->property("preset").asString();
+  for(const Preset &p : PRESETS) {
+    if(name != p.name) continue;
+    // callbacks fire on every set (also restoring a slot): only a real change leaves the preset
+    for(int i = 0; i < 14; i++)
+      if(std::fabs(this->property(EDIT_NAMES[i]).asDouble() - p.v[i]) > 1e-6) {
+        this->property("preset").set("custom");
+        return;
+      }
+  }
 }
 
 FaceEditModule::~FaceEditModule() { this->stopWorker(); }

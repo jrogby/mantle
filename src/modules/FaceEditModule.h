@@ -22,6 +22,8 @@ class FaceEditModule : public FaceFxBase {
   virtual std::string statusText();
   virtual std::string infoText();
   void requestModelReload() { this->reload = true; }
+  void applyPreset();
+  void sliderChanged();
 
  protected:
   virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t);
@@ -82,6 +84,7 @@ class FaceEditModule : public FaceFxBase {
   std::map<int, Change> shown_change;  // render(): glides from one result to the next
   double last_ms = 0;
 
+  bool applying = false;  // a preset is setting the sliders
   long frame_no = 0;
   int shown = 0, pending = 0;
 
