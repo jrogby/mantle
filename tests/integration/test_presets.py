@@ -92,3 +92,8 @@ def test_bad_connection_is_refused():
         with Mantle("fixture-bad-connection", FIXTURES / "invalid-channel-blobtracker.txt"):
             pass
     assert "accepts <" in (LOG_DIR / "fixture-bad-connection.log").read_text()
+
+
+def test_pipeline_with_old_module_names(tmp_path):
+    """Frames pass through every module, also where a grayscale result was on output 1."""
+    run_headless("fixture-old-names", FIXTURES / "old-names.txt", tmp_path)

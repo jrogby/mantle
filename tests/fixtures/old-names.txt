@@ -1,0 +1,12 @@
+# A pipeline from before the filters were merged: old names, grayscale results on output 1
+pipeline create Image i
+pipeline set i filename media/fidtest1.jpg
+pipeline create GrayScale g
+pipeline create Smooth s
+pipeline set s filter blur_no_scale
+pipeline create EqualizeHist e
+pipeline create Erode m
+pipeline connect i 0 g 0
+pipeline connect g 0 s 0
+pipeline connect s 1 e 0
+pipeline connect e 1 m 0

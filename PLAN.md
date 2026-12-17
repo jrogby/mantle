@@ -12,15 +12,9 @@
 - Superres windows for some models get black borders - ask
 - Some superres models dont accept resolution of test video: Meridian_UHD4k5994_HDR_P3PQ-cut.mp4
 
-### 1. Clean up the code base
-Status: Done except the module merge (see item 2)
-- To decide: which simple modules to merge, and whether the marker, hand and TUIO modules also get the Blob prefix.
-
-
 ### 2. Categorize modules with base classes
 Status: Not started
 - Base classes by task (detection, face FX, filter, source, output) and by engine (CPU, GPU, ONNX).
-- Merge simple modules (Erode, Dilate, Blur...) into one module with an operation setting.
 - Feeds the UI (lists, icons) and the preset/module tags.
 
 

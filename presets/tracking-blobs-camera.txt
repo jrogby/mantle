@@ -2,8 +2,11 @@
 # category: Tracking
 # description: Highpass + threshold, then outline bright blobs.
 pipeline create Camera cam
-pipeline create GrayScale gray
-pipeline create Highpass hp
+pipeline create ColorSpace gray
+pipeline set gray to gray
+pipeline create Blur hp
+pipeline set hp filter highpass
+pipeline set hp size 2
 pipeline create Threshold thresh
 pipeline create BlobFinder blobs
 pipeline create ImageDisplay out

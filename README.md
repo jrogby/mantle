@@ -137,11 +137,11 @@ Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
 
 | Group                | Modules                                                                   |
 |----------------------|---------------------------------------------------------------------------|
-| Color and tone       | `GrayScale`, `Hsv`, `Invert`, `EqualizeHist`, `Amplify`                   |
-| Blur and edges       | `Smooth`, `Highpass`, `Canny`                                             |
-| Morphology           | `Erode`, `Dilate`, `DistanceTransform`                                    |
-| Threshold and masks  | `Threshold`, `YCrCbThreshold`, `BinaryMask`, `Mask`, `BackgroundSubtract` |
-| Geometry and combine | `MirrorImage`, `Roi`, `Combine`                                           |
+| Color and tone       | `ColorSpace`, `Levels`                                                    |
+| Blur and edges       | `Blur` (also high-pass), `Canny`                                          |
+| Morphology           | `Morphology` (erode, dilate, open, close), `DistanceTransform`            |
+| Threshold and masks  | `Threshold`, `ColorRange`, `Mask`, `BackgroundSubtract`                   |
+| Geometry and combine | `Transform` (crop, flip), `Combine`                                       |
 
 ### Blob and marker tracking (from Movid)
 

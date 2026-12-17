@@ -138,37 +138,4 @@ void ImageFilterModule::update() {
   }
 }
 
-//
-// ImageFilter that handle cv::Mat with different channel counts
-//
-ImageFilterModule8::ImageFilterModule8() : ImageFilterModule() {
-  this->output8 = new DataStream("cv::Mat");
-  this->setInputType(0, "cv::Mat");
-  this->declareOutput(
-      1, &this->output8,
-      new DataStreamInfo("image8", "cv::Mat", "Processed image when it is 1-channel grayscale (color results go to 'image')"));
-}
-
-ImageFilterModule8::~ImageFilterModule8() { delete this->output8; }
-
-void ImageFilterModule8::allocateBuffers() {
-  ImageFilterModule::allocateBuffers();
-  if(this->output_buffer == nullptr) return;
-
-  // if we are using a grayscale image (1 channel)
-  // move the data to another output port
-  if(this->output_buffer->channels() == 1)
-    this->output_dispatcher = this->output8;
-  else
-    this->output_dispatcher = this->output;
-}
-
-bool ImageFilterModule8::needBufferAllocation() {
-  cv::Mat* src = static_cast<cv::Mat*>(this->input->getData());
-  if(ImageFilterModule::needBufferAllocation()) return true;
-  if(src == nullptr || src->empty()) return false;
-  if(this->output_buffer->channels() != src->channels()) return true;
-  return false;
-}
-
 }  // namespace mantle

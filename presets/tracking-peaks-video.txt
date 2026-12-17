@@ -2,9 +2,11 @@
 # category: Tracking
 # description: Distance transform peaks in media/blob.avi.
 pipeline create Video video
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold thresh
-pipeline create Dilate dilate
+pipeline create Morphology dilate
+pipeline set dilate operation dilate
 pipeline create DistanceTransform dist
 pipeline create PeakFinder peaks
 pipeline create ImageDisplay win

@@ -3,11 +3,12 @@
 # description: Camera blob tracking with background subtraction, Calibration (3×3, calibrating) → TUIO.
 pipeline create Camera cam
 
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create BackgroundSubtract subtract
 pipeline create Threshold threshold
 pipeline set threshold threshold 20
-pipeline create Smooth smooth
+pipeline create Blur smooth
 pipeline set smooth size 3
 pipeline create BlobFinder blobs
 pipeline create BlobTrackerGreedy tracker
@@ -18,8 +19,8 @@ pipeline create Tuio tuio
 
 pipeline connect cam 0 gray 0
 pipeline connect gray 0 smooth 0
-pipeline connect smooth 1 subtract 0
-pipeline connect subtract 1 threshold 0
+pipeline connect smooth 0 subtract 0
+pipeline connect subtract 0 threshold 0
 pipeline connect threshold 0 blobs 0
 pipeline connect blobs 1 tracker 0
 pipeline connect threshold 0 win2 0

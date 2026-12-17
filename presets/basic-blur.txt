@@ -2,7 +2,7 @@
 # category: Basic filters
 # description: Smooth the camera image with a gaussian filter.
 pipeline create Camera cam
-pipeline create Smooth blur
+pipeline create Blur blur
 pipeline create ImageDisplay out
 pipeline connect cam 0 blur 0
 pipeline connect blur 0 out 0

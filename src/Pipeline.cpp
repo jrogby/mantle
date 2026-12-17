@@ -13,6 +13,7 @@
 #include <iterator>
 #include <valarray>
 #include <list>
+#include "modules/ImageFilterModule.h"
 #include "Pipeline.h"
 #include "Factory.h"
 #include "Log.h"
@@ -326,6 +327,9 @@ bool Pipeline::parseFile(const std::string &filename) {
 
         outidx = atoi(tokens[3].c_str());
         inidx = atoi(tokens[5].c_str());
+
+        // image filters used to have a second output for grayscale results
+        if(outidx == 1 && module1->getOutput(1) == nullptr && dynamic_cast<ImageFilterModule *>(module1) != nullptr) outidx = 0;
 
         module2->setInput(module1->getOutput(outidx), inidx);
 

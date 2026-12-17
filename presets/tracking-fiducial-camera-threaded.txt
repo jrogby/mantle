@@ -2,9 +2,10 @@
 # category: Tracking
 # description: Fiducials from the camera with every module in its own thread → TUIO.
 pipeline create Camera camera
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold threshold
-pipeline create Smooth smooth
+pipeline create Blur smooth
 pipeline create FiducialFinder tracker
 
 pipeline connect camera 0 smooth 0

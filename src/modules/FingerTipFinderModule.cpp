@@ -28,7 +28,7 @@ namespace mantle {
 MODULE_DECLARE(
     FingerTipFinder, "native",
     "Detects a hand in a binary image and finds its fingertips and palm center from the contour's convexity defects. Expects a 1-channel "
-    "binary image of the segmented hand (e.g. from YCrCbThreshold); outputs a blob list with the palm center and up to five fingertips.");
+    "binary image of the segmented hand (e.g. from ColorRange); outputs a blob list with the palm center and up to five fingertips.");
 
 struct FTPoint {
   int x;

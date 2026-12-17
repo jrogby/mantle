@@ -43,16 +43,4 @@ class ImageFilterModule : public Module {
   void addFilterParameter(const std::string &name);
 };
 
-class ImageFilterModule8 : public ImageFilterModule {
- public:
-  ImageFilterModule8();
-  virtual ~ImageFilterModule8();
-
-  virtual void allocateBuffers();
-  virtual bool needBufferAllocation();
-
- protected:
-  DataStream *output8;
-};
-
 }  // namespace mantle

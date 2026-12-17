@@ -3,7 +3,8 @@
 # description: Finds fiducials in media/fidtest1.jpg and dumps them to the log.
 pipeline create Image image
 pipeline set image filename media/fidtest1.jpg
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold threshold
 pipeline create FiducialFinder tracker
 

@@ -1,17 +1,17 @@
-
 #pragma once
 
 #include "ImageFilterModule.h"
 
 namespace mantle {
 
-class AmplifyModule : public ImageFilterModule {
+// Crop and flip
+class TransformModule : public ImageFilterModule {
  public:
-  AmplifyModule();
-  virtual ~AmplifyModule();
+  TransformModule();
 
  protected:
-  void applyFilter(cv::Mat &image);
+  void applyFilter(cv::Mat &image) override;
+
   MODULE_INTERNALS();
 };
 

@@ -2,9 +2,10 @@
 # category: Tracking
 # description: Camera fiducial finder + tracker → TUIO, overlay shown in a window.
 pipeline create Camera camera
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold threshold
-pipeline create Smooth smooth
+pipeline create Blur smooth
 pipeline create FiducialFinder finder
 pipeline create BlobTrackerGreedy tracker
 

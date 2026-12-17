@@ -3,7 +3,8 @@
 # description: Camera → grayscale → Canny edge detector.
 pipeline create Camera camera
 
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline connect camera 0 gray 0
 
 pipeline create Canny canny

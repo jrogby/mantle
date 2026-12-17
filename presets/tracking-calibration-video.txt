@@ -3,16 +3,17 @@
 # description: Blob tracking from media/blob.avi with a 3×3 BlobCalibration module.
 pipeline create Video video
 pipeline set video filename media/blob.avi
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold threshold
-pipeline create Smooth smooth
+pipeline create Blur smooth
 pipeline create BlobFinder blobs
 pipeline create BlobTrackerGreedy tracker
 pipeline create BlobCalibration calib
 
 pipeline connect video 0 gray 0
 pipeline connect gray 0 smooth 0
-pipeline connect smooth 1 threshold 0
+pipeline connect smooth 0 threshold 0
 pipeline connect threshold 0 blobs 0
 pipeline connect blobs 1 tracker 0
 pipeline connect tracker 0 calib 0

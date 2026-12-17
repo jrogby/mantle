@@ -26,7 +26,7 @@ def api(daemon):
 
 def test_every_module_can_be_created(api):
     names = api.get("/factory/list")["list"]
-    assert {"Video", "GrayScale", "FaceDetector", "ToneMap"} <= set(names)
+    assert {"Video", "ColorSpace", "FaceDetector", "ToneMap"} <= set(names)
     for name in names:
         mid = api.create(name)
         assert api.modules()[mid]["name"] == name
@@ -35,7 +35,7 @@ def test_every_module_can_be_created(api):
 
 
 def test_build_run_stop(api):
-    vid, gray = api.create("Video"), api.create("GrayScale")
+    vid, gray = api.create("Video"), api.create("ColorSpace")
     api.set(vid, "filename", "media/target-1080p.mp4")
     api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": gray}, inidx=0)
     assert api.modules()[vid]["outputs"][0]["links"] == [{"module": gray, "input": 0}]
@@ -48,7 +48,7 @@ def test_build_run_stop(api):
 
 def test_worker_threads(api):
     """Modules in their own threads get frames, and stop at any moment."""
-    vid, gray, smooth = api.create("Video"), api.create("GrayScale"), api.create("Smooth")
+    vid, gray, smooth = api.create("Video"), api.create("ColorSpace"), api.create("Blur")
     api.set(vid, "filename", "media/target-1080p.mp4")
     for mid in (vid, gray, smooth):
         api.set(mid, "use_thread", "true")
@@ -68,7 +68,7 @@ def test_errors(api):
 
 
 def test_refused_connections(api):
-    vid, gray, tracker = api.create("Video"), api.create("GrayScale"), api.create("BlobTrackerGreedy")
+    vid, gray, tracker = api.create("Video"), api.create("ColorSpace"), api.create("BlobTrackerGreedy")
 
     def connect(out, outidx, into, inidx):
         return api.get("/pipeline/connect", out=out, outidx=outidx, inidx=inidx, **{"in": into})
@@ -172,7 +172,7 @@ def read_jpeg(stream):
 
 def test_preview_stream(api):
     """Previews, also of a video without GPU frames; they end when the module is removed."""
-    src, gray = api.create("Video"), api.create("GrayScale")
+    src, gray = api.create("Video"), api.create("ColorSpace")
     api.set(src, "filename", "media/target-1080p.mp4")
     api.set(src, "decoder", "opencv")  # no GPU frames: the Frame output stays empty
     api.set(src, "loop", "true")

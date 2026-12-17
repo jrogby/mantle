@@ -3,9 +3,10 @@
 # description: media/blob.avi → smooth → threshold → blobs → tracker → TUIO.
 pipeline create Video video
 pipeline set video filename media/blob.avi
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold threshold
-pipeline create Smooth smooth
+pipeline create Blur smooth
 pipeline create BlobFinder blobs
 pipeline create BlobTrackerGreedy tracker
 

@@ -35,18 +35,20 @@ libmantle_src = [
   'src/Pipeline.cpp',
   'src/Property.cpp',
   'src/Utils.cpp',
-  'src/modules/AmplifyModule.cpp',
   'src/modules/BackgroundSubtractModule.cpp',
-  'src/modules/BinaryMaskModule.cpp',
   'src/modules/BlobFinderModule.cpp',
   'src/modules/BlobCalibrationModule.cpp',
   'src/modules/CameraModule.cpp',
   'src/modules/CannyModule.cpp',
+  'src/modules/ColorSpaceModule.cpp',
+  'src/modules/ColorRangeModule.cpp',
+  'src/modules/LevelsModule.cpp',
+  'src/modules/MorphologyModule.cpp',
+  'src/modules/BlurModule.cpp',
+  'src/modules/TransformModule.cpp',
   'src/modules/CombineModule.cpp',
-  'src/modules/DilateModule.cpp',
   'src/modules/DistanceTransformModule.cpp',
   'src/modules/DumpModule.cpp',
-  'src/modules/ErodeModule.cpp',
   'src/modules/EyeTrackerModule.cpp',
   'src/modules/EyeTracker2Module.cpp',
   'src/modules/FaceDetectorModule.cpp',
@@ -72,15 +74,11 @@ libmantle_src = [
   'src/modules/FaceMaskModule.cpp',
   'src/modules/OnnxModel.cpp',
   'src/modules/FaceSwapModule.cpp',
-  'src/modules/EqualizeHistModule.cpp',
   'src/modules/FiducialFinderModule.cpp',
   'src/modules/FingerTipFinderModule.cpp',
   'src/modules/BlobTrackerGreedyModule.cpp',
   'src/modules/BlobTrackerMunkresModule.cpp',
   'src/modules/BlobTrackerBaseModule.cpp',
-  'src/modules/GrayScaleModule.cpp',
-  'src/modules/HighpassModule.cpp',
-  'src/modules/HsvModule.cpp',
   'src/modules/HuObjectFinderModule.cpp',
   'src/modules/ImageDisplayModule.cpp',
   'src/modules/VideoWriterModule.cpp',
@@ -96,7 +94,6 @@ libmantle_src = [
   'src/modules/VRFaceRewarpModule.cpp',
   'src/modules/ImageFilterModule.cpp',
   'src/modules/ImageModule.cpp',
-  'src/modules/InvertModule.cpp',
   'src/modules/InfoOverlayModule.cpp',
   'src/modules/ModelSettings.cpp',
   'src/modules/GpuTransformModule.cpp',
@@ -105,15 +102,11 @@ libmantle_src = [
   'src/modules/ToneMapGpu.mm',
   'src/modules/BlobJustifyModule.cpp',
   'src/modules/MaskModule.cpp',
-  'src/modules/MirrorImageModule.cpp',
   'src/modules/PeakFinderModule.cpp',
-  'src/modules/RoiModule.cpp',
-  'src/modules/SmoothModule.cpp',
   'src/modules/ThresholdModule.cpp',
   'src/modules/TuioModule.cpp',
   'src/modules/Tuio2Module.cpp',
   'src/modules/VideoModule.cpp',
-  'src/modules/YCrCbThresholdModule.cpp',
   'contrib/bitmap_munkres/match.c'
 ]
 
@@ -257,5 +250,5 @@ Default(mantle, cdb)
 
 # Unit tests (no daemon, no windows): scons build/mantle-tests, run by ./run.sh test
 env.VariantDir(build_dir + '/unit', 'tests/unit', duplicate=0)
-unit_src = ['main.cpp', 'gpu_frames.mm', 'test_frame.cpp', 'test_tonemap.cpp', 'test_vr.cpp', 'test_properties.cpp']
+unit_src = ['main.cpp', 'gpu_frames.mm', 'test_frame.cpp', 'test_tonemap.cpp', 'test_vr.cpp', 'test_properties.cpp', 'test_filters.cpp']
 env.Program(build_dir + '/mantle-tests', [build_dir + '/unit/' + s for s in unit_src] + [libmantle])

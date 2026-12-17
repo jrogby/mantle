@@ -1,77 +1,77 @@
-
-#include <assert.h>
 #include "MaskModule.h"
 #include "../Log.h"
+#include "../Property.h"
 #include "../Utils.h"
-#include "OpenCVCompat.h"  // OpenCV 5.x headers
 
 namespace mantle {
 
 MODULE_DECLARE(
     Mask, "native",
-    "Masks the image with a mask loaded from 'filename': pixels are bitwise ANDed, so black areas of the mask become black. Mask must "
-    "match the input's size and channels; set 'saveas' to save the current input frame (e.g. to paint a mask from it).");
+    "Blacks out the image wherever the mask is black. The mask comes from the second input, from an image file, or both; another "
+    "size is scaled to the image. Set 'saveas' to save the current input frame, e.g. to paint a mask from it.");
 
-void internal_saveas_cb(Property *prop, void *_inst) {
-  MaskModule *inst = static_cast<MaskModule *>(_inst);
-  inst->save_data = true;
-}
+static void fileChanged(Property *prop, void *module) { static_cast<MaskModule *>(module)->requestLoad(); }
+static void saveChanged(Property *prop, void *module) { static_cast<MaskModule *>(module)->requestSave(); }
 
-void maskfileChangedCallback(Property *prop, void *_inst) {
-  MaskModule *inst = static_cast<MaskModule *>(_inst);
-  inst->reloadMask();
-}
-
-MaskModule::MaskModule() : ImageFilterModule() {
+MaskModule::MaskModule() {
   MODULE_INIT();
-
-  // declare properties
+  this->input_mask = nullptr;
+  this->declareInput(1, &this->input_mask, new DataStreamInfo("mask", "cv::Mat", "Mask image, optional (0 = black out, 255 = keep)"));
+  this->properties["filename"] = new Property("", "Mask image file (black = masked out), empty = none");
+  this->properties["filename"]->addCallback(fileChanged, this);
+  this->addFilterParameter("filename");
   this->properties["saveas"] = new Property("", "Save the current input frame to this file path");
-  this->properties["saveas"]->addCallback(internal_saveas_cb, this);
-  this->properties["filename"] = new Property("", "Path of the mask image file (black = masked out)");
-  this->properties["filename"]->addCallback(maskfileChangedCallback, this);
-
-  this->mask_buffer = nullptr;
-  this->save_data = false;
+  this->properties["saveas"]->addCallback(saveChanged, this);
 }
 
-MaskModule::~MaskModule() {
-  if(this->mask_buffer != nullptr) delete this->mask_buffer;
+void MaskModule::stop() {
+  ImageFilterModule::stop();
+  this->masks.clear();
+}
+
+void MaskModule::notifyData(DataStream *input) {
+  if(input == this->input_mask) {
+    // copy now: the producer reuses its buffer (called under our module lock)
+    input->lock();
+    cv::Mat *m = static_cast<cv::Mat *>(input->getData());
+    if(m != nullptr && !m->empty()) this->masks.add(input->getSeq(), m->clone());
+    input->unlock();
+    if(this->isStarted()) this->notifyUpdate();  // the image may have come first
+  }
+  if(input == this->input) ImageFilterModule::notifyData(input);
+}
+
+// the mask with the size and channels of the image
+static cv::Mat fitted(const cv::Mat &mask, const cv::Mat &image) {
+  cv::Mat m = mask;
+  if(m.size() != image.size()) cv::resize(m, m, image.size(), 0, 0, cv::INTER_NEAREST);
+  if(m.channels() != image.channels()) cv::cvtColor(m, m, m.channels() == 1 ? cv::COLOR_GRAY2BGR : cv::COLOR_BGR2GRAY);
+  return m;
 }
 
 void MaskModule::applyFilter(cv::Mat &image) {
-  assert(this->output_buffer != nullptr);
-
-  if(image.empty()) return;
-
-  if(this->save_data) {
-    LOGM(MANTLE_INFO, "saving current image as " << this->property("saveas").asString());
-    cv::imwrite(this->property("saveas").asString().c_str(), image);
-    this->save_data = false;
+  if(this->save_image.exchange(false)) {
+    std::string path = this->property("saveas").asString();
+    if(!path.empty() && !cv::imwrite(path, image)) this->setError("unable to save " + path);
+  }
+  if(this->load_file.exchange(false)) {
+    std::string path = this->property("filename").asString();
+    this->file_mask = path.empty() ? cv::Mat() : cv::imread(Utils::resolvePath(path));
+    if(!path.empty() && this->file_mask.empty()) this->setError("unable to load mask file " + path);
   }
 
-  // do masking
-  if(this->mask_buffer != nullptr) {
-    cv::bitwise_and(image, *this->mask_buffer, *this->output_buffer);
-  } else {
-    image.copyTo(*this->output_buffer);
+  if(!this->file_mask.empty()) cv::bitwise_and(image, fitted(this->file_mask, image), image);
+  if(this->input_mask != nullptr) {
+    cv::Mat mask;
+    this->lock();
+    bool have = this->masks.pick(this->input_seq, mask);
+    this->unlock();
+    if(have)
+      cv::bitwise_and(image, fitted(mask, image), image);
+    else
+      image.setTo(cv::Scalar::all(0));  // nothing shows before the first mask
   }
-}
-
-void MaskModule::reloadMask() {
-  if(this->mask_buffer != nullptr) {
-    delete this->mask_buffer;
-    this->mask_buffer = nullptr;
-  }
-
-  cv::Mat loaded = cv::imread(Utils::resolvePath(this->property("filename").asString()));
-  if(loaded.empty()) {
-    LOGM(MANTLE_ERROR, "could not load mask file: " << this->property("filename").asString());
-    this->setError("unable to load mask file");
-  } else {
-    this->mask_buffer = new cv::Mat(loaded);
-    this->notifyUpdate();
-  }
+  *this->output_buffer = image;
 }
 
 }  // namespace mantle

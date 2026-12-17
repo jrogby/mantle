@@ -1,6 +1,7 @@
 # Blob tracking pipeline used by tests/integration/test_tracking.py
 pipeline create Video v
-pipeline create GrayScale g
+pipeline create ColorSpace g
+pipeline set g to gray
 pipeline create Threshold t
 pipeline create BlobFinder b
 pipeline create BlobTrackerGreedy tr

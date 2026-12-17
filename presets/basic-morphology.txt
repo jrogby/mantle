@@ -2,10 +2,13 @@
 # category: Basic filters
 # description: Binary threshold cleaned up with erosion then dilation (morphological opening).
 pipeline create Camera cam
-pipeline create GrayScale gray
+pipeline create ColorSpace gray
+pipeline set gray to gray
 pipeline create Threshold thresh
-pipeline create Erode erode
-pipeline create Dilate dilate
+pipeline create Morphology erode
+pipeline set erode operation erode
+pipeline create Morphology dilate
+pipeline set dilate operation dilate
 pipeline create ImageDisplay out
 pipeline connect cam 0 gray 0
 pipeline connect gray 0 thresh 0
