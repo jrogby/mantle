@@ -248,3 +248,8 @@ mantle = env.Program(build_dir + '/mantle', daemon_build_src + [libmantle])
 
 # Default target is the mantle binary (no installation to root)
 Default(mantle, cdb)
+
+# Unit tests (no daemon, no windows): scons build/mantle-tests, run by ./run.sh test
+env.VariantDir(build_dir + '/unit', 'tests/unit', duplicate=0)
+unit_src = ['main.cpp', 'gpu_frames.mm', 'test_frame.cpp', 'test_tonemap.cpp', 'test_vr.cpp', 'test_properties.cpp']
+env.Program(build_dir + '/mantle-tests', [build_dir + '/unit/' + s for s in unit_src] + [libmantle])

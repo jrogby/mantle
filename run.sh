@@ -55,7 +55,7 @@ case "$cmd" in
     sync)    sync_py ;;
     format)
         CF=$(command -v clang-format || echo /opt/homebrew/opt/llvm/bin/clang-format)
-        find src \( -name '*.cpp' -o -name '*.h' -o -name '*.mm' \) -print0 | xargs -0 "$CF" -i
+        find src tests/unit \( -name '*.cpp' -o -name '*.h' -o -name '*.mm' \) -print0 | xargs -0 "$CF" -i
         ;;
     lint)
         ensure_built
