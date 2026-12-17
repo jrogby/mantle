@@ -20,7 +20,6 @@ env.Append(
        'contrib',
        'contrib/bitmap_munkres',
        'contrib/libfidtrack',
-       'contrib/ptypes-2.1.1/include',  # Keep ptypes for now (threading/mutex)
    ],
    LIBPATH = ['contrib/lib']
 )
@@ -81,14 +80,13 @@ except:
     print('  Warning: pkg-config failed for liblo, using Homebrew path')
     env.Append(LIBS=['lo'])
 
-# Add custom libraries from contrib (fidtrack and ptypes only)
-env.Append(LIBS=['fidtrack', 'ptypes'])
+# Bundled library
+env.Append(LIBS=['fidtrack'])
 
 
 ##########################################################
 # Building custom/bundled contrib libraries
-# libfidtrack and ptypes (not available via Homebrew)
-# Note: WOscLib has been replaced with liblo from Homebrew
+# libfidtrack (not available via Homebrew)
 ##########################################################
 
 # Absolute path: SCons runs this file with cwd set to contrib/
@@ -112,21 +110,10 @@ def build_contrib():
         if os.path.exists(os.path.join(CONTRIB, 'libfidtrack/libfidtrack.a')):
             subprocess.call(['cp', os.path.join(CONTRIB, 'libfidtrack/libfidtrack.a'), os.path.join(CONTRIB, 'lib/')])
 
-    # Build ptypes
-    print('  Building ptypes...')
-    ret = subprocess.call(['make'], cwd=os.path.join(CONTRIB, 'ptypes-2.1.1'))
-    if ret != 0:
-        print('    Warning: Failed to build ptypes')
-    else:
-        # Copy to lib directory
-        if os.path.exists(os.path.join(CONTRIB, 'ptypes-2.1.1/lib/libptypes.a')):
-            subprocess.call(['cp', os.path.join(CONTRIB, 'ptypes-2.1.1/lib/libptypes.a'), os.path.join(CONTRIB, 'lib/')])
-
 # Function to clean custom contrib libraries
 def clean_contrib():
     print('Cleaning custom contrib libraries...')
     subprocess.call(['make', 'clean'], cwd=os.path.join(CONTRIB, 'libfidtrack'))
-    subprocess.call(['make', 'clean'], cwd=os.path.join(CONTRIB, 'ptypes-2.1.1'))
     if os.path.exists(os.path.join(CONTRIB, 'lib')):
         import shutil
         shutil.rmtree(os.path.join(CONTRIB, 'lib'))

@@ -4,15 +4,15 @@
 #include <string>
 #include <map>
 #include <atomic>
+#include <condition_variable>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 #include "Property.h"
-#include "pasync.h"
 
 namespace mantle {
 
-class Thread;
 class DataStream;
 class DataStreamInfo;
 class Pipeline;
@@ -326,10 +326,6 @@ class Module {
 	 */
   virtual bool haveError();
 
-  /*! \brief Check if the module need to be updated
-	 */
-  bool needUpdate(bool lock = false);
-
   /*! \brief Export setup of the module to a file
 	 */
   virtual bool serializeCreation(std::ostringstream &oss, bool do_data);
@@ -368,7 +364,7 @@ class Module {
 
   /*! \brief Boolean to store if the module is started or not
 	 */
-  bool is_started;
+  std::atomic<bool> is_started;
 
   /*! \brief Indicate if error exist on module
 	 */
@@ -382,9 +378,13 @@ class Module {
   std::string shown_error;
   std::mutex shown_error_mtx;
 
-  /*! \brief Store the thread instance if it's used
+  /*! \brief Worker thread (use_thread): runs update() each time notifyUpdate() wakes it
 	 */
-  Thread *thread;
+  std::thread thread;
+  std::atomic<bool> thread_quit{false};
+  std::mutex wake_mtx;
+  std::condition_variable wake;
+  void threadLoop();
 
   /*! \brief Boolean to indicate if we use thread or not
 	 */
@@ -392,7 +392,7 @@ class Module {
 
   /*! \brief Boolean to known if we need to call update or not
 	 */
-  bool need_update;
+  std::atomic<bool> need_update;
 
   /*! \brief Export scheduling, see runUpdate() */
   void runUpdate(bool threaded);
@@ -418,11 +418,7 @@ class Module {
 
   /*! \brief Mutex to protect part of the module
 	 */
-  pt::mutex *mtx;
-
-  /*! \brief Trigger to awake the thread
-	 */
-  pt::trigger *thread_trigger;
+  std::mutex mtx;
 
  protected:
   /*! \brief Pipeline that own the module
@@ -495,7 +491,6 @@ class Module {
 
   friend class DataStream;
   friend class Pipeline;
-  friend void _thread_process(Thread *thread);
 };
 
 }  // namespace mantle

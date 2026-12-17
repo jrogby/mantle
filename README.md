@@ -379,7 +379,7 @@ data/             cascades and small models (large ONNX models are downloaded)
 media/            sample video and images
 tests/            Unit tests (C++) and integration tests (Python)
 scripts/          release packaging
-contrib/          bundled third-party libs (ptypes, libfidtrack, munkres)
+contrib/          bundled third-party libs (libfidtrack, munkres)
 docs/             pipeline file format
 ```
 

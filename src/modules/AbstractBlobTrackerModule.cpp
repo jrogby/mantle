@@ -9,7 +9,7 @@ MODULE_DECLARE(AbstractBlobTracker, "native",
                "Base class for blob trackers (not meant to be used directly). Takes a 'blob' list, assigns persistent blob_id values "
                "across frames and outputs a 'trackedblob' list; use GreedyBlobTracker or MunkresBlobTracker instead.");
 
-int AbstractBlobTrackerModule::id_counter = 0;
+std::atomic<int> AbstractBlobTrackerModule::id_counter{0};
 
 AbstractBlobTrackerModule::AbstractBlobTrackerModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();

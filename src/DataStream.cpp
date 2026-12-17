@@ -16,18 +16,17 @@ bool DataStreamInfo::isStreamValid(DataStream *stream) {
 DataStream::DataStream(std::string format) {
   this->format = format;
   this->data = nullptr;
-  this->mtx = new pt::mutex();
 }
 
-DataStream::~DataStream() { delete this->mtx; }
+DataStream::~DataStream() {}
 
 std::string DataStream::getFormat() { return this->format; }
 
 void DataStream::setFormat(const std::string &format) { this->format = format; }
 
-void DataStream::lock() { this->mtx->lock(); }
+void DataStream::lock() { this->mtx.lock(); }
 
-void DataStream::unlock() { this->mtx->unlock(); }
+void DataStream::unlock() { this->mtx.unlock(); }
 
 void DataStream::push(void *data) {
   this->lock();

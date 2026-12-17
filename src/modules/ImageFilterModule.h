@@ -41,8 +41,6 @@ class ImageFilterModule : public Module {
   virtual void allocateBuffers();
   virtual bool needBufferAllocation();
   void addFilterParameter(const std::string &name);
-
-  bool need_update{};
 };
 
 class ImageFilterModule8 : public ImageFilterModule {

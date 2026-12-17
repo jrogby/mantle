@@ -8,14 +8,11 @@
 #include <errno.h>
 #include <string.h>
 
-#include "pasync.h"
-
 #include "Module.h"
 #include "modules/ModelSettings.h"
 #include "Pipeline.h"
 #include "DataStream.h"
 #include "Log.h"
-#include "Thread.h"
 #include "Utils.h"
 #include "OpenCVCompat.h"
 
@@ -214,7 +211,7 @@ bool Module::outputsConsumed(bool wait) {
       if(out != nullptr && !out->consumedByAll(out->getSeq())) ok = false;
     }
     if(ok || !wait || !export_mode || !this->is_started) return ok;
-    if(this->thread != nullptr && this->thread->wantQuit()) return false;
+    if(this->thread_quit) return false;
     double now = Utils::time();
     if(start == 0)
       start = now;
@@ -374,7 +371,6 @@ Module::Module(unsigned int capabilities) {
   this->owner = nullptr;
   this->is_error = false;
   this->error_msg = "";
-  this->thread = nullptr;
   this->use_thread = false;
   this->need_update = false;
   this->stats_noframe = false;
@@ -383,9 +379,7 @@ Module::Module(unsigned int capabilities) {
   this->run_seq = 0;
   this->last_run_seq = 0;
   this->seq_epoch = 0;
-  this->thread_trigger = nullptr;
   this->need_gui_build = false;
-  this->mtx = new pt::mutex();
 
   memset(&this->stats, 0, sizeof(mo_module_stats_t));
 
@@ -427,9 +421,6 @@ Module::~Module() {
       (*it).second = nullptr;
     }
   }
-
-  if(this->thread_trigger != nullptr) delete this->thread_trigger;
-  delete this->mtx;
 }
 
 std::string Module::createId(std::string base) {
@@ -460,14 +451,16 @@ int Module::getOutputIndex(DataStream *ds) {
 
 void Module::notifyData(DataStream *source) {}
 
-void _thread_process(Thread *thread) {
-  Module *module = (Module *)thread->getUserData();
-  stats_init(&module->stats);
-  while(!thread->wantQuit()) {
-    if(!module->needUpdate(true)) continue;
-
-    if(module->isBypassed()) continue;  // e.g. a property change asked for a refresh
-    module->runUpdate(true);
+void Module::threadLoop() {
+  stats_init(&this->stats);
+  while(true) {
+    {
+      std::unique_lock<std::mutex> lk(this->wake_mtx);
+      this->wake.wait(lk, [this] { return this->need_update || this->thread_quit; });
+      this->need_update = false;
+    }
+    if(this->thread_quit) return;
+    if(!this->isBypassed()) this->runUpdate(true);  // bypassed: e.g. a property change asked for a refresh
   }
 }
 
@@ -476,21 +469,10 @@ void Module::start() {
   // fresh statistics for every run (no stale averages from the previous run)
   memset(&this->stats, 0, sizeof(mo_module_stats_t));
   stats_init(&this->stats);
-  if(this->use_thread) {
-    if(this->thread_trigger == nullptr) {
-      LOGM(MANTLE_TRACE, "create trigger");
-      this->thread_trigger = new pt::trigger(true, false);
-    }
-
+  if(this->use_thread && !this->thread.joinable()) {
     LOGM(MANTLE_TRACE, "start thread");
-    this->thread = new Thread(_thread_process, this);
-    if(this->thread == nullptr) {
-      LOGM(MANTLE_ERROR, "unable to create thread");
-      this->setError("Error while creating thread");
-      this->use_thread = false;
-    } else {
-      this->thread->start();
-    }
+    this->thread_quit = false;
+    this->thread = std::thread(&Module::threadLoop, this);
   }
 
   this->is_started = true;
@@ -498,12 +480,14 @@ void Module::start() {
 }
 
 void Module::stop() {
-  if(this->use_thread && this->thread != nullptr) {
-    this->thread->stop();
-    this->thread_trigger->post();
-    this->thread->waitfor();
-    delete this->thread;
-    this->thread = nullptr;
+  if(this->thread.joinable()) {
+    {
+      std::lock_guard<std::mutex> lk(this->wake_mtx);
+      this->thread_quit = true;
+    }
+    this->wake.notify_one();
+    this->thread.join();
+    this->thread_quit = false;
     this->use_thread = false;
   }
 
@@ -512,9 +496,9 @@ void Module::stop() {
   LOG(MANTLE_DEBUG, "stop <" << this->property("id").asString() << ">");
 }
 
-void Module::lock() { this->mtx->lock(); }
+void Module::lock() { this->mtx.lock(); }
 
-void Module::unlock() { this->mtx->unlock(); }
+void Module::unlock() { this->mtx.unlock(); }
 
 bool Module::isStarted() { return this->is_started; }
 
@@ -620,7 +604,7 @@ std::string Module::getLastError() {
 
 void Module::poll() {
   if(this->use_thread) return;
-  if(this->needUpdate() && !this->isBypassed()) this->runUpdate(false);
+  if(this->need_update.exchange(false) && !this->isBypassed()) this->runUpdate(false);
 }
 
 void Module::notifyUpdate() {
@@ -629,29 +613,11 @@ void Module::notifyUpdate() {
   if(!this->is_started)
     // XXX Is this the right place?
     this->start();
-  this->need_update = true;
-  if(this->use_thread) this->thread_trigger->post();
-}
-
-bool Module::needUpdate(bool lock) {
-  if(this->need_update) {
-    this->need_update = false;
-    return true;
-  } else if(lock == false)
-    return false;
-
-  // call from a thread
-  if(lock) {
-    assert(this->thread != nullptr);
-    this->thread_trigger->wait();
+  {
+    std::lock_guard<std::mutex> lk(this->wake_mtx);
+    this->need_update = true;
   }
-
-  if(this->need_update) {
-    this->need_update = false;
-    return true;
-  }
-
-  return false;
+  this->wake.notify_one();
 }
 
 bool Module::serializeCreation(std::ostringstream &oss, bool do_data) {

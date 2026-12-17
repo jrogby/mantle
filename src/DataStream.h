@@ -7,8 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "pasync.h"
-
 namespace mantle {
 
 class Module;
@@ -75,7 +73,7 @@ class DataStream {
   std::string format;
   void *data;
   std::vector<Module *> observers;
-  pt::mutex *mtx;
+  std::mutex mtx;
   std::atomic<long> seq{0};
   std::atomic<long> push_epoch{-1};  // export epoch of the last push
   std::mutex consumed_mtx;

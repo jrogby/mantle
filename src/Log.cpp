@@ -1,15 +1,15 @@
 
+#include <mutex>
 #include <time.h>
 #include <stdlib.h>
 
 #include "Log.h"
-#include "pasync.h"
 
 #include <syslog.h>
 
 namespace mantle {
 
-static pt::mutex(logmtx);
+static std::mutex logmtx;
 
 int g_loglevel = MANTLE_INFO;
 bool g_use_syslog = false;
@@ -17,12 +17,12 @@ bool g_use_syslog = false;
 LogMessage::LogMessage(std::string name, std::string filename, int line, int level) {
   char buffer[64];
   time_t t = 0;
-  struct tm *tmp = nullptr;
+  struct tm tmp{};
 
   if(!g_use_syslog) {
     t = time(nullptr);
-    tmp = localtime(&t);
-    strftime(buffer, sizeof(buffer), "%H:%M:%S", tmp);
+    localtime_r(&t, &tmp);
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", &tmp);
 
     this->os << buffer << " | ";
   }
@@ -33,13 +33,12 @@ LogMessage::LogMessage(std::string name, std::string filename, int line, int lev
 
 LogMessage::~LogMessage() {
   if(this->level <= g_loglevel) {
-    logmtx.lock();
+    std::lock_guard<std::mutex> lk(logmtx);
     if(g_use_syslog) {
       syslog(LOG_USER | Log::getSysLogLevel(this->level), "%s", this->os.str().c_str());
     } else {
       std::cout << this->os.str() << std::endl;
     }
-    logmtx.unlock();
   }
 }
 

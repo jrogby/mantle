@@ -92,7 +92,7 @@ void GreedyBlobTrackerModule::trackBlobs() {
     //this must be a new blob, so assign new ID
     else
       // Atomically increment counter in case we got more than one tracker
-      (*it)->properties["blob_id"]->set(pt::pincrement(&(AbstractBlobTrackerModule::id_counter)));
+      (*it)->properties["blob_id"]->set(++AbstractBlobTrackerModule::id_counter);
   }
   for(it = this->new_blobs->begin(); it != this->new_blobs->end(); it++) {
     // Make all volatile fiducials/objects forcefully expire if they weren't retained.

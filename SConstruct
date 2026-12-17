@@ -34,7 +34,6 @@ libmantle_src = [
   'src/OSC.cpp',
   'src/Pipeline.cpp',
   'src/Property.cpp',
-  'src/Thread.cpp',
   'src/Utils.cpp',
   'src/modules/AmplifyModule.cpp',
   'src/modules/BackgroundSubtractModule.cpp',

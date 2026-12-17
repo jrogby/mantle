@@ -17,8 +17,6 @@ build-*/
 # Build artifacts (symlinks from build/)
 mantle
 libmantle.a
-ptypes_test
-ptypesn_test
 
 # SCons files
 .sconsign.dblite

@@ -7,7 +7,6 @@ The components below keep their own licenses.
 
 | Component                                                          | License                                         | Notes                                                                        |
 | ------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| PTypes 2.1.1 (Hovik Melikyan)                                      | zlib-style, see `contrib/ptypes-2.1.1/LICENSE`  | threads/sync primitives                                                      |
 | libfidtrack (reacTIVision, Ross Bencina, Martin Kaltenbrunner)     | LGPL 2.1, see `contrib/libfidtrack/license.txt` | statically linked; full source is included so it can be rebuilt and relinked |
 | bitmap_munkres (`match.c`, from mtdev, Henrik Rydberg / Canonical) | MIT, header of `contrib/bitmap_munkres/match.c` | blob assignment                                                              |
 

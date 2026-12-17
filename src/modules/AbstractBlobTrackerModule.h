@@ -1,6 +1,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "../Module.h"
 #include "../DataStream.h"
 #include "../DataGenericContainer.h"
@@ -19,7 +20,7 @@ class AbstractBlobTrackerModule : public Module {
   void update();
 
  protected:
-  static int id_counter;
+  static std::atomic<int> id_counter;
   DataGenericList* new_blobs;
   DataGenericList* old_blobs;
   DataGenericList* adolescent;

@@ -57,7 +57,7 @@ void MunkresBlobTrackerModule::trackBlobs() {
     id = j >= 0 ? sid[j] : -10;
     if(id == -10)
       // Atomically increment counter in case we got more than one tracker
-      id = pt::pincrement(&AbstractBlobTrackerModule::id_counter);
+      id = ++AbstractBlobTrackerModule::id_counter;
     // No need to undo the normalization since we never changed the actual blob.
     (*this->new_blobs)[i]->properties["blob_id"]->set(id);
   }

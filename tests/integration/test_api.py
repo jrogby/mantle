@@ -46,6 +46,21 @@ def test_build_run_stop(api):
         assert api.get("/pipeline/status")["status"]["running"] == 0
 
 
+def test_worker_threads(api):
+    """Modules in their own threads get frames, and stop at any moment."""
+    vid, gray, smooth = api.create("Video"), api.create("GrayScale"), api.create("Smooth")
+    api.set(vid, "filename", "media/target-1080p.mp4")
+    for mid in (vid, gray, smooth):
+        api.set(mid, "use_thread", "true")
+    api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": gray}, inidx=0)
+    api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": smooth}, inidx=0)
+    for i in range(20):
+        api.ok("/pipeline/start")
+        if i % 5 == 0:
+            api.wait(lambda: min(api.stats()[m]["total_process_frame"] for m in (gray, smooth)) > 2, 20, "no frames")
+        api.ok("/pipeline/stop")
+
+
 def test_errors(api):
     assert api.get("/pipeline/create", objectname="NoSuchModule")["success"] == 0
     assert api.get("/pipeline/set", objectname="nobody", name="a", value="b")["success"] == 0
