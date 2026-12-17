@@ -244,7 +244,7 @@ class MantleApp {
                 if (moduleName === 'Video') {
                     // Set a default video file to prevent crashes
                     await this.api.setModuleProperties(moduleId, {
-                        filename: 'media/blob.avi',
+                        filename: 'media/target-1080p.mp4',
                         loop: 'true'
                     });
                 } else if (moduleName === 'Image') {

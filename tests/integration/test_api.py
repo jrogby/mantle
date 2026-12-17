@@ -36,7 +36,7 @@ def test_every_module_can_be_created(api):
 
 def test_build_run_stop(api):
     vid, gray = api.create("Video"), api.create("GrayScale")
-    api.set(vid, "filename", "media/blob.avi")
+    api.set(vid, "filename", "media/target-1080p.mp4")
     api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": gray}, inidx=0)
     assert api.modules()[vid]["outputs"][0]["links"] == [{"module": gray, "input": 0}]
     for _ in range(3):  # restarting works and starts counting again
@@ -109,7 +109,7 @@ def test_show_if_in_the_gui(api):
 def test_transport(api):
     """Seek, step and in/out points of a video are frame exact."""
     vid, img = api.create("Video"), api.create("Image")
-    api.set(vid, "filename", "media/blob.avi")
+    api.set(vid, "filename", "media/target-1080p.mp4")
     api.set(img, "filename", "media/fidtest1.jpg")
     api.ok("/pipeline/start")
     api.ok("/pipeline/pause", state="on")
@@ -158,7 +158,8 @@ def read_jpeg(stream):
 def test_preview_stream(api):
     """Previews, also of a video without GPU frames; they end when the module is removed."""
     src, gray = api.create("Video"), api.create("GrayScale")
-    api.set(src, "filename", "media/blob.avi")
+    api.set(src, "filename", "media/target-1080p.mp4")
+    api.set(src, "decoder", "opencv")  # no GPU frames: the Frame output stays empty
     api.set(src, "loop", "true")
     api.ok("/pipeline/connect", out=src, outidx=0, **{"in": gray}, inidx=0)
     api.ok("/pipeline/start")
