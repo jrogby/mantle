@@ -455,7 +455,7 @@ void web_pipeline_stats(struct evhttp_request *req, void *arg) {
     cJSON_AddNumberToObject(mod, "average_fps", active ? module->stats.average_fps : 0);
     cJSON_AddNumberToObject(mod, "average_process_time", active ? module->processTime() : 0);
     cJSON_AddNumberToObject(mod, "average_wait_time", active ? module->stats.average_wait_time : 0);
-    cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame);
+    cJSON_AddNumberToObject(mod, "total_process_frame", module->stats.total_process_frame + module->stats._process_frame);
     cJSON_AddNumberToObject(mod, "total_process_time", module->stats.total_process_time);
     cJSON_AddNumberToObject(mod, "total_wait_time", module->stats.total_wait_time);
     std::string status = module->isBypassed() ? "bypassed" : module->statusText();
@@ -1867,7 +1867,7 @@ exit_standard:
   if(pipeline != nullptr) delete pipeline;
   Daemon::cleanup();
 
-  return 0;
+  return exit_ret;
 
 exit_critical:
   exit_ret = 1;

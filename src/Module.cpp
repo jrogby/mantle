@@ -472,7 +472,6 @@ void _thread_process(Thread *thread) {
 }
 
 void Module::start() {
-  this->clearErrorText();
   this->use_thread = this->property("use_thread").asBool();
   // fresh statistics for every run (no stale averages from the previous run)
   memset(&this->stats, 0, sizeof(mo_module_stats_t));

@@ -90,6 +90,7 @@ void Pipeline::start() {
 
   for(it = this->modules.begin(); it != this->modules.end(); it++) {
     LOG(MANTLE_DEBUG, "Starting module: " << (*it)->property("id").asString());
+    (*it)->clearErrorText();  // before start(): opening a file or camera in it may fail
     (*it)->start();
   }
   LOG(MANTLE_INFO, "Pipeline started");
