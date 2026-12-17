@@ -291,7 +291,7 @@ void Module::captureDefaults() {
 
 static bool resettable(const std::string &name, Property *p) {
   return p != nullptr && !p->isReadOnly() && p->getGroup() != "Internal" && name != "id" && name != "x" && name != "y" &&
-         name != "gui_feedback" && name != "capture" && name != "calibrate" && name != "reset";
+         name != "gui_feedback" && name != "capture" && name != "calibrate" && name != "reset" && name != "detect_again";
 }
 
 bool Module::propertyDefault(const std::string &name, std::string &out) {
@@ -317,7 +317,10 @@ void Module::resetAll() {
                    [](const std::pair<std::string, Property *> &a, const std::pair<std::string, Property *> &b) {
                      return a.second->getOrder() < b.second->getOrder();
                    });
-  for(auto &kv : ordered) this->resetProperty(kv.first);  // defaults follow the model chosen first
+  // defaults follow the model chosen first; the second pass catches settings a
+  // later one changed (e.g. resetting a lens value switches 'lens' to manual)
+  for(int pass = 0; pass < 2; pass++)
+    for(auto &kv : ordered) this->resetProperty(kv.first);
   if(this->model_settings != nullptr) this->model_settings->forget();
 }
 

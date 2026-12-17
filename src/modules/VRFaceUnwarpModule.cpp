@@ -87,6 +87,12 @@ VRFaceUnwarpModule::VRFaceUnwarpModule() : Module(MANTLE_MODULE_INPUT | MANTLE_M
                    "footage scaled to another aspect");
   for(const char *k : {"layout", "projection", "fov", "vfov", "circle_x", "circle_y", "circle_rx", "circle_ry"})
     this->properties[k]->addCallback(lens_edited, this);
+  // back to auto: the values may have been edited, detect them again
+  this->properties["lens"]->addCallback(
+      [](Property *p, void *self) {
+        if(!Module::loading && p->asString() == "auto") static_cast<VRFaceUnwarpModule *>(self)->property("detect_again").set(true);
+      },
+      this);
 
   // crops
   this->properties["max_faces"] = new Property(1, "Faces per eye (largest first). One person seen by both eyes = 1");
