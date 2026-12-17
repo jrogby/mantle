@@ -3,6 +3,7 @@
 Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 
 ## 2026-12-17
+- Version 2.3.
 - HDR: Video detects HDR10/PQ, HLG and Dolby Vision; `hdr` = sdr (macOS tone map) / keep (10-bit) / raw.
 - ToneMap module: HDR → SDR on the GPU, exposure in f-stops, auto exposure + compensation,
   BT.2390 / Hable / ACES / AgX / Reinhard / Mobius, presets. Presets basic-hdr-tone-map, record-hdr-to-sdr.
