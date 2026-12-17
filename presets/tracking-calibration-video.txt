@@ -12,7 +12,7 @@ pipeline create Calibration calib
 
 pipeline connect video 0 gray 0
 pipeline connect gray 0 smooth 0
-pipeline connect smooth 0 threshold 0
+pipeline connect smooth 1 threshold 0
 pipeline connect threshold 0 blobs 0
 pipeline connect blobs 1 tracker 0
 pipeline connect tracker 0 calib 0
