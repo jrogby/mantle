@@ -1,0 +1,30 @@
+# title: Fun: Open mouth, eyes pop
+# category: Fun effects
+# description: Open your mouth and your eyes and head swell up, close it and they shrink back. Pick another expression in FaceWarp 'trigger' and another face in 'preset'.
+# tags: fx, face-edit
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style off
+create FaceWarp fx
+set fx eyes 1
+set fx brows 1
+set fx nose 0
+set fx mouth 0.6
+set fx smile 0
+set fx jaw 0
+set fx chin 0.6
+set fx head 0.4
+set fx preset custom
+set fx trigger mouth_open
+set fx trigger_level 0.35
+create ImageDisplay out
+set out name "Pop eyes"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 fx 0
+connect mesh 1 fx 1
+connect fx 0 out 0

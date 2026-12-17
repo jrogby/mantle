@@ -1,0 +1,22 @@
+# title: Fun: Open mouth, laser eyes
+# category: Fun effects
+# description: Open your mouth to fire lasers from your eyes, in the direction the head points. Close it to stop. Choose another expression in LaserEyes 'trigger'.
+# tags: fx, eyes
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style off
+create LaserEyes fx
+set fx charge_time 0.2
+set fx trigger mouth_open
+set fx trigger_level 0.35
+create ImageDisplay out
+set out name "Mouth lasers"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 fx 0
+connect mesh 1 fx 1
+connect fx 0 out 0

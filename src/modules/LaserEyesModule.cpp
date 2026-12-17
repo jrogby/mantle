@@ -39,6 +39,7 @@ LaserEyesModule::LaserEyesModule() : FaceFxBase() {
       true, "Treat each person's average gaze over the last seconds as 'straight ahead' (works without calibrating the eye tracker)");
   this->properties["straight_flare"] =
       new Property(0.12, "Below this gaze strength (looking at the camera) show a lens flare instead of a beam");
+  this->addTriggerProperties();
 }
 
 LaserEyesModule::~LaserEyesModule() {}
@@ -81,6 +82,11 @@ void LaserEyesModule::render(cv::Mat &frame, const std::vector<Person> &people, 
   bool sparks = this->property("sparks").asBool();
   double flare_th = this->property("straight_flare").asDouble();
 
+  if(this->property("trigger").asString() != "always") {
+    double most = 0;
+    for(const Person &p : people) most = std::max(most, p.trigger);
+    darken *= most;
+  }
   if(darken > 0) {
     // dark, slightly cool image: the light is the star
     frame.convertTo(frame, -1, 1.0 - std::min(0.95, darken), 0);
@@ -90,7 +96,7 @@ void LaserEyesModule::render(cv::Mat &frame, const std::vector<Person> &people, 
   std::map<int, Beam> next;
   for(size_t i = 0; i < people.size(); i++) {
     const Person &p = people[i];
-    if(!p.has_eyes) continue;
+    if(!p.has_eyes || p.trigger < 0.02) continue;
     Beam b = this->state.count(p.id) ? this->state[p.id] : Beam();
     cv::Vec3f col = beamColor(cname, t, p.id);
     float scale = std::max(0.5f, p.box.width / 160.f);
@@ -136,15 +142,16 @@ void LaserEyesModule::render(cv::Mat &frame, const std::vector<Person> &people, 
     }
     b.flash = std::max(0.f, b.flash - (float)dt * 3.f);
 
-    float power = b.charge * b.charge * (3 - 2 * b.charge);
+    float power = b.charge * b.charge * (3 - 2 * b.charge) * (float)p.trigger;
     float pulse = 0.85f + 0.15f * (float)std::sin(t * 31 + p.id);
     float strength = (float)cv::norm(b.dir);
 
     for(int e = 0; e < 2; e++) {
-      cv::Point2f o = p.eye[e];
+      // FaceMesh's irises are more exact than the detector's eyes
+      cv::Point2f o = p.mesh.empty() ? p.eye[e] : cv::Point2f(p.mesh[468 + 5 * e].x, p.mesh[468 + 5 * e].y);
       // eye glow: always on, grows with charge
-      glowDot(light, o, col * (0.5f + power), (6.f + 10.f * power) * scale);
-      glowDot(light, o, cv::Vec3f(1, 1, 1) * (0.6f + 0.4f * power), 2.5f * scale);
+      glowDot(light, o, col * (0.5f + power) * (float)p.trigger, (6.f + 10.f * power) * scale);
+      glowDot(light, o, cv::Vec3f(1, 1, 1) * (0.6f + 0.4f * power) * (float)p.trigger, 2.5f * scale);
       if(closed) continue;
 
       if(strength < flare_th || power < 0.05f) {

@@ -14,7 +14,7 @@ export const MODULE_GROUPS = [
     ['Face AI (ONNX)', ['FaceMask', 'FaceRestore', 'FaceSwap', 'FaceAge', 'FaceEdit']],
     ['Upscaling', ['SuperResolution']],
     ['VR', ['VRFaceUnwarp', 'VRFaceRewarp']],
-    ['Fun effects', ['AsciiMirror', 'Disguise', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
+    ['Fun effects', ['AsciiMirror', 'Disguise', 'FaceWarp', 'FunhouseMirror', 'GazeShooter', 'LaserEyes', 'NeonGaze', 'ParticleMirror', 'ThermalScan']],
     ['Output', ['ImageDisplay', 'VideoWriter', 'InfoOverlay', 'Dump']],
     ['Network (TUIO)', ['Tuio', 'Tuio2']],
 ];
@@ -71,7 +71,7 @@ export const MODULE_SUMMARIES = {
     // VR
     VRFaceUnwarp: 'Straight face views from VR video (both eyes) for the face modules; detects the lens',
     FaceLandmarks: '68 face points (HRFFA), robust to profile; fills in points for heads',
-    FaceMesh: '478-point 3-D face mesh with irises; wireframe, contours or mask',
+    FaceMesh: '478-point 3-D face mesh with irises; expressions as triggers',
     HeadPose: 'Head yaw/pitch/roll and a weight that fades effects at hard angles',
     VRFaceRewarp: 'Puts the processed VR face views back into the full frame (GPU)',
     // Fun effects
@@ -79,6 +79,7 @@ export const MODULE_SUMMARIES = {
     Disguise: 'Drawn-on hats, glasses and masks that follow your head',
     FunhouseMirror: 'Funhouse warps on your face: big head, swirl, ripple',
     GazeShooter: 'Game: shoot drifting rocks with laser eyes by looking',
+    FaceWarp: 'Big eyes, slim jaw, swirl...: bends the face along its mesh',
     LaserEyes: 'Laser beams from the eyes in the direction you look',
     NeonGaze: 'Paint glowing neon trails with your gaze',
     ParticleMirror: 'Your image as thousands of particles that react to you',

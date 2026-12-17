@@ -88,7 +88,7 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 |----------------------|----------------------------------------------------------------------------------------|
 | `FaceDetector`       | Face detection (YuNet / SCRFD) with landmarks and IDs; per-eye VR tiles, head detector |
 | `FaceLandmarks`      | 68 landmarks from the head crop (HRFFA), robust at extreme angles                      |
-| `FaceMesh`           | 478-point 3-D face mesh with irises (MediaPipe, ~2 ms): wireframe, contours, shaded mask |
+| `FaceMesh`           | 478-point 3-D face mesh with irises (MediaPipe, ~2 ms), expressions (smile, open mouth, wink...) that trigger face effects |
 | `HeadPose`           | Full-range head yaw/pitch/roll (HFHPE); fades face effects at hard angles              |
 | `EyeTracker`         | Eyes, irises and gaze direction of one person                                          |
 | `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)                     |
@@ -125,6 +125,7 @@ Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
 
 | Module           | What it does                                           |
 |------------------|--------------------------------------------------------|
+| `FaceWarp`       | Big eyes, slim jaw, alien, swirl...: bends the face along FaceMesh's points, can react to expressions |
 | `LaserEyes`      | Laser beams from the eyes in the direction you look    |
 | `NeonGaze`       | Paint glowing neon trails with your gaze               |
 | `GazeShooter`    | Game: shoot drifting rocks with laser eyes by looking  |

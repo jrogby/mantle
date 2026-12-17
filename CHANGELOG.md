@@ -27,6 +27,10 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - FaceEdit `preset`: 13 ready-made expressions (big_grin, sad, angry, surprised, kiss, duck_face, crazy...).
 - FaceMesh: 478-point 3-D face mesh with irises (MediaPipe, ~2 ms per face on the CPU), drawn as wireframe, contours,
   points or shaded mask; points go on as `mesh478`. Presets face-mesh, fx-mesh-mask.
+- FaceWarp: big eyes, slim jaw, big head, swirl... bends faces along the mesh, 1-4 ms, 14 ready-made faces. Preset fx-face-warp.
+- FaceMesh measures expressions (open mouth, smile, kiss, raised brows, blink, wink); new `trigger` / `trigger_mode` on
+  FaceWarp, FaceAge, FaceEdit and LaserEyes react to them. Presets fx-mouth-pop-eyes, fx-mouth-lasers, fx-wink-face,
+  face-expression-values.
 - FaceAge: ~5x faster (0.47 → 0.1 s per face), model in one pass instead of nine (`scripts/optimize-face-age.py`), `quality` =
   fast / full / original; live, the aging follows the face instead of fading out when it moves.
 - FaceEdit, FaceAge: setting `wait` is now `every_frame` (old files still load).

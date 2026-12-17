@@ -70,6 +70,7 @@ libmantle_src = [
   'src/modules/ParticleMirrorModule.cpp',
   'src/modules/FaceRestoreModule.cpp',
   'src/modules/FaceAgeModule.cpp',
+  'src/modules/FaceWarpModule.cpp',
   'src/modules/FaceEditModule.cpp',
   'src/modules/SuperResolutionModule.cpp',
   'src/modules/FaceMaskModule.cpp',

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <sstream>
 #include "FaceFxBase.h"
 #include "../Log.h"
@@ -38,6 +39,7 @@ void FaceFxBase::stop() {
   this->in_people.clear();
   this->unlock();
   this->particles.clear();
+  this->triggers.clear();
   this->last_tick = 0;
 }
 
@@ -80,6 +82,8 @@ void FaceFxBase::applyFilter(cv::Mat &image) {
   this->last_tick = now;
   this->time_s += dt;
 
+  if(this->trigger_props) this->applyTrigger(people, dt);
+
   this->debug_faces.clear();
   this->debug_on = this->debug_props && this->property("markers").asBool();
   this->render(frame, people, dt, this->time_s);
@@ -98,6 +102,59 @@ void FaceFxBase::addDebugProperties() {
   this->properties["show_landmarks"] = new Property(true, "Marker: the 5 landmarks used to align (eyes, nose, mouth corners)");
   this->properties["show_labels"] = new Property(true, "Marker: face ID and what happened (inference ms, reused n/interval, skip reason)");
   this->setPropertyGroup("Debug", {"markers", "show_crop", "show_landmarks", "show_labels"});
+}
+
+void FaceFxBase::addTriggerProperties() {
+  this->trigger_props = true;
+  this->properties["trigger"] = new Property("always",
+                                             "When the effect shows. always, or on an expression: mouth_open, smile, kiss, brows_up, "
+                                             "blink (both eyes), wink (one eye). Expressions come from FaceMesh: connect its 'faces'");
+  this->properties["trigger"]->setChoices("always;mouth_open;smile;kiss;brows_up;blink;wink");
+  this->properties["trigger_mode"] =
+      new Property("while", "while: the effect grows and fades with the expression; toggle: each time switches it on or off");
+  this->properties["trigger_mode"]->setChoices("while;toggle");
+  this->properties["trigger_level"] =
+      new Property(0.4, "How strong the expression must be for the full effect 0..1. Lower = reacts sooner");
+  this->properties["trigger_level"]->setMin(0.05);
+  this->properties["trigger_level"]->setMax(1);
+  this->setPropertyGroup("Trigger", {"trigger", "trigger_mode", "trigger_level"});
+}
+
+void FaceFxBase::applyTrigger(std::vector<Person> &people, double dt) {
+  const std::string name = this->property("trigger").asString();
+  bool missing = false;
+  if(name != "always") {
+    const bool toggle = this->property("trigger_mode").asString() == "toggle";
+    const double level = std::max(0.05, this->property("trigger_level").asDouble());
+    for(auto &t : this->triggers) t.second.unseen++;
+    for(Person &p : people) {
+      Trigger &t = this->triggers[p.id];
+      t.unseen = 0;
+      missing = missing || !p.has_expressions;
+      auto it = p.expressions.find(name);
+      double value = it == p.expressions.end() ? 0 : it->second, goal = 0;
+      if(toggle) {
+        if(t.armed && value >= level) {
+          t.on = !t.on;
+          t.armed = false;
+        } else if(value < 0.5 * level) {
+          t.armed = true;
+        }
+        goal = t.on;
+      } else {
+        double x = std::min(1.0, std::max(0.0, (value / level - 0.4) / 0.6));
+        goal = x * x * (3 - 2 * x);
+      }
+      t.value += (goal - t.value) * (1 - std::exp(-dt / 0.05));
+      p.trigger = t.value;
+      p.pose_weight *= t.value;
+    }
+    for(auto it = this->triggers.begin(); it != this->triggers.end();)
+      it = it->second.unseen > 60 ? this->triggers.erase(it) : std::next(it);
+  }
+  if(missing && !this->trigger_error) this->setError("'trigger' needs expressions: connect FaceMesh 'faces' to the 'faces' input");
+  if(!missing && this->trigger_error) this->clearErrorText();
+  this->trigger_error = missing;
 }
 
 void FaceFxBase::debugFace(const Person &p, const cv::Mat &M, int N, DebugState state, const std::string &note) {
@@ -403,6 +460,27 @@ void FaceFxBase::readPeople(DataStream *input, std::vector<Person> &people, long
         while(p.pts68.size() < 68 && (ss >> x >> y >> v)) p.pts68.push_back(cv::Point2f(x, y));
         if(p.pts68.size() != 68) p.pts68.clear();
       }
+      if(c->hasProperty("mesh478")) {
+        // "x y z" per point, normalized
+        std::string text = c->properties["mesh478"]->asString();
+        const char *s = text.c_str();
+        char *end = nullptr;
+        p.mesh.reserve(478);
+        while(p.mesh.size() < 478) {
+          float q[3];
+          int k = 0;
+          for(; k < 3; k++, s = end) {
+            q[k] = std::strtof(s, &end);
+            if(end == s) break;
+          }
+          if(k < 3) break;
+          p.mesh.push_back(cv::Point3f(q[0], q[1], q[2]));
+        }
+        if(p.mesh.size() != 478) p.mesh.clear();
+      }
+      p.has_expressions = c->hasProperty("has_expressions");
+      for(auto it = c->properties.lower_bound("expr_"); it != c->properties.end() && it->first.compare(0, 5, "expr_") == 0; ++it)
+        p.expressions[it->first.substr(5)] = (float)it->second->asDouble();
       if(c->hasProperty("left_open")) p.openness = 0.5 * (num(c, "left_open") + num(c, "right_open"));
       people.push_back(p);
     }
@@ -416,6 +494,7 @@ void FaceFxBase::toPixels(Person &p, float W, float H) {
   p.nose = cv::Point2f(p.nose.x * W, p.nose.y * H);
   for(int k = 0; k < 2; k++) p.mouth[k] = cv::Point2f(p.mouth[k].x * W, p.mouth[k].y * H);
   for(cv::Point2f &q : p.pts68) q = cv::Point2f(q.x * W, q.y * H);
+  for(cv::Point3f &q : p.mesh) q = cv::Point3f(q.x * W, q.y * H, q.z * W);
 }
 
 }  // namespace mantle

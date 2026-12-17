@@ -1,0 +1,17 @@
+# title: Expression meter
+# category: Face detection
+# description: Measures expressions live and draws them as bars: open mouth, smile, kiss, raised brows, blink, wink (FaceMesh). Use it to find the right 'trigger_level' for face effects.
+# tags: face-detect
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style contours
+set mesh show_values 1
+create ImageDisplay out
+set out name "Expression meter"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 out 0

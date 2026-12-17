@@ -1,0 +1,20 @@
+# title: Fun: Face warp
+# category: Fun effects
+# description: Big eyes, slim jaw, small nose: bends faces live, no slow AI model. More faces in 'preset': baby, alien, bobblehead, chipmunk, long_face, big_nose, grumpy, caricature, swirl, beauty... or use the sliders.
+# tags: fx, face-edit
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style off
+create FaceWarp fx
+set fx preset alien
+create ImageDisplay out
+set out name "Face warp"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 fx 0
+connect mesh 1 fx 1
+connect fx 0 out 0

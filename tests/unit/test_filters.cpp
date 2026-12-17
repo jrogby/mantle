@@ -1,6 +1,8 @@
 // The merged image filters (ColorSpace, Levels, ...): run one image through a module
 
 #include <memory>
+#include <sstream>
+#include "DataGenericContainer.h"
 #include "DataStream.h"
 #include "Factory.h"
 #include "Module.h"
@@ -132,4 +134,61 @@ TEST(old_module_names) {
   }
   std::unique_ptr<Module> amplify(Factory::getInstance()->create("Amplify"));
   CHECK(amplify->property("amplification").asDouble() == 0.2);
+}
+
+// FaceWarp reacts to the expressions FaceMesh adds to the faces
+TEST(face_warp_trigger) {
+  cv::Mat image(200, 200, CV_8UC3);
+  for(int y = 0; y < 200; y++)
+    for(int x = 0; x < 200; x++) image.at<cv::Vec3b>(y, x) = cv::Vec3b(x, y, (x / 8 + y / 8) % 2 * 255);
+  std::ostringstream mesh;
+  for(int k = 0; k < 478; k++) {
+    double x = 0.5, y = 0.5;
+    if(k == 234) x = 0.3;
+    if(k == 454) x = 0.7;
+    if(k == 10) y = 0.25;
+    if(k == 152) y = 0.75;
+    mesh << x << " " << y << " 0 ";
+  }
+  DataStream in("cv::Mat"), in_faces("face");
+  std::unique_ptr<Module> m(Factory::getInstance()->create("FaceWarp"));
+  m->property("use_thread").set(false);
+  m->property("preset").set("swirl");
+  m->setInput(&in, 0);
+  m->setInput(&in_faces, 1);
+  m->start();
+
+  // is the picture changed after some frames with this smile?
+  auto warped = [&](double smile, bool expressions = true) {
+    DataGenericContainer face;
+    face.properties["id"] = new Property(1);
+    for(const char *k : {"face_x", "face_y"}) face.properties[k] = new Property(0.3);
+    for(const char *k : {"width", "height"}) face.properties[k] = new Property(0.4);
+    face.properties["mesh478"] = new Property(mesh.str());
+    if(expressions) {
+      face.properties["has_expressions"] = new Property(1);
+      face.properties["expr_smile"] = new Property(smile);
+    }
+    DataGenericList list = {&face};
+    for(int i = 0; i < 500; i++) {
+      in_faces.push(&list);
+      in.push(&image);
+      m->poll();
+    }
+    auto *out = static_cast<cv::Mat *>(m->getOutput(0)->getData());
+    return out != nullptr && cv::norm(*out, image, cv::NORM_INF) > 20;
+  };
+  CHECK(warped(0));  // always
+  m->property("trigger").set("smile");
+  CHECK(!warped(0));
+  CHECK(warped(0.8));
+  CHECK(!warped(0));
+  m->property("trigger_mode").set("toggle");
+  CHECK(warped(0.8));
+  CHECK(warped(0));
+  CHECK(!warped(0.8));
+  CHECK(m->errorText().empty());
+  warped(0, false);
+  CHECK(!m->errorText().empty());  // no FaceMesh connected
+  m->stop();
 }

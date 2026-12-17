@@ -35,7 +35,10 @@ class FaceMeshModule : public FaceAnalysisBase {
   double run(const cv::Mat &frame, const Crop &crop, Mesh &m);
   void draw(cv::Mat &out, const Mesh &m);
 
-  OnnxModel net;
+  bool findExpressions(const Mesh &m, DataGenericContainer *c);
+  void drawValues(cv::Mat &out, const Mesh &m, DataGenericContainer *c);
+
+  OnnxModel net, expression_net;
   bool model_loaded = false;
   struct Last {
     Mesh mesh;

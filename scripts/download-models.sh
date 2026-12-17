@@ -49,6 +49,7 @@ head_detection_yolov9_t_wholebody34.onnx   8192670   $HP/yolov9_t_wholebody34_01
 head_detection_deimv2_n_wholebody49.onnx   15984571  $HP/deimv2_hgnetv2_n_wholebody49_boxes_only.onnx
 head_detection_deimv2_s_wholebody49.onnx   42446950  $HP/deimv2_dinov3_s_wholebody49_boxes_only.onnx
 face_landmarks_hrffa_hg0_256.onnx          6880606   $HP/hrffa_hg0_ibug68_Nx3x256x256.onnx
+face_mesh_mediapipe_blendshapes.onnx       1862967   $VM/face_blendshapes_Nx146x2.onnx
 face_mesh_mediapipe_478.onnx               4955447   $VM/face_landmarks_detector_Nx3x256x256.onnx
 face_landmarks_hrffa_vitt_256.onnx         35805656  $HP/hrffa_vitt_ibug68_Nx3x256x256.onnx
 head_pose_hfhpe_vitt_128.onnx              22559426  $HP/vitt_distill_128_ypr_unified_v19_r180_lr2e4.tar.gz#vitt_distill_128_ypr_unified_v19_r180_lr2e4/hfhpe_vitt_ypr_kappa_1x3x128x128.onnx

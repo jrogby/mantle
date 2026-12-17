@@ -299,6 +299,7 @@ FaceEditModule::FaceEditModule() : FaceFxBase() {
   this->setPropertyGroup("Head", {"head_pitch", "head_yaw", "head_roll"});
   this->setPropertyGroup("Paste", {"blend", "feather", "every_frame"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->addTriggerProperties();
   this->addDebugProperties();
 }
 

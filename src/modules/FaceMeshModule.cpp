@@ -12,6 +12,10 @@
  *            mesh478     "x y z ..." 478 x (x, y normalized 0..1; z depth in the
  *                        unit of x, smaller is closer, 0 at the head's centre)
  *            mesh_score  0..1, how sure the model is that this is a face
+ *          and with 'expressions' on, from MediaPipe's blendshape model (~0.5 ms):
+ *            expr_mouth_open, expr_smile, expr_kiss, expr_brows_up,
+ *            expr_blink, expr_wink   0..1
+ *            blendshapes "v ..." the 52 ARKit values (order: FaceMeshData.h)
  * Triangles and contour lines: FaceMeshData.h.
  */
 
@@ -26,14 +30,17 @@
 
 namespace mantle {
 
-MODULE_DECLARE(FaceMesh, "native",
-               "3-D face mesh: 478 points per face including the irises (MediaPipe), ~2 ms per face. Draws it as lines, wireframe, points "
-               "or a shaded mask, and passes the points on to other modules. Connect FaceDetector 'source' and 'faces'.");
+MODULE_DECLARE(
+    FaceMesh, "native",
+    "3-D face mesh: 478 points per face including the irises (MediaPipe), ~2 ms per face. Draws it as lines, wireframe, points "
+    "or a shaded mask, and passes the points on to other modules. Also measures expressions (smile, open mouth, wink...) that face "
+    "effects can react to ('trigger'). Connect FaceDetector 'source' and 'faces'.");
 
 static void fm_model_changed(Property *property, void *userdata) { static_cast<FaceMeshModule *>(userdata)->requestModelReload(); }
 
-static const int SIZE = 256;                             // model input
-static const int EYE_OUTER[2] = {33, 263};               // outer eye corners, image left and right
+static const int SIZE = 256;                // model input
+static const int EYE_OUTER[2] = {33, 263};  // outer eye corners, image left and right
+static const char *EXPRESSION_MODEL = "data/models/face_mesh_mediapipe_blendshapes.onnx";
 static const int LIDS[2][2] = {{159, 145}, {386, 374}};  // middle of the upper and lower lid, same order as the irises
 static const char *MODEL = "data/models/face_mesh_mediapipe_478.onnx";
 
@@ -52,6 +59,11 @@ FaceMeshModule::FaceMeshModule() : FaceAnalysisBase() {
   this->properties["smoothing"]->setMin(0);
   this->properties["smoothing"]->setMax(1);
 
+  this->properties["expressions"] = new Property(true,
+                                                 "Measure expressions: mouth_open, smile, kiss, brows_up, blink, wink, each 0..1, for "
+                                                 "the 'trigger' of face effects. Speed: under 1 ms per face");
+  this->properties["show_values"] = new Property(false, "Draw the expression values as bars next to the face");
+
   this->properties["style"] = new Property("wireframe",
                                            "wireframe: all triangles; contours: eyes, brows, nose, lips and face outline; points: the 478 "
                                            "points; mask: shaded 3-D surface; off: no drawing, only the data");
@@ -63,8 +75,8 @@ FaceMeshModule::FaceMeshModule() : FaceAnalysisBase() {
   this->properties["opacity"]->setMax(1);
   this->properties["irises"] = new Property(true, "Draw the irises too");
   this->properties["black_background"] = new Property(false, "Draw the mesh on black instead of on the picture");
-  this->setPropertyGroup("Mesh", {"min_score", "smoothing"});
-  this->setPropertyGroup("Display", {"style", "color", "opacity", "irises", "black_background"});
+  this->setPropertyGroup("Mesh", {"min_score", "smoothing", "expressions"});
+  this->setPropertyGroup("Display", {"style", "color", "opacity", "irises", "black_background", "show_values"});
   this->setPropertyGroup("Internal", {"backend", "model_info"});
 }
 
@@ -83,6 +95,9 @@ void FaceMeshModule::loadModel() {
     this->setError(std::string("Unable to load ") + MODEL + " (scripts/download-models.sh mesh): " + this->net.error());
     return;
   }
+  if(!this->expression_net.load(EXPRESSION_MODEL, "ort_cpu"))
+    LOGM(MANTLE_WARNING,
+         "no expressions, unable to load " << EXPRESSION_MODEL << " (scripts/download-models.sh mesh): " << this->expression_net.error());
   this->property("model_info").setInfo(this->net.describe());
 }
 
@@ -178,6 +193,7 @@ void FaceMeshModule::analyze(const cv::Mat &frame, DataGenericList &faces, cv::M
   const float W = (float)frame.cols, H = (float)frame.rows;
   const double smoothing = this->property("smoothing").asDouble(), min_score = this->property("min_score").asDouble();
   std::vector<Mesh> meshes;
+  std::vector<DataGenericContainer *> drawn;
   for(DataGenericContainer *c : faces) {
     Crop crop;
     if(!cropFromFace(c, W, H, crop)) continue;
@@ -201,6 +217,7 @@ void FaceMeshModule::analyze(const cv::Mat &frame, DataGenericList &faces, cv::M
     }
     if(m.empty()) return;  // the model failed, error is set
     set(c, "mesh_score", score);
+    if(!this->expression_net.empty() && this->property("expressions").asBool()) set(c, "has_expressions", 1);
     if(score < min_score) {
       this->last.erase(id);
       continue;
@@ -215,15 +232,86 @@ void FaceMeshModule::analyze(const cv::Mat &frame, DataGenericList &faces, cv::M
     text.precision(5);
     for(int k = 0; k < FaceMeshData::POINTS; k++) text << (k ? " " : "") << m[k].x / W << " " << m[k].y / H << " " << m[k].z / W;
     setStr(c, "mesh478", text.str());
+    if(this->property("expressions").asBool() && !this->findExpressions(m, c)) return;
     meshes.push_back(m);
+    drawn.push_back(c);
   }
   this->found = (int)meshes.size();
   if(style != "off")
     for(const Mesh &m : meshes) this->draw(out, m);
+  if(this->property("show_values").asBool()) {
+    if(style == "off") out = frame.clone();
+    for(size_t k = 0; k < meshes.size(); k++) this->drawValues(out, meshes[k], drawn[k]);
+  }
 
   this->smoother.forget(this->frame_no);
   for(auto it = this->last.begin(); it != this->last.end();)
     it = this->frame_no - it->second.frame > 60 ? this->last.erase(it) : std::next(it);
+}
+
+static const char *EXPRESSIONS[] = {"mouth_open", "smile", "kiss", "brows_up", "blink", "wink"};
+
+bool FaceMeshModule::findExpressions(const Mesh &m, DataGenericContainer *c) {
+  using namespace FaceMeshData;
+  if(this->expression_net.empty()) return true;
+  int size[3] = {1, 146, 2};
+  cv::Mat points(3, size, CV_32F), o;
+  float *p = points.ptr<float>();
+  for(int k = 0; k < 146; k++) p[2 * k] = m[EXPRESSION_POINTS[k]].x, p[2 * k + 1] = m[EXPRESSION_POINTS[k]].y;
+  try {
+    o = this->expression_net.run({std::make_pair(std::string(), points)});
+  } catch(std::exception &e) {
+    this->setError(std::string("expression model failed: ") + e.what());
+    return false;
+  }
+  if(o.total() != BLENDSHAPES) {
+    this->setError("unexpected expression model output (expects 52 values)");
+    return false;
+  }
+  const float *v = o.ptr<float>();
+  std::ostringstream text;
+  text.precision(3);
+  for(int k = 0; k < BLENDSHAPES; k++) text << (k ? " " : "") << v[k];
+  setStr(c, "blendshapes", text.str());
+  set(c, "has_expressions", 1);
+  const float closed = std::min(v[eyeBlinkLeft], v[eyeBlinkRight]);
+  // the model's jawOpen hardly moves before the mouth is wide open: use the gap between the lips
+  const double gap = cv::norm(m[13] - m[14]) / std::max(1.0, cv::norm(m[78] - m[308]));
+  set(c, "expr_mouth_open", std::min(1.0, gap / 0.6));
+  set(c, "expr_smile", (v[mouthSmileLeft] + v[mouthSmileRight]) / 2);
+  set(c, "expr_kiss", v[mouthPucker]);
+  // a relaxed face already gives 0.3-0.5
+  set(c, "expr_brows_up", std::max(0.0, (std::max(v[browInnerUp], (v[browOuterUpLeft] + v[browOuterUpRight]) / 2) - 0.4) / 0.6));
+  set(c, "expr_blink", closed);
+  set(c, "expr_wink", std::max(v[eyeBlinkLeft], v[eyeBlinkRight]) - closed);
+  return true;
+}
+
+void FaceMeshModule::drawValues(cv::Mat &out, const Mesh &m, DataGenericContainer *c) {
+  if(!has(c, "has_expressions")) return;
+  const double s = std::max(0.5, out.rows / 1080.0);
+  const int row = cvRound(34 * s), bar = cvRound(150 * s), label = cvRound(165 * s), width = label + bar + cvRound(20 * s);
+  cv::Rect2f face = cv::boundingRect([&m] {
+    std::vector<cv::Point2f> q;
+    for(const cv::Point3f &p : m) q.push_back(cv::Point2f(p.x, p.y));
+    return q;
+  }());
+  // right of the face, or left of it when there is no room
+  int x = cvRound(face.x + face.width * 1.15f), y = cvRound(face.y);
+  if(x + width > out.cols) x = std::max(0, cvRound(face.x - face.width * 0.15f) - width);
+  cv::Rect panel = cv::Rect(x, y, width, row * 6 + cvRound(12 * s)) & cv::Rect(0, 0, out.cols, out.rows);
+  if(panel.empty()) return;
+  out(panel) *= 0.35;
+  for(int k = 0; k < 6; k++) {
+    double v = std::min(1.0, std::max(0.0, num(c, (std::string("expr_") + EXPRESSIONS[k]).c_str())));
+    int top = y + cvRound(6 * s) + k * row;
+    cv::putText(out, EXPRESSIONS[k], cv::Point(x + cvRound(10 * s), top + cvRound(24 * s)), cv::FONT_HERSHEY_SIMPLEX, 0.7 * s,
+                cv::Scalar(235, 235, 235), std::max(1, cvRound(1.5 * s)), cv::LINE_AA);
+    cv::Rect full(x + label, top + cvRound(8 * s), bar, cvRound(18 * s));
+    cv::rectangle(out, full, cv::Scalar(90, 90, 90), cv::FILLED);
+    full.width = cvRound(bar * v);
+    if(full.width > 0) cv::rectangle(out, full, v >= 0.4 ? cv::Scalar(90, 230, 90) : cv::Scalar(255, 220, 60), cv::FILLED);
+  }
 }
 
 // every edge of the triangles once

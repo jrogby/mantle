@@ -92,6 +92,7 @@ FaceAgeModule::FaceAgeModule() : FaceFxBase() {
   this->setPropertyGroup("Age", {"age", "target_age", "apply", "keep_live", "blend", "feather", "every_frame"});
   this->setPropertyShowIf("apply=difference", {"keep_live"});
   this->setPropertyGroup("Faces", {"max_faces", "min_face"});
+  this->addTriggerProperties();
   this->addDebugProperties();
 }
 

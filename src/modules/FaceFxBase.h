@@ -38,9 +38,13 @@ class FaceFxBase : public ImageFilterModule {
     cv::Point2f gaze;           // gaze point on the screen, 0..1 (viewer's screen)
     double yaw = 0, pitch = 0;  // deg, image-right / up positive
     bool blink = false;
-    double openness = 1;             // eyelid opening (0 closed .. ~0.3 open), 1 if unknown
-    double pose_weight = 1;          // HeadPose: 0..1, effects fade out as the head turns away (1 without HeadPose)
-    std::vector<cv::Point2f> pts68;  // FaceLandmarks 'points68' (iBUG 68 points), empty without it
+    double openness = 1;            // eyelid opening (0 closed .. ~0.3 open), 1 if unknown
+    double pose_weight = 1;         // HeadPose: 0..1, effects fade out as the head turns away (1 without HeadPose)
+    double trigger = 1;             // 0..1, see addTriggerProperties(); already part of pose_weight
+    std::vector<cv::Point3f> mesh;  // FaceMesh 'mesh478': 478 points, px, empty without it
+    bool has_expressions = false;
+    std::map<std::string, float> expressions;  // FaceMesh 'expr_*' without the prefix: smile, mouth_open, ... 0..1
+    std::vector<cv::Point2f> pts68;            // FaceLandmarks 'points68' (iBUG 68 points), empty without it
   };
 
   struct Particle {
@@ -64,6 +68,10 @@ class FaceFxBase : public ImageFilterModule {
   void debugFace(const Person &p, const cv::Mat &M, int N, DebugState state, const std::string &note);
   // faces of 'people' not in 'used': skipped, with the reason
   void debugSkipped(const std::vector<Person> &people, const std::vector<const Person *> &used, float min_face, bool need_landmarks);
+  // 'trigger': the effect runs only while (or is switched by) an expression
+  // FaceMesh sees. A subclass calls this in its constructor; the base then
+  // scales each person's pose_weight (and sets 'trigger').
+  void addTriggerProperties();
   static double msSince(int64 tick) { return (cv::getTickCount() - tick) * 1000.0 / cv::getTickFrequency(); }
   virtual void render(cv::Mat &frame, const std::vector<Person> &people, double dt, double t) = 0;
 
@@ -131,6 +139,15 @@ class FaceFxBase : public ImageFilterModule {
   std::vector<DebugFace> debug_faces;
   bool debug_props = false, debug_on = false;
   void drawDebug(cv::Mat &frame);
+
+  struct Trigger {
+    bool on = false, armed = true;  // toggle
+    double value = 0;               // eased
+    int unseen = 0;
+  };
+  std::map<int, Trigger> triggers;  // by face id
+  bool trigger_props = false, trigger_error = false;
+  void applyTrigger(std::vector<Person> &people, double dt);
 
   DataStream *input_data;
   BySeq<std::vector<Person> > in_people;

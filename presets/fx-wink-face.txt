@@ -1,0 +1,22 @@
+# title: Fun: Wink to change face
+# category: Fun effects
+# description: Wink with one eye to turn into a chipmunk, wink again to turn back (FaceWarp 'trigger' = wink, 'trigger_mode' = toggle). Change the face in 'preset'.
+# tags: fx, face-edit
+# source: camera, video
+create Camera cam
+create FaceDetector faces
+set faces markers 0
+create FaceMesh mesh
+set mesh style off
+create FaceWarp fx
+set fx preset chipmunk
+set fx trigger wink
+set fx trigger_mode toggle
+create ImageDisplay out
+set out name "Wink face"
+connect cam 0 faces 0
+connect faces 2 mesh 0
+connect faces 1 mesh 1
+connect mesh 0 fx 0
+connect mesh 1 fx 1
+connect fx 0 out 0
