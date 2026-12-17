@@ -51,7 +51,7 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - GUI: preset categories, module groups, file picker; presets 31–51 (restore, swap, bench, record).
 - Fixes: crash on stop, Dock icon, window and preview bugs; ONNX models out of git, download script.
 
-## 2026-12-01 (one large commit after the remake)
+## 2026-11-12 - 2026-12-03
 - Eye and face tracking: EyeTracker (Haar), EyeTracker2 (MediaPipe iris landmarks), FaceDetector
   (YuNet, bundled with its MIT licence), MultiPersonTracker, shared FaceTrackerBase / FaceUtils.
 - Face effects on FaceFxBase: LaserEyes, ThermalScan, NeonGaze, FunhouseMirror, AsciiMirror,
