@@ -158,6 +158,22 @@ TEST(tonemap_preset_becomes_custom) {
   CHECK_EQ(m->property("preset").asString(), std::string("natural"));
 }
 
+TEST(gpu_transform_preset_becomes_custom) {
+  ModulePtr m = create("GpuTransform");
+  m->property("height").set(720);
+  m->property("preset").set("right_half");
+  CHECK_EQ(m->property("crop_x").asDouble(), 0.5);
+  CHECK_EQ(m->property("crop_w").asDouble(), 0.5);
+  m->property("preset").set("rotate_right");
+  CHECK_EQ(m->property("crop_w").asDouble(), 1.0);
+  CHECK_EQ(m->property("rotate").asString(), std::string("90"));
+  CHECK_EQ(m->property("height").asInteger(), 720);  // the size is not part of a preset
+  CHECK_EQ(m->property("preset").asString(), std::string("rotate_right"));
+  m->property("flip").set("horizontal");
+  CHECK_EQ(m->property("preset").asString(), std::string("custom"));
+  CHECK_EQ(m->property("rotate").asString(), std::string("90"));
+}
+
 TEST(model_preset_sets_model_input) {
   ModulePtr m = create("FaceRestore");
   m->property("preset").set("gpen_256");

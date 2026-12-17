@@ -16,6 +16,34 @@ MODULE_DECLARE(GpuTransform, "native",
                "CPU. Input and 'frame' output are GPU frames (from Video with decoder = videotoolbox); the 'image' output is a BGR "
                "cv::Mat, converted only when connected.");
 
+namespace {
+
+// Common transforms; the output size (width, height) is not part of them
+struct Preset {
+  const char *name;
+  double x, y, w, h;
+  const char *rotate, *flip;
+  const char *about;
+};
+
+const Preset kPresets[] = {
+    {"none", 0, 0, 1, 1, "0", "none", "unchanged"},
+    {"rotate_right", 0, 0, 1, 1, "90", "none", "90° clockwise"},
+    {"rotate_left", 0, 0, 1, 1, "270", "none", "90° counter-clockwise"},
+    {"upside_down", 0, 0, 1, 1, "180", "none", "turned 180°"},
+    {"mirror", 0, 0, 1, 1, "0", "horizontal", "left and right swapped"},
+    {"left_half", 0, 0, 0.5, 1, "0", "none", "left eye of side-by-side VR"},
+    {"right_half", 0.5, 0, 0.5, 1, "0", "none", "right eye of side-by-side VR"},
+    {"top_half", 0, 0, 1, 0.5, "0", "none", "first eye of over-under VR"},
+    {"bottom_half", 0, 0.5, 1, 0.5, "0", "none", "second eye of over-under VR"},
+    {"zoom_2x", 0.25, 0.25, 0.5, 0.5, "0", "none", "the middle of the image"},
+};
+
+void gt_preset(Property *, void *userdata) { static_cast<GpuTransformModule *>(userdata)->applyPreset(); }
+void gt_param(Property *, void *userdata) { static_cast<GpuTransformModule *>(userdata)->paramChanged(); }
+
+}  // namespace
+
 GpuTransformModule::GpuTransformModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();
   this->input = nullptr;
@@ -23,6 +51,16 @@ GpuTransformModule::GpuTransformModule() : Module(MANTLE_MODULE_INPUT | MANTLE_M
   this->declareOutput(0, &this->out.frame, new DataStreamInfo("frame", "Frame", "Transformed frames in GPU memory (BGRA)"));
   this->declareOutput(1, &this->out.image,
                       new DataStreamInfo("image", "cv::Mat", "Transformed frames as BGR image (converted when connected)"));
+
+  std::string names, about;
+  for(const Preset &p : kPresets) {
+    names += std::string(p.name) + ";";
+    about += std::string(p.name) + " = " + p.about + "; ";
+  }
+  this->properties["preset"] =
+      new Property("none", "Common transforms, set crop, rotate and flip: " + about + "custom = your own settings below");
+  this->properties["preset"]->setChoices(names + "custom");
+  this->properties["preset"]->addCallback(gt_preset, this);
 
   this->properties["crop_x"] = new Property(0.0, "Crop: left edge, fraction of the width (0..1)");
   this->properties["crop_y"] = new Property(0.0, "Crop: top edge, fraction of the height (0..1)");
@@ -34,6 +72,38 @@ GpuTransformModule::GpuTransformModule() : Module(MANTLE_MODULE_INPUT | MANTLE_M
   this->properties["flip"]->setChoices("none;horizontal;vertical;both");
   this->properties["width"] = new Property(0, "Output width in pixels (0 = from height, or crop size)");
   this->properties["height"] = new Property(0, "Output height in pixels (0 = from width, or crop size)");
+
+  for(const char *k : {"crop_x", "crop_y", "crop_w", "crop_h", "rotate", "flip"}) this->properties[k]->addCallback(gt_param, this);
+}
+
+void GpuTransformModule::applyPreset() {
+  std::string name = this->property("preset").asString();
+  for(const Preset &p : kPresets) {
+    if(name != p.name) continue;
+    this->applying = true;
+    this->property("crop_x").set(p.x);
+    this->property("crop_y").set(p.y);
+    this->property("crop_w").set(p.w);
+    this->property("crop_h").set(p.h);
+    this->property("rotate").set(p.rotate);
+    this->property("flip").set(p.flip);
+    this->applying = false;
+    return;
+  }
+}
+
+void GpuTransformModule::paramChanged() {
+  if(this->applying) return;
+  std::string name = this->property("preset").asString();
+  for(const Preset &p : kPresets) {
+    if(name != p.name) continue;
+    // callbacks fire on every set (also restoring a slot): only a real change leaves the preset
+    auto same = [this](const char *k, double v) { return std::fabs(this->property(k).asDouble() - v) < 1e-6; };
+    bool match = same("crop_x", p.x) && same("crop_y", p.y) && same("crop_w", p.w) && same("crop_h", p.h) &&
+                 this->property("rotate").asString() == p.rotate && this->property("flip").asString() == p.flip;
+    if(!match) this->property("preset").set("custom");
+    return;
+  }
 }
 
 void GpuTransformModule::notifyData(DataStream *source) { this->notifyUpdate(); }
