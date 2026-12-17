@@ -49,6 +49,7 @@ void Factory::init() {
   REGISTER_MODULE(InfoOverlay);
   REGISTER_MODULE(GpuTransform);
   REGISTER_MODULE(ProxyComposite);
+  REGISTER_MODULE(ToneMap);
   REGISTER_MODULE(Justify);
   REGISTER_MODULE(Mask);
   REGISTER_MODULE(MirrorImage);

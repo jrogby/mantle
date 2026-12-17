@@ -95,6 +95,8 @@ libmantle_src = [
   'src/modules/ModelSettings.cpp',
   'src/modules/GpuTransformModule.cpp',
   'src/modules/ProxyCompositeModule.cpp',
+  'src/modules/ToneMapModule.cpp',
+  'src/modules/ToneMapGpu.mm',
   'src/modules/JustifyModule.cpp',
   'src/modules/MaskModule.cpp',
   'src/modules/MirrorImageModule.cpp',

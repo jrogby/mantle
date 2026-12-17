@@ -102,6 +102,7 @@ set(LIBMANTLE_SOURCES
     src/modules/FaceAgeModule.cpp
     src/modules/FaceEditModule.cpp
     src/modules/SuperResolutionModule.cpp
+    src/modules/ToneMapModule.cpp
     src/modules/FaceMaskModule.cpp
     src/modules/OnnxModel.cpp
     src/modules/FaceSwapModule.cpp
@@ -122,6 +123,7 @@ set(LIBMANTLE_SOURCES
     src/modules/VideoWriterModule.cpp
     src/modules/WindowSize.mm
     src/modules/VtSuperRes.mm
+    src/modules/ToneMapGpu.mm
     src/modules/ImageFilterModule.cpp
     src/modules/ImageModule.cpp
     src/modules/InvertModule.cpp
