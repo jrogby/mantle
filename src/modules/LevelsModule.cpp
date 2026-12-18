@@ -7,6 +7,7 @@ namespace mantle {
 MODULE_DECLARE(Levels, "native",
                "Changes the brightness of an 8-bit image, in this order: multiply by 'amplification', spread the histogram over the full "
                "range ('equalize', better contrast), invert. Works on gray and color images.");
+MODULE_CLASSIFY(Levels, "filter", "cpu", "filter");
 
 LevelsModule::LevelsModule() {
   MODULE_INIT();

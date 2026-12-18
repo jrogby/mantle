@@ -22,6 +22,7 @@ MODULE_DECLARE(NeonGaze, "native",
                "Fun: paint glowing neon light trails with your gaze (or your nose with FaceDetector). Each person gets their own colour, "
                "the painting slowly fades, a blink fires a particle firework with a shockwave. Connect EyeTracker2 'gaze' (or FaceDetector "
                "'faces') and the tracker's 'source' image.");
+MODULE_CLASSIFY(NeonGaze, "face-fx", "cpu", "fx");
 
 NeonGazeModule::NeonGazeModule() : FaceFxBase() {
   MODULE_INIT();

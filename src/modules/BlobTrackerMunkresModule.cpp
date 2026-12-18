@@ -9,6 +9,7 @@ namespace mantle {
 MODULE_DECLARE(BlobTrackerMunkres, "native",
                "Assigns persistent blob_id values by optimally matching blobs between frames with the Munkres (Hungarian) algorithm. Takes "
                "a 'blob' list and outputs a 'trackedblob' list; more robust than BlobTrackerGreedy for many close touches.");
+MODULE_CLASSIFY(BlobTrackerMunkres, "tracking", "cpu", "blobs");
 
 BlobTrackerMunkresModule::BlobTrackerMunkresModule() : BlobTrackerBaseModule() { MODULE_INIT(); }
 

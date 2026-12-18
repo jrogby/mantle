@@ -8,6 +8,7 @@ MODULE_DECLARE(
     Morphology, "native",
     "Grows or shrinks bright regions with a 3x3 kernel. Works on any image, typically a binary image after Threshold: erode "
     "removes white specks, dilate fills dark holes and merges fragments; open and close do the same but keep the region's size.");
+MODULE_CLASSIFY(Morphology, "filter", "cpu", "filter");
 
 MorphologyModule::MorphologyModule() {
   MODULE_INIT();

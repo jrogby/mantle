@@ -25,6 +25,7 @@ namespace mantle {
 MODULE_DECLARE(AsciiMirror, "native",
                "Fun: the camera as live ASCII art or Matrix-style glyph rain in which your face appears; the spot you look at lights up "
                "and a blink glitches the screen. Connect FaceDetector 'faces' (or EyeTracker2 'gaze') and the tracker's 'source' image.");
+MODULE_CLASSIFY(AsciiMirror, "face-fx", "cpu", "fx");
 
 static const std::string RAMP = " .,:;-~=+*xoahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?#MW&8%B@$";
 

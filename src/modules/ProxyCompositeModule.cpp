@@ -25,6 +25,7 @@ MODULE_DECLARE(ProxyComposite, "native",
                "Puts the result of processing a proxy (Video 'proxy' setting) back into the full-resolution frame: changed areas "
                "come from the processed proxy, scaled up and blended with soft edges; the rest keeps full resolution. Runs on the "
                "GPU; the output is a full-resolution GPU frame for VideoWriter.");
+MODULE_CLASSIFY(ProxyComposite, "utility", "gpu", "8k");
 
 static const size_t kPendingMax = 48;  // source frames kept while their proxy is processed
 

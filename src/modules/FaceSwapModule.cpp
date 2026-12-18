@@ -48,6 +48,7 @@ MODULE_DECLARE(FaceSwap, "native",
                "Face swap (inswapper_128 / moderno-faceswap-core ONNX + ArcFace): gives every detected face the identity from a source "
                "image, a face captured from the camera, or swaps people with each other. Connect FaceDetector 'faces' and 'source', "
                "optionally FaceMask 'mask'. Chain FaceRestore after it for a sharper face.");
+MODULE_CLASSIFY(FaceSwap, "face-fx", "onnx", "face-swap");
 
 static void fs_model_changed(Property *property, void *userdata) {
   assert(userdata != nullptr);

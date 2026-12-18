@@ -14,6 +14,7 @@ namespace mantle {
 MODULE_DECLARE(ImageDisplay, "native",
                "Shows the incoming image in a native desktop window named by 'name'. Accepts any image; intended for local debugging on "
                "the machine running MANTLE.");
+MODULE_CLASSIFY(ImageDisplay, "output", "cpu", "");
 
 static unsigned int _count = 0;
 static int _open_windows = 0;

@@ -24,6 +24,7 @@ namespace mantle {
 LOG_DECLARE("Pipeline");
 
 MODULE_DECLARE_EX(Pipeline, , "native", "Handle object list");
+MODULE_CLASSIFY_EX(Pipeline, , "utility", "cpu", "");
 
 // TODO: move to another file
 int g_config_delay = 5;

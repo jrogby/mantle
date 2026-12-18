@@ -34,6 +34,18 @@ def test_every_module_can_be_created(api):
     assert api.modules() == {}
 
 
+def test_every_module_is_classified(api):
+    """Each module has a task category, an engine and only preset tags (for UI lists and filters)."""
+    from test_presets import TAGS
+
+    details = api.get("/factory/list")["details"]
+    for name, m in details.items():
+        assert m["category"] in {"source", "filter", "detection", "tracking", "face-fx", "output", "utility"}, name
+        assert m["engine"] in {"cpu", "gpu", "onnx"}, name
+        assert set(m["tags"]) <= TAGS and len(set(m["tags"])) == len(m["tags"]), name
+    assert details["Video"]["category"] == "source" and details["FaceSwap"]["engine"] == "onnx"
+
+
 def test_build_run_stop(api):
     vid, gray = api.create("Video"), api.create("ColorSpace")
     api.set(vid, "filename", "media/target-1080p.mp4")

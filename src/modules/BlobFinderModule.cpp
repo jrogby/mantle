@@ -10,6 +10,7 @@ MODULE_DECLARE(
     BlobFinder, "native",
     "Finds connected white regions (contours) in a binary image and outputs one blob per region whose bounding box area is between "
     "min_size and max_size. Expects a 1-channel binary image (e.g. after Threshold); the image output shows the filled contours.");
+MODULE_CLASSIFY(BlobFinder, "detection", "cpu", "blobs");
 
 BlobFinderModule::BlobFinderModule() : ImageFilterModule() {
   MODULE_INIT();

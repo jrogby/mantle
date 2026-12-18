@@ -34,6 +34,7 @@ namespace mantle {
 MODULE_DECLARE(Tuio2, "native",
                "Sends tracked blobs as TUIO 2.0 messages over OSC/UDP to ip:port (pointers, tokens, bounds and hand/finger relations). "
                "Expects a 'trackedblob' list from a tracker.");
+MODULE_CLASSIFY(Tuio2, "output", "cpu", "blobs, fiducials, hands");
 
 enum {
   TUIO2_UNKNOWN = 0,

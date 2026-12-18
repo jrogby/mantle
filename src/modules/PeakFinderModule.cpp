@@ -10,6 +10,7 @@ namespace mantle {
 MODULE_DECLARE(PeakFinder, "native",
                "Finds the brightest pixels whose value lies between min_value and max_value and draws a box around up to max_peaks of "
                "them. Expects a 1-channel 8-bit image (e.g. from DistanceTransform); output is a black image with the peaks marked.");
+MODULE_CLASSIFY(PeakFinder, "detection", "cpu", "blobs");
 
 PeakFinderModule::PeakFinderModule() : ImageFilterModule() {
   MODULE_INIT();

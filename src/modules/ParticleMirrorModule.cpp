@@ -22,6 +22,7 @@ MODULE_DECLARE(
     ParticleMirror, "native",
     "Fun: your picture as ~20,000 living particles: they scatter from the spot you look at, flow with your head movement and explode when "
     "you blink, then reassemble. Connect EyeTracker2 'gaze' (or FaceDetector 'faces') and the tracker's 'source' image.");
+MODULE_CLASSIFY(ParticleMirror, "face-fx", "cpu", "fx");
 
 ParticleMirrorModule::ParticleMirrorModule() : FaceFxBase() {
   MODULE_INIT();

@@ -29,6 +29,7 @@ MODULE_DECLARE(VRFaceUnwarp, "native",
                "VR video: renders a straight, upright view of each face (both eyes) into one atlas image, so FaceMask, FaceSwap and "
                "FaceRestore work on VR footage; VRFaceRewarp puts the result back. Detects the lens (side by side / top-bottom, "
                "equirect / fisheye, FOV) by itself. Runs on the GPU from Video's 'frame' output.");
+MODULE_CLASSIFY(VRFaceUnwarp, "face-fx", "gpu", "vr, face-swap");
 
 static const double kDeg = M_PI / 180.0;
 

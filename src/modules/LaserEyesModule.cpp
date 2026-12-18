@@ -25,6 +25,7 @@ MODULE_DECLARE(LaserEyes, "native",
                "Fun: glowing laser beams shoot from the eyes in the direction the person looks. Beams charge while the eyes are open, a "
                "blink resets them with a flash, sparks fly where they hit the frame edge. Connect EyeTracker2 'gaze' (or FaceDetector "
                "'faces') and the tracker's 'source' image.");
+MODULE_CLASSIFY(LaserEyes, "face-fx", "cpu", "fx");
 
 LaserEyesModule::LaserEyesModule() : FaceFxBase() {
   MODULE_INIT();

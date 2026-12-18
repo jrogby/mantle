@@ -15,6 +15,7 @@ MODULE_DECLARE(InfoOverlay, "native",
                "Draws a text label and, optionally, a line per module (type, model, inference engine, status, ms per frame) on the "
                "image, to see which setup is running or to stamp it into a recording. Place it right before ImageDisplay or "
                "VideoWriter.");
+MODULE_CLASSIFY(InfoOverlay, "utility", "cpu", "benchmark");
 
 InfoOverlayModule::InfoOverlayModule() : ImageFilterModule() {
   MODULE_INIT();

@@ -35,6 +35,7 @@ MODULE_DECLARE(
     "3-D face mesh: 478 points per face including the irises (MediaPipe), ~2 ms per face. Draws it as lines, wireframe, points "
     "or a shaded mask, and passes the points on to other modules. Also measures expressions (smile, open mouth, wink...) that face "
     "effects can react to ('trigger'). Connect FaceDetector 'source' and 'faces'.");
+MODULE_CLASSIFY(FaceMesh, "detection", "onnx", "face-detect");
 
 static void fm_model_changed(Property *property, void *userdata) { static_cast<FaceMeshModule *>(userdata)->requestModelReload(); }
 

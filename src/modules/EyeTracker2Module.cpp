@@ -62,6 +62,7 @@ MODULE_DECLARE(EyeTracker2, "native",
                "Landmark-based eye tracker (v2): YuNet faces + MediaPipe iris landmarks give precise iris centers and eyelids. Gaze = iris "
                "relative to the eye corners plus head pose, with blink handling and One-Euro smoothing. Use alone or with FaceDetector on "
                "its 'faces' input; set 'calibrate' while looking at the screen center.");
+MODULE_CLASSIFY(EyeTracker2, "tracking", "onnx", "eyes");
 
 static void et2_model_changed(Property *property, void *userdata) {
   assert(userdata != nullptr);

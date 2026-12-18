@@ -8,6 +8,7 @@ MODULE_DECLARE(HuObjectFinder, "native",
                "Recognizes previously registered object shapes in a binary image by comparing contours using Hu moments and bounding box "
                "size. Expects a 1-channel binary image; set 'register' to learn a new object. Outputs recognized objects (id, position, "
                "angle) and a mask image.");
+MODULE_CLASSIFY(HuObjectFinder, "detection", "cpu", "blobs");
 
 static void draw_box(cv::Mat &image, cv::RotatedRect box, bool filled = false) {
   cv::Point2f boxPoints[4];

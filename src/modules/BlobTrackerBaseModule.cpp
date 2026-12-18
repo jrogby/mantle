@@ -8,6 +8,7 @@ namespace mantle {
 MODULE_DECLARE(BlobTrackerBase, "native",
                "Base class for blob trackers (not meant to be used directly). Takes a 'blob' list, assigns persistent blob_id values "
                "across frames and outputs a 'trackedblob' list; use BlobTrackerGreedy or BlobTrackerMunkres instead.");
+MODULE_CLASSIFY(BlobTrackerBase, "tracking", "cpu", "blobs");
 
 std::atomic<int> BlobTrackerBaseModule::id_counter{0};
 

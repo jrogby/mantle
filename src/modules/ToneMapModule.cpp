@@ -26,6 +26,7 @@ MODULE_DECLARE(ToneMap, "native",
                "Tone maps HDR video (HDR10/PQ, HLG, Dolby Vision base layer) to SDR on the GPU: exposure in f-stops, automatic "
                "exposure with compensation, tone curves (BT.2390, Hable, ACES, AgX, Reinhard, Mobius) and looks as presets. Input: "
                "Video's 'frame' output with hdr = keep; outputs an SDR GPU frame and a BGR image.");
+MODULE_CLASSIFY(ToneMap, "filter", "gpu", "filter, hdr");
 
 namespace {
 

@@ -11,6 +11,7 @@ namespace mantle {
 MODULE_DECLARE(Dump, "native",
                "Debug sink that logs every incoming data packet to the console: image size, channels and depth for images, or the number "
                "of items for blob/trackedblob lists. Accepts any stream type.");
+MODULE_CLASSIFY(Dump, "output", "cpu", "");
 
 DumpModule::DumpModule() : Module(MANTLE_MODULE_INPUT) {
   this->stream = nullptr;

@@ -40,6 +40,7 @@ MODULE_DECLARE(SuperResolution, "native",
                "Upscales video: Apple's VideoToolbox super resolution (quality or low latency), or ONNX upscalers (Real-ESRGAN, "
                "BSRGAN, UltraSharp, UltraMix) and temporal video models (TSPAN, RealBasicVSR) for steadier detail over time. Most "
                "models take seconds per 1080p frame: use them on video files and recordings, or shrink the input with max_input.");
+MODULE_CLASSIFY(SuperResolution, "filter", "onnx", "upscale");
 
 struct SrPreset {
   const char *name;

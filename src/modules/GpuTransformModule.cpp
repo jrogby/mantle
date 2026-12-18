@@ -15,6 +15,7 @@ MODULE_DECLARE(GpuTransform, "native",
                "Crops, rotates (90° steps), flips and resizes video frames on the GPU in a single pass, without copying them to the "
                "CPU. Input and 'frame' output are GPU frames (from Video with decoder = videotoolbox); the 'image' output is a BGR "
                "cv::Mat, converted only when connected.");
+MODULE_CLASSIFY(GpuTransform, "filter", "gpu", "filter, vr");
 
 namespace {
 

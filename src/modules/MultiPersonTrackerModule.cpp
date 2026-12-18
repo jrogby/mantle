@@ -39,6 +39,7 @@ MODULE_DECLARE(
     MultiPersonTracker, "native",
     "Tracks several people at once: each face gets a persistent ID, plus per-person iris positions and gaze. Outputs an annotated image, a "
     "'face' data list (boxes, eyes, gaze; normalized 0..1) and the clean source frame, e.g. for a face-swap module.");
+MODULE_CLASSIFY(MultiPersonTracker, "tracking", "cpu", "people");
 
 MultiPersonTrackerModule::MultiPersonTrackerModule() : FaceTrackerBase(true) {
   MODULE_INIT();

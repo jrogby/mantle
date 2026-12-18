@@ -31,6 +31,7 @@ namespace mantle {
 MODULE_DECLARE(FaceMask, "native",
                "Soft per-face masks: aligned box and/or an ONNX occlusion model (hands, hair, glasses in front of the face are left out). "
                "Outputs a frame-size mask for FaceRestore input 'mask' and a visualization. Connect FaceDetector 'faces' and 'source'.");
+MODULE_CLASSIFY(FaceMask, "face-fx", "onnx", "face-mask");
 
 static void fm_model_changed(Property *property, void *userdata) {
   assert(userdata != nullptr);

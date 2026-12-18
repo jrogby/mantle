@@ -24,6 +24,7 @@ MODULE_DECLARE(FaceWarp, "native",
                "Bends faces live: big eyes, slim jaw, long chin, smile, big head, swirl; ready-made ones in 'preset'. No AI model of its "
                "own, a few ms per face. Connect FaceMesh 'faces' and FaceDetector 'source'. 'trigger' can tie it to an expression, e.g. "
                "an open mouth.");
+MODULE_CLASSIFY(FaceWarp, "face-fx", "cpu", "face-edit");
 
 static void fw_preset(Property *, void *userdata) { static_cast<FaceWarpModule *>(userdata)->applyPreset(); }
 static void fw_slider(Property *, void *userdata) { static_cast<FaceWarpModule *>(userdata)->sliderChanged(); }

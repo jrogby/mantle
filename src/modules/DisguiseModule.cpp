@@ -28,6 +28,7 @@ namespace mantle {
 MODULE_DECLARE(Disguise, "native",
                "Fun: drawn-on disguises that stick to your head and turn with it: sunglasses + moustache + top hat, clown, cat, pirate, "
                "nerd, cyber visor. Each person blinks to change outfit. Connect FaceDetector 'faces' and its 'source' image.");
+MODULE_CLASSIFY(Disguise, "face-fx", "cpu", "fx");
 
 static const char *OUTFITS[] = {"classic", "clown", "cat", "pirate", "nerd", "cyber"};
 static const int N_OUTFITS = 6;

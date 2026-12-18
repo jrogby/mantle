@@ -11,6 +11,7 @@ namespace mantle {
 MODULE_DECLARE(Combine, "native",
                "Overlays the second image on top of the first: wherever the second image's first channel is non-zero it replaces the first "
                "image, black is transparent. Both images must have the same size; useful for drawing debug output over the camera image.");
+MODULE_CLASSIFY(Combine, "utility", "cpu", "compare");
 
 CombineModule::CombineModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();

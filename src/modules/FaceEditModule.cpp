@@ -46,6 +46,7 @@ MODULE_DECLARE(FaceEdit, "native",
                "Changes facial expressions and head rotation (LivePortrait): smile, eyebrows, gaze, mouth, eye and lip opening. "
                "Connect FaceDetector 'source' and FaceLandmarks 'faces' (68 points for eye/lip opening). The models take ~0.13 s per "
                "face; live, frames in between follow the latest result. Turn on 'every_frame' for video files and recordings.");
+MODULE_CLASSIFY(FaceEdit, "face-fx", "onnx", "face-edit");
 
 static void fe_preset(Property *, void *userdata) { static_cast<FaceEditModule *>(userdata)->applyPreset(); }
 static void fe_slider(Property *, void *userdata) { static_cast<FaceEditModule *>(userdata)->sliderChanged(); }

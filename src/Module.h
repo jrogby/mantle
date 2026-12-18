@@ -58,6 +58,23 @@ typedef struct {
   std::string name##module::getAuthor() { return module_author; }           \
   Module *factory_create_##name() { return new name##module(); }
 
+/*! \brief Classify a module for the UI (put next to MODULE_DECLARE)
+ *
+ * \param name Name of the module
+ * \param category Task: one of MODULE_CATEGORIES
+ * \param engine Where it runs: one of MODULE_ENGINES
+ * \param tags Comma-separated preset tags (tests/integration/test_presets.py), may be ""
+ */
+#define MODULE_CLASSIFY(name, category, engine, tags) MODULE_CLASSIFY_EX(name, Module, category, engine, tags)
+#define MODULE_CLASSIFY_EX(name, module, category, engine, tags) \
+  std::string name##module::getCategory() { return category; }   \
+  std::string name##module::getEngine() { return engine; }       \
+  std::string name##module::getTags() { return tags; }
+
+/*! \brief Task categories and engines a module can be classified with */
+inline const std::vector<std::string> MODULE_CATEGORIES = {"source", "filter", "detection", "tracking", "face-fx", "output", "utility"};
+inline const std::vector<std::string> MODULE_ENGINES = {"cpu", "gpu", "onnx"};
+
 /*! \brief Call initialization of the module (must be inserted in constructor)
  */
 #define MODULE_INIT()                                                   \
@@ -70,7 +87,10 @@ typedef struct {
  public:                                \
   virtual std::string getName();        \
   virtual std::string getDescription(); \
-  virtual std::string getAuthor();
+  virtual std::string getAuthor();      \
+  virtual std::string getCategory();    \
+  virtual std::string getEngine();      \
+  virtual std::string getTags();
 
 enum {
   MANTLE_MODULE_NONE = 0x00000000,   /*< Module have no input/output */
@@ -313,6 +333,12 @@ class Module {
   /*! \brief Get the author of the module
 	 */
   virtual std::string getAuthor() = 0;
+
+  /*! \brief Task category (MODULE_CATEGORIES), engine (MODULE_ENGINES) and comma-separated tags
+	 */
+  virtual std::string getCategory() { return "utility"; }
+  virtual std::string getEngine() { return "cpu"; }
+  virtual std::string getTags() { return ""; }
 
   /*! \brief Show on console all information on the module
 	 */

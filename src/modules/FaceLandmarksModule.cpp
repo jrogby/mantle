@@ -29,6 +29,7 @@ namespace mantle {
 MODULE_DECLARE(FaceLandmarks, "native",
                "68 face landmarks per face (HRFFA), robust to profile and strong up/down angles: fills in the eye/nose/mouth points for "
                "faces the head detector found, steadies them, and marks which points are visible.");
+MODULE_CLASSIFY(FaceLandmarks, "detection", "onnx", "face-detect");
 
 static void fl_model_changed(Property *property, void *userdata) { static_cast<FaceLandmarksModule *>(userdata)->requestModelReload(); }
 

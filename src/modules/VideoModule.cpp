@@ -17,6 +17,7 @@ namespace mantle {
 
 MODULE_DECLARE(Video, "native",
                "Plays a video file frame by frame as a pipeline source, optionally looping at the end. Output is a 3-channel BGR image.");
+MODULE_CLASSIFY(Video, "source", "gpu", "");
 
 static void videoFileChanged(Property *prop, void *inst) {
   VideoModule *m = static_cast<VideoModule *>(inst);

@@ -16,6 +16,7 @@ MODULE_DECLARE(
     FiducialFinder, "native",
     "Detects reacTIVision 'amoeba' fiducial markers and outputs their id, position and angle. Expects a 1-channel binary image (errors "
     "otherwise, e.g. after Threshold); the image output shows annotated markers. Connect the data output to a tracker and Tuio.");
+MODULE_CLASSIFY(FiducialFinder, "detection", "cpu", "fiducials");
 
 typedef struct {
   Segmenter segmenter;

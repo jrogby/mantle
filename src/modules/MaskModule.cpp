@@ -9,6 +9,7 @@ MODULE_DECLARE(
     Mask, "native",
     "Blacks out the image wherever the mask is black. The mask comes from the second input, from an image file, or both; another "
     "size is scaled to the image. Set 'saveas' to save the current input frame, e.g. to paint a mask from it.");
+MODULE_CLASSIFY(Mask, "filter", "cpu", "filter");
 
 static void fileChanged(Property *prop, void *module) { static_cast<MaskModule *>(module)->requestLoad(); }
 static void saveChanged(Property *prop, void *module) { static_cast<MaskModule *>(module)->requestSave(); }

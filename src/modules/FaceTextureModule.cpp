@@ -30,6 +30,7 @@ namespace mantle {
 MODULE_DECLARE(FaceTexture, "native",
                "Paints a picture onto the face that follows it: tiger, skull, clown, zombie, cyborg, makeup, or your own PNG. A few ms per "
                "face. Connect FaceMesh 'faces' and FaceDetector 'source'.");
+MODULE_CLASSIFY(FaceTexture, "face-fx", "cpu", "face-edit, fx");
 
 static void ft_changed(Property *, void *userdata) { static_cast<FaceTextureModule *>(userdata)->textureChanged(); }
 

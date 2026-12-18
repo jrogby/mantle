@@ -25,6 +25,7 @@ namespace mantle {
 MODULE_DECLARE(VRFaceRewarp, "native",
                "VR video: puts the processed face views of VRFaceUnwarp back into the full-resolution frame, with soft edges, on the "
                "GPU. Only the faces are replaced; the output is a full-resolution GPU frame for VideoWriter.");
+MODULE_CLASSIFY(VRFaceRewarp, "face-fx", "gpu", "vr, face-swap");
 
 VRFaceRewarpModule::VRFaceRewarpModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();

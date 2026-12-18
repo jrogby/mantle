@@ -41,6 +41,7 @@ MODULE_DECLARE(FaceDetector, "native",
                "Fast CNN face detector (YuNet): finds multiple faces, including turned or tilted heads, with 5 landmarks each (eyes, nose, "
                "mouth corners) and persistent IDs. Outputs face data for EyeTracker/MultiPersonTracker ('faces' input), the clean source "
                "frame and a face segmentation mask.");
+MODULE_CLASSIFY(FaceDetector, "detection", "onnx", "face-detect");
 
 struct DetectorPreset {
   const char *name, *model, *type;

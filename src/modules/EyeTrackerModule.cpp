@@ -30,6 +30,7 @@ MODULE_DECLARE(EyeTracker, "native",
                "Webcam eye tracker for one person: finds the face, eyes and irises and estimates where the person is looking (yaw/pitch "
                "and a 0..1 screen point). Expects a color or grayscale camera image; look at the screen center and set 'calibrate' for "
                "best results. Port of JEOresearch/EyeTracker (MIT).");
+MODULE_CLASSIFY(EyeTracker, "tracking", "cpu", "eyes");
 
 EyeTrackerModule::EyeTrackerModule() : FaceTrackerBase(false) {
   MODULE_INIT();

@@ -37,6 +37,7 @@ MODULE_DECLARE(FaceAge, "native",
                "Makes faces older or younger (FRAN re-aging network). Set the person's age and the target age. Connect FaceDetector "
                "'source' and 'faces' (or FaceLandmarks / HeadPose 'faces'). Live, the aged look updates about ten times "
                "per second; turn on 'every_frame' for video files and recordings.");
+MODULE_CLASSIFY(FaceAge, "face-fx", "onnx", "face-edit");
 
 static void fa_model_changed(Property *property, void *userdata) { static_cast<FaceAgeModule *>(userdata)->requestModelReload(); }
 

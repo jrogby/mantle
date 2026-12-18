@@ -12,6 +12,7 @@ MODULE_DECLARE(
     DistanceTransform, "native",
     "Replaces each non-zero pixel with its distance to the nearest zero (black) pixel, scaled to 8-bit. Expects a binary image (color "
     "input is converted to grayscale) and outputs a 1-channel image; useful to find centers of thick regions such as a palm.");
+MODULE_CLASSIFY(DistanceTransform, "filter", "cpu", "filter");
 
 DistanceTransformModule::DistanceTransformModule() : ImageFilterModule() {
   MODULE_INIT();

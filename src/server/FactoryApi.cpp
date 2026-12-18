@@ -19,10 +19,29 @@ static cJSON *describePort(cJSON *ports, int index, DataStreamInfo *info) {
   return port;
 }
 
+static std::vector<std::string> splitTags(const std::string &tags) {
+  std::vector<std::string> out;
+  size_t start = 0;
+  while(start < tags.size()) {
+    size_t end = tags.find(',', start);
+    if(end == std::string::npos) end = tags.size();
+    std::string tag = tags.substr(start, end - start);
+    tag.erase(0, tag.find_first_not_of(' '));
+    tag.erase(tag.find_last_not_of(' ') + 1);
+    if(!tag.empty()) out.push_back(tag);
+    start = end + 1;
+  }
+  return out;
+}
+
 void describeModule(cJSON *mod, Module *module) {
   cJSON_AddStringToObject(mod, "name", module->getName().c_str());
   cJSON_AddStringToObject(mod, "description", module->getDescription().c_str());
   cJSON_AddStringToObject(mod, "author", module->getAuthor().c_str());
+  cJSON_AddStringToObject(mod, "category", module->getCategory().c_str());
+  cJSON_AddStringToObject(mod, "engine", module->getEngine().c_str());
+  cJSON *tags = cJSON_AddArrayToObject(mod, "tags");
+  for(const std::string &tag : splitTags(module->getTags())) cJSON_AddItemToArray(tags, cJSON_CreateString(tag.c_str()));
   cJSON_AddNumberToObject(mod, "gui", (module->getCapabilities() & MANTLE_MODULE_GUI) ? 1 : 0);
   if(module->getInputCount()) {
     cJSON *ports = cJSON_AddArrayToObject(mod, "inputs");

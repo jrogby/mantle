@@ -14,6 +14,7 @@ namespace mantle {
 MODULE_DECLARE(Image, "native",
                "Loads a static image file and outputs it repeatedly as a source, useful for testing a pipeline without a camera. Output is "
                "a 3-channel BGR image.");
+MODULE_CLASSIFY(Image, "source", "cpu", "");
 
 void fileChangedCallback(Property *prop, void *_inst) {
   ImageModule *inst = static_cast<ImageModule *>(_inst);

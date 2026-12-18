@@ -11,6 +11,7 @@ namespace mantle {
 MODULE_DECLARE(BlobJustify, "native",
                "Applies a linear transform to blob positions: X = ma*x + mb*y + dx, Y = mc*x + md*y + dy. Use it to shift, scale, rotate "
                "or flip blob coordinates.");
+MODULE_CLASSIFY(BlobJustify, "tracking", "cpu", "blobs");
 
 BlobJustifyModule::BlobJustifyModule() : Module(MANTLE_MODULE_INPUT | MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();

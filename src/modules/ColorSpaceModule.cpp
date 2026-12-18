@@ -8,6 +8,7 @@ MODULE_DECLARE(
     ColorSpace, "native",
     "Converts an image between color spaces: BGR (what Camera, Video and Image give), gray, HSV, YCrCb and Lab. The default makes "
     "a 1-channel grayscale image, which Threshold, Canny and others need. 1-channel input is always taken as gray.");
+MODULE_CLASSIFY(ColorSpace, "filter", "cpu", "filter");
 
 ColorSpaceModule::ColorSpaceModule() {
   MODULE_INIT();

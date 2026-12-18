@@ -13,6 +13,7 @@ namespace mantle {
 MODULE_DECLARE(Camera, "native",
                "Captures live frames from a camera (selected by 'index') and outputs them as a source for the pipeline. Color frames go to "
                "the 'image' port (3-channel BGR); mono cameras output on 'image8'.");
+MODULE_CLASSIFY(Camera, "source", "cpu", "");
 
 CameraModule::CameraModule() : Module(MANTLE_MODULE_OUTPUT) {
   MODULE_INIT();

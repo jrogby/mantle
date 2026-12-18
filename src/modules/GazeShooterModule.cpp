@@ -23,6 +23,7 @@ MODULE_DECLARE(
     GazeShooter, "native",
     "Fun: a game. Rocks drift across the camera; look at one to lock it and lasers from your eyes blow it up, blink to drop a bomb. Rocks "
     "reaching your face cost lives. Connect EyeTracker2 'gaze' (or FaceDetector 'faces') and the tracker's 'source' image.");
+MODULE_CLASSIFY(GazeShooter, "face-fx", "cpu", "fx");
 
 GazeShooterModule::GazeShooterModule() : FaceFxBase() {
   MODULE_INIT();

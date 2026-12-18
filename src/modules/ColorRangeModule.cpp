@@ -7,6 +7,7 @@ namespace mantle {
 MODULE_DECLARE(ColorRange, "native",
                "Color filter: outputs a 1-channel binary image where pixels whose color lies within all ranges are white. Use hsv to track "
                "colored objects; the ycrcb defaults roughly match skin, e.g. for FingerTipFinder. Expects a 3-channel BGR image.");
+MODULE_CLASSIFY(ColorRange, "filter", "cpu", "filter");
 
 ColorRangeModule::ColorRangeModule() {
   MODULE_INIT();

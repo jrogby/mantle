@@ -10,6 +10,7 @@ MODULE_DECLARE(
     Threshold, "native",
     "Converts a grayscale image to a binary image: pixels above 'threshold' become white (255), others black, or uses adaptive "
     "thresholding against the local mean. Expects a 1-channel image and stops with an error otherwise; typically followed by BlobFinder.");
+MODULE_CLASSIFY(Threshold, "filter", "cpu", "filter");
 
 ThresholdModule::ThresholdModule() : ImageFilterModule() {
   MODULE_INIT();

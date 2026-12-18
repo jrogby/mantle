@@ -10,6 +10,7 @@ namespace mantle {
 MODULE_DECLARE(BlobTrackerGreedy, "native",
                "Assigns persistent blob_id values by matching each new blob to the nearest blob from the previous frame (within "
                "max_distance). Takes a 'blob' list (e.g. from BlobFinder) and outputs a 'trackedblob' list for BlobCalibration or Tuio.");
+MODULE_CLASSIFY(BlobTrackerGreedy, "tracking", "cpu", "blobs");
 
 BlobTrackerGreedyModule::BlobTrackerGreedyModule() : BlobTrackerBaseModule() {
   MODULE_INIT();

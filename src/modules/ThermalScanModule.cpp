@@ -28,6 +28,7 @@ MODULE_DECLARE(
     ThermalScan, "native",
     "Fun: sci-fi thermal camera. Faces glow hot in a false-colour heat image and get an animated target lock-on with ID, distance and gaze "
     "readouts, plus a scan sweep and radar. Connect FaceDetector 'faces' (or EyeTracker2 'gaze') and the tracker's 'source' image.");
+MODULE_CLASSIFY(ThermalScan, "face-fx", "cpu", "fx");
 
 ThermalScanModule::ThermalScanModule() : FaceFxBase() {
   MODULE_INIT();

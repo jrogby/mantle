@@ -64,6 +64,7 @@ namespace mantle {
 MODULE_DECLARE(VideoWriter, "native",
                "Records the incoming image to a video file (H.264, HEVC or ProRes). Uses the Apple VideoToolbox hardware encoders via "
                "ffmpeg, or AVFoundation; encoding runs on its own thread so the pipeline is not slowed down.");
+MODULE_CLASSIFY(VideoWriter, "output", "gpu", "record");
 
 static void recordChangedCallback(Property *prop, void *inst) { static_cast<VideoWriterModule *>(inst)->recordChanged(); }
 

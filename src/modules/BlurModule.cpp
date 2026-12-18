@@ -8,6 +8,7 @@ MODULE_DECLARE(
     Blur, "native",
     "Blurs a gray or color image to reduce noise (median, gaussian, box). highpass does the opposite: it subtracts a blurred copy "
     "to keep only fine detail, e.g. small bright spots such as fingertips in FTIR setups.");
+MODULE_CLASSIFY(Blur, "filter", "cpu", "filter");
 
 BlurModule::BlurModule() {
   MODULE_INIT();

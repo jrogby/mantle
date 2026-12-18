@@ -38,6 +38,7 @@ MODULE_DECLARE(
     "Restores/enhances faces with an ONNX face restoration network (presets: GFPGAN v1.4, CodeFormer, GPEN-256). Aligns each "
     "face from its 5 landmarks, runs the model and blends the result back. Connect FaceDetector 'faces' and 'source', "
     "optionally FaceMask 'mask' to keep occluders. Live input too slow for the model: 'interval' restores each face only every N frames.");
+MODULE_CLASSIFY(FaceRestore, "face-fx", "onnx", "face-restore");
 
 static void fr_model_changed(Property *property, void *userdata) {
   assert(userdata != nullptr);

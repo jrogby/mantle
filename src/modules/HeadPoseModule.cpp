@@ -30,6 +30,7 @@ namespace mantle {
 MODULE_DECLARE(HeadPose, "native",
                "Head pose (yaw, pitch, roll) over the full circle for every face or head, and a weight that fades face effects (swap, "
                "restore, edit) out when the head turns too far.");
+MODULE_CLASSIFY(HeadPose, "detection", "onnx", "head-pose");
 
 static void hp_model_changed(Property *property, void *userdata) { static_cast<HeadPoseModule *>(userdata)->requestModelReload(); }
 

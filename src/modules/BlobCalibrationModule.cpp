@@ -10,6 +10,7 @@ MODULE_DECLARE(BlobCalibration, "native",
                "Maps tracked blob positions from camera coordinates to screen coordinates using a grid of calibration points and "
                "triangulation. Set 'calibrate' to true and touch each shown point in turn; afterwards incoming 'trackedblob' positions are "
                "transformed. Place it after a blob tracker and before Tuio.");
+MODULE_CLASSIFY(BlobCalibration, "utility", "cpu", "blobs");
 
 // callback used for rows and cols. if these properties is updated,
 // refresh the GUI.

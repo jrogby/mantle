@@ -10,6 +10,7 @@ MODULE_DECLARE(
     Transform, "native",
     "Crops an image to a rectangle and flips it. Use it to ignore borders outside the tracking area, or when the camera sees the "
     "surface from behind. For GPU frames use GpuTransform.");
+MODULE_CLASSIFY(Transform, "filter", "gpu", "filter");
 
 TransformModule::TransformModule() {
   MODULE_INIT();

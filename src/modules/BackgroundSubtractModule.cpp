@@ -11,6 +11,7 @@ MODULE_DECLARE(
     "Subtracts a stored background frame from each incoming image so only changes remain. The next frame is stored as background whenever "
     "'recapture' is set; with 'toggle' a new background is captured every other frame. The output is black for a frame that becomes the "
     "background.");
+MODULE_CLASSIFY(BackgroundSubtract, "filter", "cpu", "filter, blobs");
 
 BackgroundSubtractModule::BackgroundSubtractModule() {
   MODULE_INIT();

@@ -28,6 +28,7 @@ namespace mantle {
 MODULE_DECLARE(FunhouseMirror, "native",
                "Fun: funhouse mirror warps that stick to your face: big head, alien eyes, swirl, squeeze, ripple, jelly wobble. Blink to "
                "switch mode. Connect FaceDetector 'faces' (or EyeTracker2 'gaze') and the tracker's 'source' image.");
+MODULE_CLASSIFY(FunhouseMirror, "face-fx", "cpu", "fx");
 
 static const char *MODES[] = {"bighead", "alien", "swirl", "squeeze", "ripple", "wobble"};
 static const int N_MODES = 6;

@@ -9,6 +9,7 @@ namespace mantle {
 MODULE_DECLARE(Canny, "native",
                "Detects edges with the Canny edge detector and outputs a binary edge image (white edges on black). Expects a 1-channel "
                "8-bit grayscale image; add ColorSpace first for color input.");
+MODULE_CLASSIFY(Canny, "filter", "cpu", "filter");
 
 CannyModule::CannyModule() : ImageFilterModule() {
   MODULE_INIT();
