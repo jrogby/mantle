@@ -18,13 +18,12 @@ Status: Not started
 - Feeds the UI (lists, icons). Tag modules with the preset tags (list: `tests/integration/test_presets.py`) and filter on them.
 
 
-## Next
+## Next now version 3.0
 
 ### 4. UI: redesign the web UI
 Status: Not started
 - Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable area.
 - Prepare a script so that screenshots from latest UI can be extracted and included in the README.md for publishing on github.
-
 
 ### 5. Optimization
 Status: Threading in progress; refcounted frames to check
