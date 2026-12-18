@@ -53,7 +53,10 @@ class MantleApp {
                 return {
                     name,
                     category: this.categorizeModule(name, details),
-                    group: this.groupModule(name),
+                    group: this.groupModule(name, details),
+                    task: details?.category || 'utility',
+                    engine: details?.engine || 'cpu',
+                    tags: details?.tags || [],
                     inputs: details?.inputs || [],
                     outputs: details?.outputs || [],
                     description: this.getModuleDescription(name, details)
@@ -70,44 +73,16 @@ class MantleApp {
 
     // Fine-grained sidebar groups, in display order. Modules not listed fall
     // back to a group derived from their coarse type.
-    groupModule(name) {
+    groupModule(name, details) {
         for (const [group, names] of MODULE_GROUPS) {
             if (names.includes(name)) return group;
         }
-        return { input: 'Input', output: 'Output', filter: 'Other filters', ml: 'Other detection' }[this.categorizeModule(name)] || 'Other';
+        return { input: 'Input', output: 'Output', filter: 'Other filters', ml: 'Other detection' }[this.categorizeModule(name, details)] || 'Other';
     }
 
+    // Coarse node colour/icon from the module's task category (server: MODULE_CLASSIFY)
     categorizeModule(name, details) {
-        const nameLower = name.toLowerCase();
-
-        // ML/AI modules
-        if (nameLower.includes('ml') || nameLower.includes('face') ||
-            nameLower.includes('detect') || nameLower.includes('track') ||
-            nameLower.includes('fiducial') || nameLower.includes('blob')) {
-            return 'ml';
-        }
-
-        // Input modules
-        if (nameLower.includes('image') && !nameLower.includes('display') ||
-            nameLower.includes('camera') || nameLower.includes('video')) {
-            return 'input';
-        }
-
-        // Output modules
-        if (nameLower.includes('display') || nameLower.includes('record') ||
-            nameLower.includes('stream')) {
-            return 'output';
-        }
-
-        // Filter modules
-        if (nameLower.includes('filter') || nameLower.includes('erode') ||
-            nameLower.includes('dilate') || nameLower.includes('smooth') ||
-            nameLower.includes('threshold') || nameLower.includes('canny') ||
-            nameLower.includes('blur') || nameLower.includes('edge')) {
-            return 'filter';
-        }
-
-        return 'utility';
+        return { source: 'input', filter: 'filter', detection: 'ml', tracking: 'ml', 'face-fx': 'ml', output: 'output' }[details?.category] || 'utility';
     }
 
     // Short sidebar line; the full text is the server's module description

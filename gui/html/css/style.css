@@ -400,6 +400,18 @@ body {
     flex: 1;
 }
 
+.module-engine {
+    font-size: 0.625rem;
+    font-weight: 600;
+    padding: 0 0.3rem;
+    border-radius: 3px;
+    color: var(--text-secondary);
+    background: rgba(153, 153, 153, 0.2);
+}
+.module-engine.gpu { color: var(--input-node-color); background: rgba(78, 201, 176, 0.15); }
+.module-engine.onnx { color: var(--ml-node-color); background: rgba(159, 70, 228, 0.15); }
+.module-tag { margin-top: 0.4rem; }
+
 .module-item-description {
     font-size: 0.75rem;
     color: var(--text-muted);

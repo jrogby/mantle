@@ -234,6 +234,8 @@ export class UIManager {
             item.dataset.module = module.name;
             item.dataset.category = category;
             item.dataset.group = module.group || 'Other';
+            item.dataset.task = module.task || '';
+            item.dataset.tags = (module.tags || []).join(' ');
 
             // Get category icon (SVG icons)
             const icons = {
@@ -248,6 +250,7 @@ export class UIManager {
                 <div class="module-item-header">
                     <div class="module-item-icon ${category}">${icons[category] || '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2zm4.5 5.5a.5.5 0 0 0 0 1h5.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 1 0-.708.708L10.293 7.5H4.5z"/></svg>'}</div>
                     <div class="module-item-name">${module.name}</div>
+                    ${module.engine && module.engine !== 'cpu' ? `<span class="module-engine ${module.engine}" title="Runs on ${module.engine === 'gpu' ? 'the GPU (Metal)' : 'an ML model (ONNX / CoreML)'}">${module.engine.toUpperCase()}</span>` : ''}
                 </div>
                 ${module.description ? `<div class="module-item-description">${module.description}</div>` : ''}
             `;
@@ -261,7 +264,23 @@ export class UIManager {
             list.appendChild(item);
         });
 
+        this.buildTagFilter(modules);
         this.applyModuleFilter();
+    }
+
+    // Tag dropdown (preset tags, see tests/integration/test_presets.py)
+    buildTagFilter(modules) {
+        const select = document.getElementById('module-tag');
+        if (!select) return;
+        const tags = [...new Set(modules.flatMap(m => m.tags || []))].sort();
+        select.innerHTML = '<option value="">All tags</option>' +
+            tags.map(t => `<option value="${t}">${t} (${modules.filter(m => (m.tags || []).includes(t)).length})</option>`).join('');
+        select.value = tags.includes(this.moduleTag) ? this.moduleTag : '';
+        this.moduleTag = select.value;
+        if (!select.dataset.bound) {
+            select.dataset.bound = '1';
+            select.addEventListener('change', () => { this.moduleTag = select.value; this.applyModuleFilter(); });
+        }
     }
 
     // Sidebar groups (fine-grained categories), in MODULE_GROUPS order
@@ -316,8 +335,9 @@ export class UIManager {
         const q = (this.moduleQuery || '').toLowerCase();
         this.elements.moduleList.querySelectorAll('.module-item').forEach(item => {
             const inGroup = q !== '' || this.currentGroup === 'all' || item.dataset.group === this.currentGroup;
-            const text = (item.dataset.module + ' ' + item.dataset.group + ' ' + (item.textContent || '')).toLowerCase();
-            item.style.display = inGroup && (q === '' || text.includes(q)) ? 'block' : 'none';
+            const inTag = !this.moduleTag || item.dataset.tags.split(' ').includes(this.moduleTag);
+            const text = [item.dataset.module, item.dataset.group, item.dataset.task, item.dataset.tags, item.textContent || ''].join(' ').toLowerCase();
+            item.style.display = inGroup && inTag && (q === '' || text.includes(q)) ? 'block' : 'none';
         });
     }
 
