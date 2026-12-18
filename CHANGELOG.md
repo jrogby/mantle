@@ -2,6 +2,11 @@
 
 Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 
+## 2026-12-18
+- Modules classified (`MODULE_CLASSIFY`): task category (source, filter, detection, tracking, face-fx,
+  output, utility), engine (cpu, gpu, onnx) and preset tags, in `/factory/list`. GUI: node colours from the
+  category, GPU/ONNX badges, tag filter in the module list.
+
 ## 2026-12-17
 - Version 2.3.
 - HDR: Video detects HDR10/PQ, HLG and Dolby Vision; `hdr` = sdr (macOS tone map) / keep (10-bit) / raw.

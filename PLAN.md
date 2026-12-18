@@ -13,9 +13,9 @@
 - Some superres models dont accept resolution of test video: Meridian_UHD4k5994_HDR_P3PQ-cut.mp4
 
 ### 2. Categorize modules with base classes
-Status: Not started
-- Base classes by task (detection, face FX, filter, source, output) and by engine (CPU, GPU, ONNX).
-- Feeds the UI (lists, icons). Tag modules with the preset tags (list: `tests/integration/test_presets.py`) and filter on them.
+Status: Classification done (`MODULE_CLASSIFY`, GUI badges + tag filter); base classes left
+- Shared base classes per engine (ONNX model load/session, GPU) and source/output where code is
+  duplicated; only where it removes code.
 
 
 ## Next now version 3.0
