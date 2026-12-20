@@ -46,11 +46,6 @@ Status: Not started
 Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md)
 
 
-### 8. Gaussian avatars (PoCoRA `.gvrm`)
-Status: Not started · [docs/PLAN-Avatar.md](docs/PLAN-Avatar.md)
-- `.gvrm` loader + Metal splat renderer module; pose from clip, head pose, later full-body pose; stereo for VR.
-
-
 ## Later
 - UI: native GUI
   - imgui node editor aslo used in multigrid project:
@@ -66,6 +61,7 @@ Status: Not started · [docs/PLAN-Avatar.md](docs/PLAN-Avatar.md)
   - Python: DearPyGui
 - HDR: real iPhone HLG / Dolby Vision / HDR VR clips; 10-bit HDR recording · [docs/PLAN-HDR.md](docs/PLAN-HDR.md)
 - Research on ML speed-ups with multigrid / cone-beamed / pyramid techniques.
+- Gaussian avatars (PoCoRA `.gvrm`): loader + Metal splat renderer, pose from clip / head / body, stereo for VR · [docs/PLAN-Avatar.md](docs/PLAN-Avatar.md)
 
 
 ## Done plans (details)
