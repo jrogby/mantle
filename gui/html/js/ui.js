@@ -449,6 +449,8 @@ export class UIManager {
     updateStats(status) {
         if (!status || !this.elements.infoPanel) return;
         this.lastStatus = status;
+        const ver = document.getElementById('app-version');
+        if (ver && status.version) ver.textContent = `v${status.version}`;
 
         const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const modules = status.modules || {};
