@@ -24,29 +24,23 @@
 
 ## Screenshots
 
-![Face paint pipeline running, with the preview of the last module](docs/images/pipeline.png)
-
-| | |
-|---|---|
-| ![Face mesh pipeline](docs/images/face-mesh.png) | ![Module properties: FaceAge](docs/images/properties.png) |
-| ![Preset picker](docs/images/presets.png) | |
+|                                                  |                                                                                               |
+|--------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| ![Face mesh pipeline](docs/images/face-mesh.png) | ![Module properties: FaceAge](docs/images/properties.png)                                     |
+| ![Preset picker](docs/images/presets.png)        | ![Face paint pipeline running, with the preview of the last module](docs/images/pipeline.png) |
 
 ### Module examples
 
 What some modules draw, taken from their preset running on the test clip.
 
-| | | |
-|:---:|:---:|:---:|
-| ![FaceDetector](docs/images/out-face-detector.jpg) | ![FaceMesh](docs/images/out-face-mesh.jpg) | ![HeadPose](docs/images/out-head-pose.jpg) |
-| **`FaceDetector`**: box, ID, confidence and five landmarks (`face-detector`) | **`FaceMesh`**: 478-point 3-D mesh with irises (`face-mesh`) | **`HeadPose`**: yaw / pitch / roll axes over the 68 landmarks of `FaceLandmarks` (`tracking-head-pose-camera`) |
-| ![FaceTexture](docs/images/out-face-paint.jpg) | ![FaceWarp](docs/images/out-face-warp.jpg) | ![LaserEyes](docs/images/out-laser-eyes.jpg) |
-| **`FaceTexture`**: a tiger painted along the mesh (`fx-face-paint`) | **`FaceWarp`**: big eyes and slim jaw bent along the mesh (`fx-face-warp`) | **`LaserEyes`**: beams in the gaze direction (`fx-laser-eyes`) |
-| ![ThermalScan](docs/images/out-thermal-scan.jpg) | ![AsciiMirror](docs/images/out-ascii-mirror.jpg) | |
-| **`ThermalScan`**: thermal palette with face lock-on (`fx-thermal-scan`) | **`AsciiMirror`**: Matrix glyph rain (`fx-ascii-mirror`) | |
-
-![EyeTracker2](docs/images/out-eyes.jpg)
-
-**`EyeTracker2`**, zoomed in: iris, eyelid points and gaze per eye (`tracking-eyes2`).
+|                                                                              |                                                                            |                                                                                                                |
+|:----------------------------------------------------------------------------:|:--------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------------------------:|
+|              ![FaceDetector](docs/images/out-face-detector.jpg)              |                 ![FaceMesh](docs/images/out-face-mesh.jpg)                 |                                   ![HeadPose](docs/images/out-head-pose.jpg)                                   |
+| **`FaceDetector`**: box, ID, confidence and five landmarks (`face-detector`) |        **`FaceMesh`**: 478-point 3-D mesh with irises (`face-mesh`)        | **`HeadPose`**: yaw / pitch / roll axes over the 68 landmarks of `FaceLandmarks` (`tracking-head-pose-camera`) |
+|                ![FaceTexture](docs/images/out-face-paint.jpg)                |                 ![FaceWarp](docs/images/out-face-warp.jpg)                 |                                  ![LaserEyes](docs/images/out-laser-eyes.jpg)                                  |
+|     **`FaceTexture`**: a tiger painted along the mesh (`fx-face-paint`)      | **`FaceWarp`**: big eyes and slim jaw bent along the mesh (`fx-face-warp`) |                         **`LaserEyes`**: beams in the gaze direction (`fx-laser-eyes`)                         |
+|               ![ThermalScan](docs/images/out-thermal-scan.jpg)               |              ![AsciiMirror](docs/images/out-ascii-mirror.jpg)              |                                    ![EyeTracker2](docs/images/out-eyes.jpg)                                    |
+|   **`ThermalScan`**: thermal palette with face lock-on (`fx-thermal-scan`)   |          **`AsciiMirror`**: Matrix glyph rain (`fx-ascii-mirror`)          |             **`EyeTracker2`**, zoomed in: iris, eyelid points and gaze per eye (`tracking-eyes2`).             |
 
 `uv run --group docs scripts/screenshots.py` renders all of these from the
 current build (headless Chrome via Playwright, presets on `media/target-1080p.mp4`)
@@ -117,20 +111,20 @@ pass its input straight through.
 
 All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 
-| Module               | What it does                                                                           |
-|----------------------|----------------------------------------------------------------------------------------|
-| `FaceDetector`       | Face detection (YuNet / SCRFD) with landmarks and IDs; per-eye VR tiles, head detector |
-| `FaceLandmarks`      | 68 landmarks from the head crop (HRFFA), robust at extreme angles                      |
+| Module               | What it does                                                                                                               |
+|----------------------|----------------------------------------------------------------------------------------------------------------------------|
+| `FaceDetector`       | Face detection (YuNet / SCRFD) with landmarks and IDs; per-eye VR tiles, head detector                                     |
+| `FaceLandmarks`      | 68 landmarks from the head crop (HRFFA), robust at extreme angles                                                          |
 | `FaceMesh`           | 478-point 3-D face mesh with irises (MediaPipe, ~2 ms), expressions (smile, open mouth, wink...) that trigger face effects |
-| `HeadPose`           | Full-range head yaw/pitch/roll (HFHPE); fades face effects at hard angles              |
-| `EyeTracker`         | Eyes, irises and gaze direction of one person                                          |
-| `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)                     |
-| `MultiPersonTracker` | Several people with IDs, irises and gaze                                               |
-| `FaceMask`           | Per-face masks that keep hands, hair and glasses in front                              |
-| `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)                  |
-| `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)                             |
-| `FaceAge`            | Makes faces older or younger (FRAN, ~0.1 s per face, beside the video)                 |
-| `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~0.15 s per face, beside the video) |
+| `HeadPose`           | Full-range head yaw/pitch/roll (HFHPE); fades face effects at hard angles                                                  |
+| `EyeTracker`         | Eyes, irises and gaze direction of one person                                                                              |
+| `EyeTracker2`        | Precise iris and eyelid landmarks with gaze (MediaPipe iris model)                                                         |
+| `MultiPersonTracker` | Several people with IDs, irises and gaze                                                                                   |
+| `FaceMask`           | Per-face masks that keep hands, hair and glasses in front                                                                  |
+| `FaceSwap`           | Swaps faces to an identity from an image or a live source (inswapper)                                                      |
+| `FaceRestore`        | Sharpens and restores faces (GFPGAN, CodeFormer, GPEN-256)                                                                 |
+| `FaceAge`            | Makes faces older or younger (FRAN, ~0.1 s per face, beside the video)                                                     |
+| `FaceEdit`           | Changes expressions and head rotation (LivePortrait, ~0.15 s per face, beside the video)                                   |
 
 ### Upscaling
 
@@ -143,17 +137,17 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 These work on `Video`'s `frame` output (decoder `videotoolbox`): frames stay in
 GPU memory from decoding to recording.
 
-| Module           | What it does                                                                                       |
-|------------------|----------------------------------------------------------------------------------------------------|
-| `GpuTransform`   | Crop, rotate (90° steps), flip and resize in one Metal pass; presets for one VR eye, mirror, zoom  |
-| `ProxyComposite` | Puts the result of processing a small proxy back into the full-resolution frame, with soft edges   |
+| Module           | What it does                                                                                                                                              |
+|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `GpuTransform`   | Crop, rotate (90° steps), flip and resize in one Metal pass; presets for one VR eye, mirror, zoom                                                         |
+| `ProxyComposite` | Puts the result of processing a small proxy back into the full-resolution frame, with soft edges                                                          |
 | `VRFaceUnwarp`   | VR video: an upright view of each face in both eyes, so the face modules work on VR footage; detects the lens (SBS / top-bottom, equirect / fisheye, FOV) |
-| `VRFaceRewarp`   | VR video: puts the processed face views back into the full-resolution frame                        |
+| `VRFaceRewarp`   | VR video: puts the processed face views back into the full-resolution frame                                                                               |
 
 ### HDR
 
-| Module    | What it does                                                                                                              |
-|-----------|---------------------------------------------------------------------------------------------------------------------------|
+| Module    | What it does                                                                                                                                           |
+|-----------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ToneMap` | HDR to SDR on the GPU: exposure in f-stops, auto exposure with compensation, BT.2390 / Hable / ACES / AgX / Reinhard / Mobius curves, looks as presets |
 
 `Video` detects HDR sources (HDR10/PQ, HLG, Dolby Vision through its base
@@ -168,28 +162,28 @@ Apple's conversion and the shader operators. No HDR clips ship with MANTLE;
 
 ### Layered effects
 
-| Module           | What it does                                           |
-|------------------|--------------------------------------------------------|
+| Module           | What it does                                                                                          |
+|------------------|-------------------------------------------------------------------------------------------------------|
 | `FaceWarp`       | Big eyes, slim jaw, alien, swirl...: bends the face along FaceMesh's points, can react to expressions |
-| `FaceTexture`    | Paints a tiger, skull, clown, zombie, cyborg, makeup or your own PNG onto the face; follows the mesh |
-| `LaserEyes`      | Laser beams from the eyes in the direction you look    |
-| `NeonGaze`       | Paint glowing neon trails with your gaze               |
-| `GazeShooter`    | Game: shoot drifting rocks with laser eyes by looking  |
-| `Disguise`       | Drawn-on hats, glasses and masks that follow your head |
-| `ThermalScan`    | Sci-fi thermal camera with face lock-on                |
-| `FunhouseMirror` | Funhouse warps on your face: big head, swirl, ripple   |
-| `AsciiMirror`    | Live ASCII art / Matrix glyph rain of the camera       |
-| `ParticleMirror` | Your image as thousands of particles that react to you |
+| `FaceTexture`    | Paints a tiger, skull, clown, zombie, cyborg, makeup or your own PNG onto the face; follows the mesh  |
+| `LaserEyes`      | Laser beams from the eyes in the direction you look                                                   |
+| `NeonGaze`       | Paint glowing neon trails with your gaze                                                              |
+| `GazeShooter`    | Game: shoot drifting rocks with laser eyes by looking                                                 |
+| `Disguise`       | Drawn-on hats, glasses and masks that follow your head                                                |
+| `ThermalScan`    | Sci-fi thermal camera with face lock-on                                                               |
+| `FunhouseMirror` | Funhouse warps on your face: big head, swirl, ripple                                                  |
+| `AsciiMirror`    | Live ASCII art / Matrix glyph rain of the camera                                                      |
+| `ParticleMirror` | Your image as thousands of particles that react to you                                                |
 
 ### Image processing
 
-| Group                | Modules                                                                   |
-|----------------------|---------------------------------------------------------------------------|
-| Color and tone       | `ColorSpace`, `Levels`                                                    |
-| Blur and edges       | `Blur` (also high-pass), `Canny`                                          |
-| Morphology           | `Morphology` (erode, dilate, open, close), `DistanceTransform`            |
-| Threshold and masks  | `Threshold`, `ColorRange`, `Mask`, `BackgroundSubtract`                   |
-| Geometry and combine | `Transform` (crop, flip), `Combine`                                       |
+| Group                | Modules                                                        |
+|----------------------|----------------------------------------------------------------|
+| Color and tone       | `ColorSpace`, `Levels`                                         |
+| Blur and edges       | `Blur` (also high-pass), `Canny`                               |
+| Morphology           | `Morphology` (erode, dilate, open, close), `DistanceTransform` |
+| Threshold and masks  | `Threshold`, `ColorRange`, `Mask`, `BackgroundSubtract`        |
+| Geometry and combine | `Transform` (crop, flip), `Combine`                            |
 
 ### Blob and marker tracking (from Movid)
 
@@ -240,16 +234,16 @@ Start with a pipeline already loaded (arguments after `run` go to `mantle`):
 
 `./run.sh [command] [args]` is the everyday entry point:
 
-| Command           | What it does                                                            |
-|-------------------|-------------------------------------------------------------------------|
-| `start` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle`   |
-| `build`           | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through)   |
-| `rebuild`         | Clean, then build                                                       |
+| Command           | What it does                                                                                               |
+|-------------------|------------------------------------------------------------------------------------------------------------|
+| `start` (default) | Build if needed, then start MANTLE; extra args are passed to `mantle`                                      |
+| `build`           | Build with SCons via `./build.sh` (`--clean`, `--debug` pass through)                                      |
+| `rebuild`         | Clean, then build                                                                                          |
 | `test`            | Build, run the unit tests, install Python deps with uv, run the integration tests (arguments go to pytest) |
-| `sync`            | Install Python deps only (`uv sync`)                                    |
-| `format`          | clang-format all sources in `src/`                                      |
-| `lint`            | clang-tidy over `src/` (uses `build/compile_commands.json`)             |
-| `help`            | Show the command list                                                   |
+| `sync`            | Install Python deps only (`uv sync`)                                                                       |
+| `format`          | clang-format all sources in `src/`                                                                         |
+| `lint`            | clang-tidy over `src/` (uses `build/compile_commands.json`)                                                |
+| `help`            | Show the command list                                                                                      |
 
 `MANTLE_PORT` sets the HTTP port (default 7500), e.g.
 `MANTLE_PORT=7600 ./run.sh`.
@@ -282,7 +276,7 @@ do the same through the runner.
 |------------------|------------------------------------------------------------------------------------------------------|
 | `onnxruntime`    | Runs the face models on CoreML (Neural Engine / GPU). Without it they run on OpenCV dnn, on the CPU. |
 | `ffmpeg`         | `VideoWriter` with the VideoToolbox encoders, and copying sound into recordings.                     |
-| `uv`             | Integration tests (pytest).                                                                           |
+| `uv`             | Integration tests (pytest).                                                                          |
 
 OpenCV must be found by `pkg-config opencv5`. The Homebrew build includes the
 contrib modules (`xobjdetect` is needed by the eye trackers).
@@ -359,20 +353,20 @@ pipeline can do. *Pipeline fps* counts frames through the slowest module. The 8K
 clip is `media/test-8k.mp4` (1080p upscaled to 7680×4320 HEVC; see
 `presets/bench-decode-8k.txt`). It compresses more easily than real 8K footage.
 
-| Use case                                                     | Pipeline fps | Slowest module   | ms/frame |
-|--------------------------------------------------------------|-------------:|------------------|---------:|
-| 8K HEVC decode, VideoToolbox (frames stay on the GPU)        |          174 | Video            |      0.1 |
-| 8K HEVC decode, OpenCV/FFmpeg (CPU, all cores)               |          106 | Video            |      3.8 |
-| 8K → 4K HEVC transcode on the GPU (`record-gpu`)             |           48 | VideoWriter¹     |        – |
-| 8K → 8K HEVC re-encode on the GPU                            |           26 | VideoWriter      |     37.0 |
-| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)            |          129 | ToneMap          |      2.3 |
-| 1080p gaussian blur (`basic-blur`)                           |          122 | Video            |      1.1 |
-| 1080p face detection + 478-point mesh (`face-mesh`)          |           73 | FaceDetector     |     14.0 |
-| 1080p face paint (`fx-face-paint`)                           |           58 | FaceDetector     |     17.9 |
-| 1080p face swap, inswapper fp16 (`bench-swap-basic`)         |           20 | FaceSwap         |     50.0 |
-| 8K face swap on a 4K proxy, HEVC recording (`bench-swap-8k-proxy`) |      7 | FaceSwap         |     65.0 |
-| VR180 face swap, GPU unwarp/rewarp (`swap-vr`)               |           10 | FaceSwap         |     99.9 |
-| Super resolution, Apple low latency, 960 → 1920 (`basic-super-resolution`) | 154 | SuperResolution  |      6.2 |
+| Use case                                                                   | Pipeline fps | Slowest module  | ms/frame |
+|----------------------------------------------------------------------------|-------------:|-----------------|---------:|
+| 8K HEVC decode, VideoToolbox (frames stay on the GPU)                      |          174 | Video           |      0.1 |
+| 8K HEVC decode, OpenCV/FFmpeg (CPU, all cores)                             |          106 | Video           |      3.8 |
+| 8K → 4K HEVC transcode on the GPU (`record-gpu`)                           |           48 | VideoWriter¹    |        – |
+| 8K → 8K HEVC re-encode on the GPU                                          |           26 | VideoWriter     |     37.0 |
+| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)                          |          129 | ToneMap         |      2.3 |
+| 1080p gaussian blur (`basic-blur`)                                         |          122 | Video           |      1.1 |
+| 1080p face detection + 478-point mesh (`face-mesh`)                        |           73 | FaceDetector    |     14.0 |
+| 1080p face paint (`fx-face-paint`)                                         |           58 | FaceDetector    |     17.9 |
+| 1080p face swap, inswapper fp16 (`bench-swap-basic`)                       |           20 | FaceSwap        |     50.0 |
+| 8K face swap on a 4K proxy, HEVC recording (`bench-swap-8k-proxy`)         |            7 | FaceSwap        |     65.0 |
+| VR180 face swap, GPU unwarp/rewarp (`swap-vr`)                             |           10 | FaceSwap        |     99.9 |
+| Super resolution, Apple low latency, 960 → 1920 (`basic-super-resolution`) |          154 | SuperResolution |      6.2 |
 
 ¹ The HEVC encoder runs asynchronously, so its time does not show as module ms.
 The CPU work per frame stays under 2 ms.
