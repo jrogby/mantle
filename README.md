@@ -96,15 +96,13 @@ pass its input straight through.
 
 MANTLE 3.0 has **58 modules**, and **64 presets** combine them into ready-made pipelines.
 
-| By task | Modules | | By engine | Modules |
-|---|---:|---|---|---:|
-| Face effects (`face-fx`) | 17 | | CPU (OpenCV, C++) | 39 |
-| Image filters | 14 | | ONNX models (CoreML) | 11 |
-| Detection | 9 | | GPU (Metal, VideoToolbox) | 8 |
-| Tracking | 6 | | | |
-| Output | 5 | | | |
-| Utility | 4 | | | |
-| Sources | 3 | | | |
+| By task                  | Modules |   | By engine                 | Modules |
+|--------------------------|--------:|---|---------------------------|--------:|
+| Effects                  |      17 |   | CPU (OpenCV, C++)         |      39 |
+| Detection & Tracking     |      15 |   | ONNX models (CoreML)      |      11 |
+| Filters                  |      14 |   | GPU (Metal, VideoToolbox) |       8 |
+| Source/Input & Output    |       8 |   |                           |         |
+| Utility                  |       4 |   |                           |         |
 
 The categories and engines come from `/factory/list`; the GUI uses them for node
 colours, badges and the module list filter.
