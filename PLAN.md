@@ -43,6 +43,11 @@ Status: Not started
 Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md)
 
 
+### 8. Gaussian avatars (PoCoRA `.gvrm`)
+Status: Not started · [docs/PLAN-Avatar.md](docs/PLAN-Avatar.md)
+- `.gvrm` loader + Metal splat renderer module; pose from clip, head pose, later full-body pose; stereo for VR.
+
+
 ## Later
 - UI: native GUI
   - imgui node editor aslo used in multigrid project:
