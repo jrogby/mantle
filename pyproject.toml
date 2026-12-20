@@ -15,3 +15,8 @@ package = false
 testpaths = ["tests/integration"]
 addopts = "-ra"
 cache_dir = "build/.pytest_cache"
+
+[dependency-groups]
+docs = [
+    "playwright>=1.66.1",
+]
