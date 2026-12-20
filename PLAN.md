@@ -5,11 +5,13 @@
 - Finished work: one line in [CHANGELOG.md](CHANGELOG.md), then remove it here.
 - Work on `main` unless a separate branch is asked for.
 
+## PRIO
+- Prepare a script so that screenshots from latest UI can be extracted and included in the README.md for publishing on github.
 
 ## Now
 
 ### 0. Bugs
-- Superres windows for some models get black borders - ask
+- Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window - ask
 - Some superres models dont accept resolution of test video: Meridian_UHD4k5994_HDR_P3PQ-cut.mp4
 
 ### 2. Categorize modules with base classes
@@ -17,13 +19,14 @@ Status: Classification done (`MODULE_CLASSIFY`, GUI badges + tag filter); base c
 - Shared base classes per engine (ONNX model load/session, GPU) and source/output where code is
   duplicated; only where it removes code.
 
+### 2.1 Add target options to display module
+- Make optional to output in the app browser window and not by a separate window.
 
-## Next now version 3.0
+## Next
 
 ### 4. UI: redesign the web UI
 Status: Not started
 - Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable area.
-- Prepare a script so that screenshots from latest UI can be extracted and included in the README.md for publishing on github.
 
 ### 5. Optimization
 Status: Threading in progress; refcounted frames to check

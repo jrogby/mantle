@@ -9,7 +9,7 @@
 #include "../modules/VideoWriterModule.h"
 #include "Handlers.h"
 
-#define MANTLE_VERSION "2.3"
+#define MANTLE_VERSION "3.0"
 
 namespace mantle {
 

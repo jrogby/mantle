@@ -2,6 +2,9 @@
 
 Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 
+## 2026-12-20
+- Version 3.0.
+
 ## 2026-12-18
 - Modules classified (`MODULE_CLASSIFY`): task category (source, filter, detection, tracking, face-fx,
   output, utility), engine (cpu, gpu, onnx) and preset tags, in `/factory/list`. GUI: node colours from the
