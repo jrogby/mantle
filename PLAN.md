@@ -5,9 +5,6 @@
 - Finished work: one line in [CHANGELOG.md](CHANGELOG.md), then remove it here.
 - Work on `main` unless a separate branch is asked for.
 
-## PRIO
-- Prepare a script so that screenshots from latest UI can be extracted and included in the README.md for publishing on github.
-
 ## Now
 
 ### 0. Bugs

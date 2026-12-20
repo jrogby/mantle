@@ -22,6 +22,38 @@
 
 ---
 
+## Screenshots
+
+![Face paint pipeline running, with the preview of the last module](docs/images/pipeline.png)
+
+| | |
+|---|---|
+| ![Face mesh pipeline](docs/images/face-mesh.png) | ![Module properties: FaceAge](docs/images/properties.png) |
+| ![Preset picker](docs/images/presets.png) | |
+
+### Module examples
+
+What some modules draw, taken from their preset running on the test clip.
+
+| | | |
+|:---:|:---:|:---:|
+| ![FaceDetector](docs/images/out-face-detector.jpg) | ![FaceMesh](docs/images/out-face-mesh.jpg) | ![HeadPose](docs/images/out-head-pose.jpg) |
+| **`FaceDetector`**: box, ID, confidence and five landmarks (`face-detector`) | **`FaceMesh`**: 478-point 3-D mesh with irises (`face-mesh`) | **`HeadPose`**: yaw / pitch / roll axes over the 68 landmarks of `FaceLandmarks` (`tracking-head-pose-camera`) |
+| ![FaceTexture](docs/images/out-face-paint.jpg) | ![FaceWarp](docs/images/out-face-warp.jpg) | ![LaserEyes](docs/images/out-laser-eyes.jpg) |
+| **`FaceTexture`**: a tiger painted along the mesh (`fx-face-paint`) | **`FaceWarp`**: big eyes and slim jaw bent along the mesh (`fx-face-warp`) | **`LaserEyes`**: beams in the gaze direction (`fx-laser-eyes`) |
+| ![ThermalScan](docs/images/out-thermal-scan.jpg) | ![AsciiMirror](docs/images/out-ascii-mirror.jpg) | |
+| **`ThermalScan`**: thermal palette with face lock-on (`fx-thermal-scan`) | **`AsciiMirror`**: Matrix glyph rain (`fx-ascii-mirror`) | |
+
+![EyeTracker2](docs/images/out-eyes.jpg)
+
+**`EyeTracker2`**, zoomed in: iris, eyelid points and gaze per eye (`tracking-eyes2`).
+
+`uv run --group docs scripts/screenshots.py` renders all of these from the
+current build (headless Chrome via Playwright, presets on `media/target-1080p.mp4`)
+into `docs/images/`; `--list` shows the shots, names run only those.
+
+---
+
 ## Architecture
 
 MANTLE processes video as a directed graph of small C++ modules. Frames enter
@@ -77,6 +109,7 @@ pass its input straight through.
 | `Image`         | Repeats a still image as the source                                                                           |
 | `ImageDisplay`  | Shows the image in a desktop window (Dock icon only while a window is open)                                   |
 | `VideoWriter`   | Records to a file: H.264 / HEVC / ProRes (VideoToolbox), MJPEG, UtVideo, FFV1 or raw; copies the source sound |
+| `InfoOverlay`   | Stamps a label and, optionally, a line per module (type, model, engine, ms per frame) onto the image          |
 | `Dump`          | Logs incoming data to the console for debugging                                                               |
 | `Tuio`, `Tuio2` | Send blobs and markers as TUIO 1.1 / 2.0 over OSC/UDP                                                         |
 
@@ -104,6 +137,18 @@ All ONNX models share one wrapper (`OnnxModel`) running on CoreML.
 | Module            | What it does                                                                                          |
 |-------------------|-------------------------------------------------------------------------------------------------------|
 | `SuperResolution` | Video upscaling: Apple VideoToolbox (quality / low latency), Real-ESRGAN, BSRGAN, TSPAN, RealBasicVSR |
+
+### GPU and VR
+
+These work on `Video`'s `frame` output (decoder `videotoolbox`): frames stay in
+GPU memory from decoding to recording.
+
+| Module           | What it does                                                                                       |
+|------------------|----------------------------------------------------------------------------------------------------|
+| `GpuTransform`   | Crop, rotate (90° steps), flip and resize in one Metal pass; presets for one VR eye, mirror, zoom  |
+| `ProxyComposite` | Puts the result of processing a small proxy back into the full-resolution frame, with soft edges   |
+| `VRFaceUnwarp`   | VR video: an upright view of each face in both eyes, so the face modules work on VR footage; detects the lens (SBS / top-bottom, equirect / fisheye, FOV) |
+| `VRFaceRewarp`   | VR video: puts the processed face views back into the full-resolution frame                        |
 
 ### HDR
 
@@ -306,6 +351,37 @@ source tree, everything stays in the repository as before.
 
 ---
 
+## Performance
+
+Measured with `uv run scripts/benchmark.py` on an Apple M3 Max (48 GB, macOS 27.2).
+Sources are not paced to the clip's frame rate, so the numbers are the most the
+pipeline can do. *Pipeline fps* counts frames through the slowest module. The 8K
+clip is `media/test-8k.mp4` (1080p upscaled to 7680×4320 HEVC; see
+`presets/bench-decode-8k.txt`). It compresses more easily than real 8K footage.
+
+| Use case                                                     | Pipeline fps | Slowest module   | ms/frame |
+|--------------------------------------------------------------|-------------:|------------------|---------:|
+| 8K HEVC decode, VideoToolbox (frames stay on the GPU)        |          174 | Video            |      0.1 |
+| 8K HEVC decode, OpenCV/FFmpeg (CPU, all cores)               |          106 | Video            |      3.8 |
+| 8K → 4K HEVC transcode on the GPU (`record-gpu`)             |           48 | VideoWriter¹     |        – |
+| 8K → 8K HEVC re-encode on the GPU                            |           26 | VideoWriter      |     37.0 |
+| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)            |          129 | ToneMap          |      2.3 |
+| 1080p gaussian blur (`basic-blur`)                           |          122 | Video            |      1.1 |
+| 1080p face detection + 478-point mesh (`face-mesh`)          |           73 | FaceDetector     |     14.0 |
+| 1080p face paint (`fx-face-paint`)                           |           58 | FaceDetector     |     17.9 |
+| 1080p face swap, inswapper fp16 (`bench-swap-basic`)         |           20 | FaceSwap         |     50.0 |
+| 8K face swap on a 4K proxy, HEVC recording (`bench-swap-8k-proxy`) |      7 | FaceSwap         |     65.0 |
+| VR180 face swap, GPU unwarp/rewarp (`swap-vr`)               |           10 | FaceSwap         |     99.9 |
+| Super resolution, Apple low latency, 960 → 1920 (`basic-super-resolution`) | 154 | SuperResolution  |      6.2 |
+
+¹ The HEVC encoder runs asynchronously, so its time does not show as module ms.
+The CPU work per frame stays under 2 ms.
+
+`scripts/benchmark.py --list` shows the cases; pass names to run only some.
+Cases whose media or models are missing are skipped.
+
+---
+
 ## Tests
 
 ```bash
@@ -384,7 +460,7 @@ presets/          ready-made pipelines
 data/             cascades and small models (large ONNX models are downloaded)
 media/            sample video and images
 tests/            Unit tests (C++) and integration tests (Python)
-scripts/          release packaging
+scripts/          release packaging, model downloads, benchmark.py, screenshots.py
 contrib/          bundled third-party libs (libfidtrack, munkres)
 docs/             pipeline file format
 ```

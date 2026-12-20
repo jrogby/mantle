@@ -3,7 +3,10 @@
 Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 
 ## 2026-12-20
-- Version 3.0.
+- Version 3.0; the GUI header shows the server's version.
+- `scripts/screenshots.py` (uv group `docs`, Playwright): GUI shots and zoomed module outputs into
+  `docs/images/` for the README; `scripts/benchmark.py`: fps of typical pipelines (8K decode / transcode,
+  face models, swaps). README: screenshots, module examples, performance table, GPU/VR modules and InfoOverlay.
 
 ## 2026-12-18
 - Modules classified (`MODULE_CLASSIFY`): task category (source, filter, detection, tracking, face-fx,
