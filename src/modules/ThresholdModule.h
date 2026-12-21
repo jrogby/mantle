@@ -12,6 +12,7 @@ class ThresholdModule : public ImageFilterModule {
 
  protected:
   void applyFilter(cv::Mat &image);
+  bool modifiesInput() const override { return false; }  // only reads the image
   void stop();
   int getCvType(const std::string &filter);
   int getCvAdaptativeType(const std::string &filter);

@@ -12,6 +12,7 @@ class CannyModule : public ImageFilterModule {
 
  protected:
   void applyFilter(cv::Mat &image);
+  bool modifiesInput() const override { return false; }  // only reads the image
 
   MODULE_INTERNALS();
 };

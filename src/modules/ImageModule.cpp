@@ -31,6 +31,7 @@ ImageModule::ImageModule() : Module(MANTLE_MODULE_OUTPUT) {
 
   this->image = nullptr;
   this->stream = new DataStream("cv::Mat");
+  this->stream->setImmutable(true);  // the loaded image never changes (a reload is a new one)
 
   // declare outputs
   this->declareOutput(0, &this->stream, new DataStreamInfo("image", "cv::Mat", "Image loaded from file (3-channel BGR, 8-bit)"));

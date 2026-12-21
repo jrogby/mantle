@@ -11,6 +11,7 @@ class MorphologyModule : public ImageFilterModule {
 
  protected:
   void applyFilter(cv::Mat &image) override;
+  bool modifiesInput() const override { return false; }  // only reads the image
 
   MODULE_INTERNALS();
 };

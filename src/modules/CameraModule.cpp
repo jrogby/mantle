@@ -21,6 +21,8 @@ CameraModule::CameraModule() : Module(MANTLE_MODULE_OUTPUT) {
   this->camera = nullptr;
   this->stream = new DataStream("cv::Mat");
   this->monochrome = new DataStream("cv::Mat");
+  this->stream->setImmutable(true);  // every frame is a new image
+  this->monochrome->setImmutable(true);
 
   // declare outputs
   this->declareOutput(0, &this->stream, new DataStreamInfo("image", "cv::Mat", "Color image from the camera (3-channel BGR, 8-bit)"));

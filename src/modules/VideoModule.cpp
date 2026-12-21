@@ -32,6 +32,7 @@ VideoModule::VideoModule() : Module(MANTLE_MODULE_OUTPUT) {
   this->pushed_at = 0;
   this->next_due = 0;
   this->stream = new DataStream("cv::Mat");
+  this->stream->setImmutable(true);  // every frame is a new image
   this->fstream = new DataStream("Frame");
 
   // declare outputs

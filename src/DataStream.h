@@ -65,6 +65,12 @@ class DataStream {
   // update that produced it (Module::currentSeq()); consumers report the
   // frame they copied so the producer knows when it may push the next one.
   long getSeq() { return this->seq; }
+
+  // The producer never writes into an image after pushing it (each push is a
+  // new buffer, or one that never changes): consumers may keep a shallow copy
+  // instead of cloning it. Set by the producer; false unless checked.
+  void setImmutable(bool on) { this->immutable_data = on; }
+  bool immutable() const { return this->immutable_data; }
   void markConsumed(Module *module, long seq);
   // every observer that takes part in the export copied frame 'seq'
   bool consumedByAll(long seq);
@@ -75,6 +81,7 @@ class DataStream {
   std::vector<Module *> observers;
   std::mutex mtx;
   std::atomic<long> seq{0};
+  bool immutable_data = false;
   std::atomic<long> push_epoch{-1};  // export epoch of the last push
   std::mutex consumed_mtx;
   std::map<Module *, long> consumed;

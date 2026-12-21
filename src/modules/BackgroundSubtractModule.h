@@ -13,6 +13,7 @@ class BackgroundSubtractModule : public ImageFilterModule {
   cv::Mat background;
 
   void applyFilter(cv::Mat& image);
+  bool modifiesInput() const override { return false; }  // only reads the image
   void stop();
 
   MODULE_INTERNALS();

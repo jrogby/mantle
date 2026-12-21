@@ -37,6 +37,11 @@ class ImageFilterModule : public Module {
   cv::Mat *output_buffer;
   long input_seq = 0;  // frame number of the image being filtered (0 = unknown)
 
+  // applyFilter() writes into its 'image' argument, or makes it the output:
+  // it gets a private copy. A filter that only reads it returns false and gets
+  // the input itself when the producer never changes pushed images (no clone).
+  virtual bool modifiesInput() const { return true; }
+
   virtual void applyFilter(cv::Mat &image) = 0;
   virtual void allocateBuffers();
   virtual bool needBufferAllocation();

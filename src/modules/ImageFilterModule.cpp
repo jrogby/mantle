@@ -18,6 +18,7 @@ static void imagefilter_property_changed(Property* property, void* userdata) {
 ImageFilterModule::ImageFilterModule() : Module(MANTLE_MODULE_OUTPUT | MANTLE_MODULE_INPUT) {
   this->input = nullptr;
   this->output = new DataStream("cv::Mat");
+  this->output->setImmutable(true);  // update() publishes a new buffer every frame
   this->output_dispatcher = this->output;
   this->output_buffer = nullptr;
 
@@ -109,9 +110,11 @@ void ImageFilterModule::update() {
 
   // don't pass data to filter if source is NULL
   if(in->getData() != nullptr) {
-    // duplicate the image, and release as fast as we can the input lock.
+    // our own reference to the image, then release the input lock as fast as
+    // we can: shared when the filter only reads it and the producer never
+    // changes pushed images, else a copy
     cv::Mat* src = static_cast<cv::Mat*>(in->getData());
-    src_copy = src->clone();
+    src_copy = (!this->modifiesInput() && in->immutable()) ? *src : src->clone();
     this->input_seq = in->getSeq();
     in->unlock();
     this->inputsCopied();  // upstream may produce the next frame now

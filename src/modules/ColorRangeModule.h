@@ -11,6 +11,7 @@ class ColorRangeModule : public ImageFilterModule {
 
  protected:
   void applyFilter(cv::Mat &image) override;
+  bool modifiesInput() const override { return false; }  // only reads the image
 
  private:
   void addLimit(const std::string &name, int value, int max, const std::string &help);
