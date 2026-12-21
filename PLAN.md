@@ -11,11 +11,6 @@
 - Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window.
   Status: fix committed (windows start fitted to the screen), to check on screen.
 
-### 2. Categorize modules with base classes
-Status: Classification done (`MODULE_CLASSIFY`, GUI badges + tag filter); base classes left
-- Shared base classes per engine (ONNX model load/session, GPU) and source/output where code is
-  duplicated; only where it removes code.
-
 ### 2.1 Add target options to display module
 - Make optional to output in the app browser window and not by a separate window.
 
