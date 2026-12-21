@@ -23,6 +23,27 @@ Apple M3 Max, 48 GB, macOS 27.2. `uv run scripts/benchmark.py --seconds 5 --thre
 - Decision: keep the defaults. They match "none" on light pipelines and are within ~10 % of "all"
   on heavy ones.
 
+## Per-module defaults (2026-12-21)
+
+Every module was timed in every preset (ms per frame, real-time playback). Over ~5 ms or blocking
+and in the main loop: FingerTipFinder 39 ms, ProxyComposite 6.4 ms, Camera (read waits for the next
+frame). All model modules were already threaded via their bases. GUI latency is `/pipeline/stats`
+while playing:
+
+| Module (preset)                       | Main loop          | Own thread         | Default  |
+|---------------------------------------|-------------------:|-------------------:|----------|
+| FingerTipFinder (tracking-fingertips) | 28 ms, 22.2 fps    | 1.1 ms, 19.8 fps   | thread   |
+| Camera (camera -> blur)               | 26 ms              | 5 ms, 24 fps       | thread   |
+| ProxyComposite (bench-swap-8k-proxy)  | 1.3 ms, 7.6 fps    | 1.3 ms, 7.9 fps    | main     |
+| Tuio (0 ms a frame)                   | -                  | -                  | main     |
+
+Throughput of a single chain does not change: it runs at its slowest module either way. The thread
+keeps that module from delaying the API and windows. Threading FingerTipFinder exposed a race (its
+output list was refilled without the stream lock); fixed.
+
+Video decode at 8K software (6 ms, bench-decode-8k) stays in the main loop: that preset measures it,
+and threaded sources were slower (above).
+
 ## Main loop and filters (2026-12-21)
 
 | Change                                            | Before  | After   |

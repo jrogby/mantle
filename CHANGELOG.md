@@ -28,6 +28,11 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - ImageDisplay draws frames bigger than the window's pixels shrunk to them: 8K in a window 9 -> 35 fps.
 - `scripts/benchmark.py --threads none|default|all`. Measured: the default threading (face modules and
   super resolution on their own thread) is best overall; kept (docs/PLAN-Optimization.md).
+- Own thread by default also for Camera (blocking read) and FingerTipFinder (~40 ms): the GUI answers in
+  5 ms / 1 ms instead of 26 / 28 ms. ProxyComposite and Tuio measured no gain and stay in the main loop.
+  tracking-fingertips no longer sets `use_thread`.
+- FingerTipFinder: fixed a crash in the blob tracker when the finder ran on its own thread (its output list
+  was refilled without the stream lock).
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

@@ -68,7 +68,10 @@ while it runs, from the web GUI or the JSON HTTP API.
                  └──────────────┘         └──────────────┘
 ```
 
-Modules with `use_thread` run in their own thread. While a `VideoWriter`
+Modules with `use_thread` run in their own thread. It is on by default where a
+module is slow or waits: model inference (face modules, SuperResolution),
+`Camera` and `FingerTipFinder`; light filters run in the main loop, where
+they are fastest. While a `VideoWriter`
 records a video file, the pipeline switches to export mode: every frame
 carries its frame number, modules work on different frames at the same time,
 and nothing is skipped. Any module can be **bypassed** (key `B` in the GUI) to
@@ -445,7 +448,10 @@ Bug reports and patches are welcome.
 
 Modules with `use_thread = true` read input streams from their own thread.
 Always take the stream lock while reading, and copy what you need before
-releasing it.
+releasing it. A producer must not change data it has pushed outside that lock:
+build the next frame in its own buffer and swap it in under the lock.
+Turn `use_thread` on in the constructor when the module takes more than a few
+ms a frame or blocks (`scripts/benchmark.py --threads` to check).
 
 ---
 
