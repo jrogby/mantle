@@ -79,13 +79,29 @@ void Request::message(const std::string &text) { this->reply(text, 1); }
 void Request::error(const std::string &text) { this->reply(text, 0); }
 
 void Request::data(const std::string &body, const char *content_type) {
-  evbuffer *evb = evbuffer_new();
-  evbuffer_add(evb, body.data(), body.size());
   this->header("Content-Type", content_type);
-  evhttp_send_reply(this->raw, HTTP_OK, "OK", evb);
-  evbuffer_free(evb);
+  this->body = body;
+  this->code = HTTP_OK;
+  this->reason = "OK";
 }
 
-void Request::header(const char *name, const char *value) { evhttp_add_header(evhttp_request_get_output_headers(this->raw), name, value); }
+void Request::header(const char *name, const char *value) { this->headers.emplace_back(name, value); }
+
+void Request::redirect(const char *location) {
+  this->header("Location", location);
+  this->code = HTTP_MOVETEMP;
+  this->reason = "Found";
+}
+
+void Request::finish() {
+  if(this->after) return this->after();
+  if(this->code == 0) return evhttp_send_error(this->raw, HTTP_INTERNAL, "No answer");
+  evkeyvalq *out = evhttp_request_get_output_headers(this->raw);
+  for(const auto &h : this->headers) evhttp_add_header(out, h.first.c_str(), h.second.c_str());
+  evbuffer *evb = evbuffer_new();
+  evbuffer_add(evb, this->body.data(), this->body.size());
+  evhttp_send_reply(this->raw, this->code, this->reason.c_str(), evb);
+  evbuffer_free(evb);
+}
 
 }  // namespace mantle

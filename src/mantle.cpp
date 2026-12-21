@@ -150,12 +150,16 @@ static int run() {
   if(config_httpserver) {
     server = std::make_unique<Server>(pipeline, config_guidir, [] { want_quit = 1; });
     if(!waitForPort(*server)) return 0;
+    server->start();  // its own thread; API handlers still run here (runFor / runPending)
   }
 
   while(!want_quit) {
     // waitKey initializes Cocoa (and a dock icon): only pump it while a window is open
-    if(imageDisplayWindowCount() > 0)
+    if(imageDisplayWindowCount() > 0) {
       cv::waitKey(g_config_delay);
+      if(server != nullptr) server->runPending();
+    } else if(server != nullptr)
+      server->runFor(g_config_delay);  // API calls run as soon as they arrive
     else
       usleep(g_config_delay * 1000);
     if(pipeline.isStarted()) {
@@ -165,7 +169,6 @@ static int run() {
         if(test_mode) want_quit = 1;
       }
     }
-    if(server != nullptr) server->poll();
   }
   return 0;
 }

@@ -81,13 +81,13 @@ class PreviewModule : public Module {
   }
 };
 
-// one open preview
+// One open preview. Created and freed on the main thread; sent on the server
+// thread. The main thread only touches it while the server thread waits for it
+// (Server::onMain), so the flags need no lock beyond being atomic.
 struct Preview {
-  evhttp_request *req;
-  event_base *base;
-  Pipeline *pipeline;
+  evhttp_request *req = nullptr;
+  event_base *base = nullptr;
   PreviewModule module;
-  bool closed = false;
   int delay = 100;     // ms between images (at most this often)
   int quality = 100;   // JPEG quality
   double sent_at = 0;  // s, last image sent
@@ -96,14 +96,39 @@ struct Preview {
   bool any_output = false;  // no output was asked for: use the best one
   bool from_input = false;  // sink module (e.g. ImageDisplay): stream what it receives
   DataStream *source = nullptr;
+  std::atomic<bool> closed{false};     // server: the browser closed the connection
+  std::atomic<bool> ended{false};      // server: done with it, the main thread frees it
+  std::atomic<bool> gone{false};       // main: the source went away, end the stream
+  std::atomic<bool> want_best{false};  // server: no image, look for a better output
 };
 
+static std::vector<Preview *> previews;  // main thread only
+
+// ---- main thread -------------------------------------------------------------
+
 // the watched module may have been deleted (preset load, pipeline clear...)
-static bool sourceAlive(const Preview *p) {
-  Module *m = p->pipeline->getModuleById(p->module_id);
+static bool sourceAlive(Pipeline &pipeline, const Preview *p) {
+  Module *m = pipeline.getModuleById(p->module_id);
   if(m == nullptr) return false;
   if(p->from_input) return p->idx < m->getInputCount() && m->getInput(p->idx) == p->source;
   return p->idx < m->getOutputCount() && m->getOutput(p->idx) == p->source;
+}
+
+// some module still has this stream as an output
+static bool streamExists(Pipeline &pipeline, DataStream *ds) {
+  for(unsigned int i = 0; i < pipeline.size(); i++) {
+    Module *m = pipeline.getModule(i);
+    for(int k = 0; k < m->getOutputCount(); k++)
+      if(m->getOutput(k) == ds) return true;
+  }
+  return false;
+}
+
+static void detach(Pipeline *pipeline, Preview *p) {
+  if(p->module.input != nullptr && streamExists(*pipeline, p->module.input))
+    p->module.setInput(nullptr);
+  else
+    p->module.input = nullptr;  // source already freed: don't touch it
 }
 
 // The output to show when none was asked for. A GPU frame output first: its
@@ -126,13 +151,43 @@ static int bestOutput(Module *module) {
   return best;
 }
 
-static void destroy(Preview *p) {
-  if(sourceAlive(p))
-    p->module.setInput(nullptr);
-  else
-    p->module.input = nullptr;  // source already freed: don't touch it
-  delete p;
+void previewMaintain(Pipeline &pipeline) {
+  for(auto it = previews.begin(); it != previews.end();) {
+    Preview *p = *it;
+    if(p->ended) {
+      detach(&pipeline, p);
+      delete p;
+      it = previews.erase(it);
+      continue;
+    }
+    if(!p->gone && !sourceAlive(pipeline, p)) {
+      detach(&pipeline, p);
+      p->gone = true;  // the server thread ends it; the browser reconnects to the new one
+    } else if(!p->gone && p->want_best) {
+      p->want_best = false;
+      Module *m = pipeline.getModuleById(p->module_id);
+      int idx = bestOutput(m);
+      if(idx != p->idx) {
+        p->idx = idx;
+        p->source = m->getOutput(idx);
+        p->module.setInput(p->source);
+      }
+    }
+    ++it;
+  }
 }
+
+int previewCount() { return (int)previews.size(); }
+
+void previewShutdown(Pipeline &pipeline) {
+  for(Preview *p : previews) {
+    detach(&pipeline, p);  // the pipeline outlives the server: unregister from live streams
+    delete p;
+  }
+  previews.clear();
+}
+
+// ---- server thread -----------------------------------------------------------
 
 static void onClose(evhttp_connection *conn, void *arg) { static_cast<Preview *>(arg)->closed = true; }
 
@@ -148,14 +203,8 @@ static double nowSec() { return (double)cv::getTickCount() / cv::getTickFrequenc
 static bool sendImage(Preview *p) {
   p->module.fresh = false;
   if(!p->module.copy()) {
-    if(!p->any_output) return false;
-    Module *m = p->pipeline->getModuleById(p->module_id);
-    int idx = bestOutput(m);
-    if(idx == p->idx) return false;
-    p->idx = idx;
-    p->source = m->getOutput(idx);
-    p->module.setInput(p->source);
-    if(!p->module.copy()) return false;
+    if(p->any_output) p->want_best = true;  // the main thread looks
+    return false;
   }
   // imencode takes BGR, like the pipeline: no channel swap
   cv::Mat img = p->module.image;
@@ -180,12 +229,15 @@ static void schedule(Preview *p, int ms);
 
 static void onTimer(evutil_socket_t fd, short events, void *arg) {
   auto *p = static_cast<Preview *>(arg);
-  if(p->closed) return destroy(p);
-  // source module gone: end the stream (the browser reconnects to the new one)
-  if(!sourceAlive(p)) {
+  if(p->closed) {
+    p->ended = true;  // freed by the main thread
+    return;
+  }
+  if(p->gone) {
     evhttp_connection_set_closecb(evhttp_request_get_connection(p->req), nullptr, nullptr);
     evhttp_send_reply_end(p->req);
-    return destroy(p);
+    p->ended = true;
+    return;
   }
   // Never queue images: a slow browser (or a big image) would fall further and
   // further behind. Send the newest image once the last one has gone out, and
@@ -201,6 +253,8 @@ static void schedule(Preview *p, int ms) {
   event_base_once(p->base, -1, EV_TIMEOUT, onTimer, p, &when);
 }
 
+// ---- the request (main thread; the stream starts on the server thread) --------
+
 // ?objectname=X[&index=N][&scale=S | &max=PIXELS][&delay=MS][&quality=Q]
 void previewStream(Request &r) {
   Module *module = r.module();
@@ -214,7 +268,9 @@ void previewStream(Request &r) {
   if(idx < 0 || idx >= count) return r.error("invalid index");
   if(from_input && module->getInput(idx) == nullptr) return r.error("input not connected");
 
-  auto *p = new Preview{r.raw, evhttp_connection_get_base(evhttp_request_get_connection(r.raw)), &r.pipeline};
+  auto *p = new Preview();
+  p->req = r.raw;
+  p->base = evhttp_connection_get_base(evhttp_request_get_connection(r.raw));
   p->module.scale = (int)r.getInt("scale", 1);
   p->module.max = (int)r.getInt("max");
   p->delay = (int)std::max(1L, r.getInt("delay", 100));
@@ -225,15 +281,17 @@ void previewStream(Request &r) {
   p->from_input = from_input;
   p->source = from_input ? module->getInput(idx) : module->getOutput(idx);
   p->module.setInput(p->source);
+  previews.push_back(p);
 
-  r.header("Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
-  evhttp_send_reply_start(r.raw, HTTP_OK, "OK");
-  evhttp_connection_set_closecb(evhttp_request_get_connection(r.raw), onClose, p);
-  // libevent writes 16 KB per loop pass by default, and the loop passes only
-  // every few ms (mantle.cpp): a whole image per pass instead
-  if(bufferevent *bev = evhttp_connection_get_bufferevent(evhttp_request_get_connection(r.raw)))
-    bufferevent_set_max_single_write(bev, 8 << 20);
-  schedule(p, 0);
+  r.then([p] {
+    evhttp_connection *conn = evhttp_request_get_connection(p->req);
+    evhttp_add_header(evhttp_request_get_output_headers(p->req), "Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
+    evhttp_send_reply_start(p->req, HTTP_OK, "OK");
+    evhttp_connection_set_closecb(conn, onClose, p);
+    // libevent writes 16 KB per loop pass by default: a whole image per pass
+    if(bufferevent *bev = evhttp_connection_get_bufferevent(conn)) bufferevent_set_max_single_write(bev, 8 << 20);
+    schedule(p, 0);
+  });
 }
 
 }  // namespace mantle

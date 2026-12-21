@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,7 +15,8 @@ class Module;
 class Pipeline;
 
 // One HTTP request: its query parameters and the ways to answer it.
-// Every handler sends exactly one answer.
+// Every handler gives exactly one answer. The answer is kept and sent by
+// finish() on the server thread (handlers run on the main thread, see Server.h).
 class Request {
  public:
   Request(evhttp_request *req, Pipeline &pipeline);
@@ -36,14 +38,24 @@ class Request {
   void error(const std::string &text);
   void data(const std::string &body, const char *content_type);
   void header(const char *name, const char *value);
+  void redirect(const char *location);
+  // instead of an answer: run this on the server thread (e.g. start a stream)
+  void then(std::function<void()> fn) { this->after = std::move(fn); }
 
-  evhttp_request *raw;
+  // server thread: send the answer
+  void finish();
+
+  evhttp_request *raw;  // input (method, headers, body) may be read by handlers
   Pipeline &pipeline;
 
  private:
   void reply(const std::string &text, int success);
 
   std::vector<std::pair<std::string, std::string>> params;
+  int code = 0;  // 0: no answer yet
+  std::string reason, body;
+  std::vector<std::pair<std::string, std::string>> headers;
+  std::function<void()> after;
 };
 
 }  // namespace mantle

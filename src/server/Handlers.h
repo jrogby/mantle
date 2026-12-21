@@ -42,7 +42,12 @@ void filesList(Request &r);
 void filesLocate(Request &r);
 void filesUpload(Request &r);
 
-// PreviewStream.cpp: MJPEG preview of a module
+// PreviewStream.cpp: MJPEG preview of a module. previewStream runs on the main
+// thread, the streams then on the server thread; previewMaintain (main thread,
+// server thread waiting) frees ended streams and ends those whose source is gone.
 void previewStream(Request &r);
+void previewMaintain(Pipeline &pipeline);
+int previewCount();
+void previewShutdown(Pipeline &pipeline);  // server thread stopped
 
 }  // namespace mantle
