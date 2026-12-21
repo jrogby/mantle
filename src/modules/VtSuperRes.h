@@ -25,7 +25,7 @@ class VtSuperRes {
   static bool supported(Kind kind);
   // scale factors the scaler offers for this input size, e.g. {2, 4}
   static std::vector<float> scaleFactors(Kind kind, int width, int height);
-  // QUALITY: input size limits do not apply; LOW_LATENCY: max / min input size
+  // smallest / largest input the scaler takes (QUALITY: measured, no API)
   static void sizeLimits(Kind kind, cv::Size &min_size, cv::Size &max_size);
 
   // start a session for frames of this size; scale is snapped to the nearest

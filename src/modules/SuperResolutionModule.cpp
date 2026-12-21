@@ -5,6 +5,8 @@
  *   vt_super_resolution  VideoToolbox VTSuperResolutionScaler (macOS 26): Apple's
  *                        multi-frame upscaler, model downloaded by the OS on first use
  *   vt_low_latency       VTLowLatencySuperResolutionScaler: real time, small inputs only
+ *                        (Apple scalers: bigger inputs are shrunk to their limits:
+ *                        quality 1920x1080, low latency 1280x1280)
  *   realesr_general_x4v3 Real-ESRGAN compact (SRVGG), fast, BSD-3
  *   realesrgan_x4plus / realesrgan_x2plus   Real-ESRGAN RRDBNet, BSD-3
  *   bsrgan_x4 / bsrgan_x2                   BSRGAN RRDBNet, smoother, Apache-2.0
@@ -84,7 +86,8 @@ SuperResolutionModule::SuperResolutionModule()
   this->properties["preset"] =
       new Property("realesr_general_x4v3",
                    "Upscaler. vt_super_resolution: Apple's multi-frame upscaler (macOS 26, best on a Mac, ~150 ms per 720p frame, model "
-                   "downloaded once). vt_low_latency: Apple's real-time upscaler for inputs up to ~1080p. realesr_general_x4v3: fast ONNX, "
+                   "downloaded once, 4x, inputs up to 1920x1080). vt_low_latency: Apple's real-time upscaler, inputs up to 1280x1280. "
+                   "Bigger inputs are shrunk to fit the Apple scalers. realesr_general_x4v3: fast ONNX, "
                    "~0.5 s per 1080p frame. realesrgan / bsrgan / ultrasharp / ultramix: heavy ESRGAN class, ~8 s per 1080p frame at 4x "
                    "(bsrgan smoother, ultrasharp sharpest; ultrasharp/ultramix non-commercial). tspan_animeup_x2: temporal, steady over "
                    "time, trained on anime. realbasicvsr_x4: temporal, real-world video, ~4 s per 1080p frame. custom: your own ONNX file");
@@ -207,10 +210,9 @@ bool SuperResolutionModule::load(const cv::Size &size) {
     }
     cv::Size mn, mx;
     VtSuperRes::sizeLimits(vk, mn, mx);
-    if(size.width > mx.width || size.height > mx.height || size.width < mn.width || size.height < mn.height) {
-      this->setError("vt_low_latency takes " + std::to_string(mn.width) + "x" + std::to_string(mn.height) + " to " +
-                     std::to_string(mx.width) + "x" + std::to_string(mx.height) + " px input, got " + std::to_string(size.width) + "x" +
-                     std::to_string(size.height) + ": set max_input");
+    if(size.width < mn.width || size.height < mn.height) {
+      this->setError(std::string(p ? p->name : "this scaler") + " needs at least " + std::to_string(mn.width) + "x" +
+                     std::to_string(mn.height) + " px input, got " + std::to_string(size.width) + "x" + std::to_string(size.height));
       return false;
     }
     float want = scale > 0 ? (float)scale : (float)(p ? p->scale : 2);
@@ -317,12 +319,27 @@ bool SuperResolutionModule::process(const cv::Mat &in, long seq, cv::Mat &out, l
     cv::cvtColor(src, src, cv::COLOR_BGRA2BGR);
 
   bool vtk = this->kind() == VT_QUALITY || this->kind() == VT_LOW_LATENCY;
-  if(vtk && (src.cols % 2 || src.rows % 2)) src = src(cv::Rect(0, 0, src.cols & ~1, src.rows & ~1)).clone();  // 4:2:0 buffers: even sizes
+  std::string shrunk;
+  if(vtk) {
+    // Apple scalers refuse inputs over their limits (quality: 1920x1080): fit the input into them
+    cv::Size mn, mx;
+    VtSuperRes::sizeLimits(this->kind() == VT_QUALITY ? VtSuperRes::QUALITY : VtSuperRes::LOW_LATENCY, mn, mx);
+    if(src.cols > mx.width || src.rows > mx.height) {
+      double f = std::min((double)mx.width / src.cols, (double)mx.height / src.rows);
+      cv::Size fit(std::max(2, (int)(src.cols * f) & ~1), std::max(2, (int)(src.rows * f) & ~1));
+      cv::Mat r;
+      cv::resize(src, r, fit, 0, 0, cv::INTER_AREA);
+      src = r;
+      shrunk = cv::format("input shrunk to %dx%d (scaler limit %dx%d)", fit.width, fit.height, mx.width, mx.height);
+    }
+    if(src.cols % 2 || src.rows % 2) src = src(cv::Rect(0, 0, src.cols & ~1, src.rows & ~1)).clone();  // 4:2:0 buffers: even sizes
+  }
   // Apple scalers are configured for one frame size; ONNX tiles take any size
   if(this->reload || this->kind() != this->loaded_kind || (vtk && src.size() != this->loaded_size)) {
     if(!this->load(src.size())) return false;
   }
   if(!vtk && this->net.empty()) return false;
+  if(vtk && this->vt->inputSize() != src.size()) return false;  // load failed: keep its error
   int64 t0 = cv::getTickCount();
   cv::Mat res;
   out_seq = seq;
@@ -341,6 +358,7 @@ bool SuperResolutionModule::process(const cv::Mat &in, long seq, cv::Mat &out, l
         }
         this->property("vt_model").setInfo(this->vt->modelStatus());
         this->note = cv::format("x%g", this->vt->scale());
+        if(!shrunk.empty()) this->note += " · " + shrunk;
         break;
       case SINGLE:
         res = this->runTiled({src})[0];

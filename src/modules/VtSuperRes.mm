@@ -130,8 +130,10 @@ std::vector<float> VtSuperRes::scaleFactors(Kind kind, int width, int height) {
 }
 
 void VtSuperRes::sizeLimits(Kind kind, cv::Size &min_size, cv::Size &max_size) {
-  min_size = cv::Size(1, 1);
-  max_size = cv::Size(1 << 16, 1 << 16);
+  min_size = cv::Size(2, 2);
+  // QUALITY: no API for the limits; measured on macOS 26.2: up to 1920x1080
+  // (landscape only, 1080x1920 is refused), 4x only
+  max_size = cv::Size(1920, 1080);
   if(kind != LOW_LATENCY) return;
   if(@available(macOS 26.0, *)) {
     CMVideoDimensions mn = [VTLowLatencySuperResolutionScalerConfiguration minimumDimensions];

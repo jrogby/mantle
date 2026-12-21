@@ -1,6 +1,6 @@
 # title: Super resolution
 # category: Basic
-# description: Upscales a video with SuperResolution. Pick the model in 'preset': vt_low_latency is real time (Apple, inputs up to ~1080p), vt_super_resolution is Apple's quality upscaler (~0.1 s per 480p frame, model downloaded by macOS once), realesr_general_x4v3 is the fast ONNX option, the ESRGAN class (realesrgan, bsrgan, ultrasharp, ultramix) and realbasicvsr take seconds per frame. max_input shrinks the input first; set it to 0 for full resolution.
+# description: Upscales a video with SuperResolution. Pick the model in 'preset': vt_low_latency is real time (Apple, inputs up to 1280x1280), vt_super_resolution is Apple's quality upscaler (~0.1 s per 480p frame, model downloaded by macOS once), realesr_general_x4v3 is the fast ONNX option, the ESRGAN class (realesrgan, bsrgan, ultrasharp, ultramix) and realbasicvsr take seconds per frame. max_input shrinks the input first; set it to 0 for full resolution.
 # tags: upscale
 # source: camera, video
 create Video vid
