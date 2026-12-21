@@ -1618,3 +1618,120 @@ body {
     cursor: default;
     opacity: 0.6;
 }
+
+/* Displays area: ImageDisplay modules shown in the browser (displays.js) */
+.displays {
+    position: relative;
+    flex: 0 0 auto;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+}
+
+.displays[hidden] {
+    display: none;
+}
+
+.displays-grip {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    cursor: ns-resize;
+    z-index: 2;
+}
+
+.displays.folded .displays-grip {
+    display: none;
+}
+
+.displays-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    user-select: none;
+}
+
+.displays-fold svg {
+    transition: transform 0.15s;
+}
+
+.displays.folded .displays-fold svg {
+    transform: rotate(180deg);
+}
+
+.displays-list {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0.5rem;
+    height: 280px;
+    min-height: 80px;
+    overflow-x: auto;
+}
+
+.displays.folded .displays-list {
+    display: none;
+}
+
+.display-panel {
+    flex: 1 1 0;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.display-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.25rem 0.15rem 0.5rem;
+    background: var(--bg-tertiary);
+    font-size: 0.8rem;
+}
+
+.display-panel-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.display-panel-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+}
+
+.display-panel-body img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.display-panel-body img:not([src]) {
+    display: none;
+}
+
+.display-panel-empty {
+    position: absolute;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.display-panel-body:fullscreen img {
+    width: 100%;
+    height: 100%;
+}

@@ -7,6 +7,7 @@ import { UIManager } from './ui.js';
 import { PropertyEditor } from './properties.js';
 import { MODULE_GROUPS, MODULE_SUMMARIES } from './modulegroups.js';
 import { TransportBar } from './transport.js';
+import { DisplaysArea } from './displays.js';
 
 class MantleApp {
     constructor() {
@@ -41,6 +42,7 @@ class MantleApp {
 
         // play/step/seek/in-out bar for video files
         this.transport = new TransportBar(this);
+        this.displays = new DisplaysArea(this);
 
         console.log('MANTLE GUI 2.0 initialized successfully');
     }
@@ -110,6 +112,9 @@ class MantleApp {
 
             // Update statistics
             this.ui.updateStats(status.status);
+
+            // ImageDisplay modules shown in the browser
+            this.displays?.update(status.status.modules, this.isRunning);
 
             // Update preview if a module is selected
             if (this.selectedModule) {
