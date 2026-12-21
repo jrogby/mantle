@@ -10,6 +10,7 @@
 #include <event2/http.h>
 
 #include "../Log.h"
+#include "../MainLoop.h"
 #include "Handlers.h"
 
 namespace mantle {
@@ -52,11 +53,8 @@ Server::Server(Pipeline &pipeline, std::string gui_dir, std::function<void()> on
 }
 
 Server::~Server() {
-  {
-    std::lock_guard<std::mutex> lock(this->mtx);
-    this->stopping = true;  // a handler waiting for the main thread gives up
-  }
-  this->cv.notify_all();
+  this->stopping = true;
+  MainLoop::stop();                                 // a handler waiting for the main thread gives up
   if(this->thread.joinable()) this->thread.join();  // onTick() breaks the loop
   // server thread gone: send pending answers (e.g. quit's "bye") from here
   for(int i = 0; i < 3; i++) event_base_loop(this->base, EVLOOP_NONBLOCK);
@@ -89,52 +87,7 @@ void Server::onTick(int, short, void *server) {
   double now = nowSec();
   if(previewCount() > 0 && now - self->maintained_at > 0.2) {
     self->maintained_at = now;
-    self->onMain([self] { previewMaintain(self->pipeline); });
-  }
-}
-
-bool Server::onMain(const std::function<void()> &fn) {
-  Task task{fn};
-  std::unique_lock<std::mutex> lock(this->mtx);
-  if(this->stopping) return false;
-  this->tasks.push_back(&task);
-  this->cv.notify_all();
-  this->cv.wait(lock, [&] { return task.done || this->stopping; });
-  if(!task.done) {
-    // stopping before the main thread got to it: take it back
-    for(auto it = this->tasks.begin(); it != this->tasks.end(); ++it)
-      if(*it == &task) {
-        this->tasks.erase(it);
-        return false;
-      }
-    this->cv.wait(lock, [&] { return task.done; });  // running right now
-  }
-  return true;
-}
-
-bool Server::runOne(std::unique_lock<std::mutex> &lock) {
-  if(this->tasks.empty()) return false;
-  Task *task = this->tasks.front();
-  this->tasks.pop_front();
-  lock.unlock();
-  task->fn();
-  lock.lock();
-  task->done = true;
-  this->cv.notify_all();
-  return true;
-}
-
-void Server::runPending() {
-  std::unique_lock<std::mutex> lock(this->mtx);
-  while(this->runOne(lock)) {}
-}
-
-void Server::runFor(int ms) {
-  auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-  std::unique_lock<std::mutex> lock(this->mtx);
-  while(true) {
-    while(this->runOne(lock)) {}
-    if(!this->cv.wait_until(lock, until, [this] { return !this->tasks.empty(); })) return;
+    MainLoop::runOnMain([self] { previewMaintain(self->pipeline); });
   }
 }
 
@@ -150,7 +103,7 @@ void Server::dispatch(evhttp_request *req, void *route) {
   Request r(req, self->pipeline);
   if(!rt->on_main)
     rt->handler(r);
-  else if(!self->onMain([&] {
+  else if(!MainLoop::runOnMain([&] {
             rt->handler(r);
             previewMaintain(self->pipeline);  // the call may have removed what a stream shows
           }))

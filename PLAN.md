@@ -15,13 +15,15 @@ Status: Threading in progress; refcounted frames to check
 - Refcounted frames: shallow copies instead of `clone()` (`ImageFilterModule::update()` still
   clones); first check that no module writes into its input.
 - ML: quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
-- From benchmarks some simple operations like blur are very slow, only 122 fps for 1920x1080 video.
 - Main thread: modules without `use_thread` run there between API calls and window updates (a heavy
   module delays both); run them on a pipeline thread, keep only windows (AppKit) and API on main.
+  Done: the loop wakes on new input instead of every 5 ms (blur 122 -> 978 fps).
 - ImageDisplay: shrink big frames (8K, upscales) to the window's pixels before drawing.
 
 ### 5. UI: redesign the web UI
 Status: Not started
+- Mock new design to test look and feel before implementation.
+- Analyze example images provided in ./ui-design-ispiration/* and come up with three different design and ask interactivly and for details if unsure.
 - Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable
   area (the Displays area for ImageDisplay `target` browser is a start).
 

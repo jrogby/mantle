@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "Module.h"
+#include "MainLoop.h"
 #include "modules/ModelSettings.h"
 #include "Pipeline.h"
 #include "DataStream.h"
@@ -618,6 +619,15 @@ void Module::notifyUpdate() {
     this->need_update = true;
   }
   this->wake.notify_one();
+  if(!this->use_thread) MainLoop::wake();  // run it in the next pass, now
+}
+
+void Module::schedulePoll() {
+  {
+    std::lock_guard<std::mutex> lk(this->wake_mtx);
+    this->need_update = true;
+  }
+  this->wake.notify_one();  // own thread: run now; main loop: at its next pass
 }
 
 bool Module::serializeCreation(std::ostringstream &oss, bool do_data) {

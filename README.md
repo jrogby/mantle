@@ -370,10 +370,10 @@ clip is `media/test-8k.mp4` (1080p upscaled to 7680×4320 HEVC; see
 |----------------------------------------------------------------------------|-------------:|-----------------|---------:|
 | 8K HEVC decode, VideoToolbox (frames stay on the GPU)                      |          174 | Video           |      0.1 |
 | 8K HEVC decode, OpenCV/FFmpeg (CPU, all cores)                             |          106 | Video           |      3.8 |
-| 8K → 4K HEVC transcode on the GPU (`record-gpu`)                           |           48 | VideoWriter¹    |        – |
+| 8K → 4K HEVC transcode on the GPU (`record-gpu`)                           |           80 | VideoWriter¹    |        – |
 | 8K → 8K HEVC re-encode on the GPU                                          |           26 | VideoWriter     |     37.0 |
-| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)                          |          129 | ToneMap         |      2.3 |
-| 1080p gaussian blur (`basic-blur`)                                         |          122 | Video           |      1.1 |
+| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)                          |          886 | ToneMap         |      1.0 |
+| 1080p gaussian blur (`basic-blur`)                                         |          978 | Video           |      0.6 |
 | 1080p face detection + 478-point mesh (`face-mesh`)                        |           73 | FaceDetector    |     14.0 |
 | 1080p face paint (`fx-face-paint`)                                         |           58 | FaceDetector    |     17.9 |
 | 1080p face swap, inswapper fp16 (`bench-swap-basic`)                       |           20 | FaceSwap        |     50.0 |

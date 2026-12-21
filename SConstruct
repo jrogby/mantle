@@ -30,6 +30,7 @@ libmantle_src = [
   'src/DataStream.cpp',
   'src/Factory.cpp',
   'src/Log.cpp',
+  'src/MainLoop.cpp',
   'src/Module.cpp',
   'src/OSC.cpp',
   'src/Pipeline.cpp',

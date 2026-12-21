@@ -18,6 +18,9 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Pipeline control at the right of the top bar, labelled "Pipeline": one Start / Pause / Resume button and
   Stop, fixed widths (nothing moves when texts change). One command at a time, explicit pause on/off (no
   toggles undoing each other), the state read back from the server; Space does the same. Stop clears pause.
+- Main loop wakes when a module gets new input or an API call arrives, instead of every 5 ms: modules
+  without their own thread are no longer capped at ~130 fps (1080p blur 122 -> 978 fps, HDR tone map
+  129 -> 886, 8K -> 4K transcode 48 -> 80); same CPU when playing in real time, idle when paused.
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

@@ -464,7 +464,7 @@ double VideoModule::progress() {
 }
 
 void VideoModule::poll() {
-  this->notifyUpdate();
+  this->schedulePoll();
   Module::poll();
 }
 

@@ -103,13 +103,13 @@ void CameraModule::update() {
         std::cout << "CAMERA: Unsupported amount of camera image channels " << captured.channels() << std::endl;
         assert(0);
       }
-      this->notifyUpdate();
+      this->schedulePoll();
     }
   }
 }
 
 void CameraModule::poll() {
-  this->notifyUpdate();
+  this->schedulePoll();
   Module::poll();
 }
 

@@ -458,6 +458,12 @@ class Module {
 
   /*! \brief Call it if you want to notify to call update()
 	 */
+  /*! \brief Like notifyUpdate(), for a source that asks for its next poll
+	 *         every pass (Video, Camera): does not wake the main loop, which
+	 *         would then never sleep
+	 */
+  void schedulePoll();
+
   virtual void notifyUpdate();
 
   /*! \brief Input mapping
