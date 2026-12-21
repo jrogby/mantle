@@ -476,6 +476,7 @@ void Module::start() {
     this->thread = std::thread(&Module::threadLoop, this);
   }
 
+  this->start_pending = false;
   this->is_started = true;
   LOGM(MANTLE_DEBUG, "start");
 }
@@ -493,6 +494,7 @@ void Module::stop() {
   }
 
   this->need_update = false;
+  this->start_pending = false;
   this->is_started = false;
   LOG(MANTLE_DEBUG, "stop <" << this->property("id").asString() << ">");
 }
@@ -604,22 +606,28 @@ std::string Module::getLastError() {
 }
 
 void Module::poll() {
+  // A module added while the pipeline runs starts on its first input, here on
+  // the main thread: never from a producer's thread, where it could race the
+  // pipeline starting it (two start() at once).
+  if(!this->is_started) {
+    if(!this->start_pending || (this->owner != nullptr && !this->owner->isStarted())) return;
+    this->start_pending = false;
+    this->start();
+    if(this->use_thread) this->wake.notify_one();  // the new thread takes the pending update
+  }
   if(this->use_thread) return;
   if(this->need_update.exchange(false) && !this->isBypassed()) this->runUpdate(false);
 }
 
 void Module::notifyUpdate() {
-  // If a module was added AFTER the pipeline was started,
-  // start it manually.
-  if(!this->is_started)
-    // XXX Is this the right place?
-    this->start();
+  // not started yet (added while the pipeline runs): poll() starts it
+  if(!this->is_started) this->start_pending = true;
   {
     std::lock_guard<std::mutex> lk(this->wake_mtx);
     this->need_update = true;
   }
   this->wake.notify_one();
-  if(!this->use_thread) MainLoop::wake();  // run it in the next pass, now
+  if(!this->use_thread || !this->is_started) MainLoop::wake();  // run (or start) it in the next pass, now
 }
 
 void Module::schedulePoll() {

@@ -391,6 +391,7 @@ class Module {
   /*! \brief Boolean to store if the module is started or not
 	 */
   std::atomic<bool> is_started;
+  std::atomic<bool> start_pending{false};  // got input before it was started: poll() starts it
 
   /*! \brief Indicate if error exist on module
 	 */

@@ -60,6 +60,25 @@ def test_build_run_stop(api):
         assert api.get("/pipeline/status")["status"]["running"] == 0
 
 
+def test_add_while_running(api):
+    """Modules added to a running pipeline start on their first input (threaded or not)."""
+    vid, gray = api.create("Video"), api.create("ColorSpace")
+    api.set(vid, "filename", "media/target-1080p.mp4")
+    api.set(vid, "use_thread", "true")  # pushes from its own thread
+    api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": gray}, inidx=0)
+    api.ok("/pipeline/start")
+    api.wait(lambda: api.stats()[gray]["total_process_frame"] > 2, 20, "no frames")
+    added = []
+    for threaded in ("false", "true"):
+        mid = api.create("Blur")
+        api.set(mid, "use_thread", threaded)
+        api.ok("/pipeline/connect", out=vid, outidx=0, **{"in": mid}, inidx=0)
+        added.append(mid)
+    api.wait(lambda: min(api.stats()[m]["total_process_frame"] for m in added) > 2, 20, "added modules got no frames")
+    assert all(api.modules()[m]["running"] for m in added)
+    api.ok("/pipeline/stop")
+
+
 def test_worker_threads(api):
     """Modules in their own threads get frames, and stop at any moment."""
     vid, gray, smooth = api.create("Video"), api.create("ColorSpace"), api.create("Blur")
