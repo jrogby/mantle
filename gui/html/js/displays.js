@@ -4,7 +4,8 @@
 // The area can be folded and its height dragged; panels go fullscreen.
 
 const STREAM_MAX = 1920;   // px, longest side sent by the server
-const STREAM_DELAY = 33;   // ms between images (~30 fps)
+const STREAM_DELAY = 15;   // ms between images at most (the server sends only new images)
+const STREAM_QUALITY = 90; // JPEG quality: ~2.5x smaller than 100, no visible loss
 const FOLD_KEY = 'mantle.displaysFolded';
 const HEIGHT_KEY = 'mantle.displaysHeight';
 
@@ -138,7 +139,7 @@ export class DisplaysArea {
     }
 
     connect(id, p) {
-        p.img.src = this.app.api.getStreamURL(id, STREAM_MAX, STREAM_DELAY);
+        p.img.src = this.app.api.getStreamURL(id, STREAM_MAX, STREAM_DELAY, STREAM_QUALITY);
     }
 
     stop(p) {

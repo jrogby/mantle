@@ -43,9 +43,10 @@ ImageDisplayModule::ImageDisplayModule() : Module(MANTLE_MODULE_INPUT) {
   std::ostringstream oss;
   oss << "MANTLE" << (_count++);
   this->properties["name"] = new Property(oss.str(), "Title of the display window");
-  this->properties["target"] = new Property(
-      "window", "Where the image is shown. window: a desktop window on the machine running MANTLE. browser: a panel in the web GUI's "
-                "Displays area (also from another computer). both: both");
+  this->properties["target"] =
+      new Property("window",
+                   "Where the image is shown. window: a desktop window on the machine running MANTLE. browser: a panel in the web GUI's "
+                   "Displays area (also from another computer). both: both");
   this->properties["target"]->setChoices("window;browser;both");
 }
 

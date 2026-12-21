@@ -134,8 +134,9 @@ export class API {
     // Get stream URL for a module
     // max: longest side of the proxy the server sends (made on the GPU for GPU frames)
     // delay: ms between images (server default 100)
-    getStreamURL(moduleId, max = 960, delay = 0) {
-        const d = delay > 0 ? `&delay=${delay}` : '';
+    // quality: JPEG quality (server default 100)
+    getStreamURL(moduleId, max = 960, delay = 0, quality = 0) {
+        const d = (delay > 0 ? `&delay=${delay}` : '') + (quality > 0 ? `&quality=${quality}` : '');
         return `${this.baseURL}/pipeline/stream?objectname=${encodeURIComponent(moduleId)}&max=${max}${d}#${Math.random()}`;
     }
 }

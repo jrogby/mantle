@@ -3,6 +3,8 @@
 import json
 import shutil
 import subprocess
+import threading
+import time
 import urllib.request
 
 import pytest
@@ -214,9 +216,34 @@ def test_display_in_the_browser(api):
     api.ok("/pipeline/connect", out=src, outidx=0, **{"in": disp}, inidx=0)
     api.ok("/pipeline/start")
     api.wait(lambda: api.stats()[disp]["total_process_frame"] > 2, 20, "no frames")
-    with urllib.request.urlopen(f"{api.url}/pipeline/stream?objectname={disp}&max=1920&delay=33", timeout=10) as stream:
-        read_jpeg(stream)
-        read_jpeg(stream)
+    # full-size images keep up with the video (25 fps): no queue builds up;
+    # paused: only the image of the held frame, then one a second
+    url = f"{api.url}/pipeline/stream?objectname={disp}&max=1920&delay=15&quality=90"
+    arrived = []
+    stream = urllib.request.urlopen(url, timeout=10)
+
+    def reader():
+        try:
+            while True:
+                read_jpeg(stream)
+                arrived.append(time.time())
+        except Exception:
+            pass  # closed below
+
+    threading.Thread(target=reader, daemon=True).start()
+    try:
+        time.sleep(3)
+        playing = sum(1 for t in arrived if t > arrived[0] + 1)
+        assert playing >= 30, f"{playing / 2:.1f} images/s"
+        api.ok("/pipeline/pause", state="on")
+        time.sleep(0.5)
+        t0 = time.time()
+        time.sleep(2.5)
+        paused = sum(1 for t in arrived if t > t0)
+        assert paused <= 4, f"{paused} images in 2.5 s while paused"
+    finally:
+        api.ok("/pipeline/pause", state="off")
+        stream.close()
 
 
 def test_dump_loads_again(api, tmp_path):

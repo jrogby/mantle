@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 #include <event2/buffer.h>
+#include <event2/bufferevent.h>
 #include <event2/event.h>
 #include <event2/http.h>
 
@@ -24,7 +26,8 @@ class PreviewModule : public Module {
     this->properties["id"] = new Property(Module::createId("WebStream"));
     this->declareInput(0, &this->input, new DataStreamInfo("stream", "cv::Mat,Frame", "Image to stream on webbrowser"));
   }
-  void notifyData(DataStream *source) override {}
+  // the source pushed an image (from the producer's thread): send it
+  void notifyData(DataStream *source) override { this->fresh = true; }
   void update() override {}
   std::string getName() override { return "Stream"; }
   std::string getDescription() override { return ""; }
@@ -61,6 +64,7 @@ class PreviewModule : public Module {
   }
 
   DataStream *input = nullptr;
+  std::atomic<bool> fresh{true};  // an image arrived since the last one sent
   cv::Mat image;
   int scale = 1;
   int max = 0;  // longest side of the proxy (0: use scale)
@@ -84,7 +88,9 @@ struct Preview {
   Pipeline *pipeline;
   PreviewModule module;
   bool closed = false;
-  int delay = 100;  // ms between images
+  int delay = 100;     // ms between images (at most this often)
+  int quality = 100;   // JPEG quality
+  double sent_at = 0;  // s, last image sent
   std::string module_id;
   int idx = 0;
   bool any_output = false;  // no output was asked for: use the best one
@@ -130,16 +136,26 @@ static void destroy(Preview *p) {
 
 static void onClose(evhttp_connection *conn, void *arg) { static_cast<Preview *>(arg)->closed = true; }
 
-static void sendImage(Preview *p) {
+// bytes of earlier images still waiting to go out to the browser
+static size_t backlog(Preview *p) {
+  bufferevent *bev = evhttp_connection_get_bufferevent(evhttp_request_get_connection(p->req));
+  return bev ? evbuffer_get_length(bufferevent_get_output(bev)) : 0;
+}
+
+static double nowSec() { return (double)cv::getTickCount() / cv::getTickFrequency(); }
+
+// false: nothing sent (no image yet)
+static bool sendImage(Preview *p) {
+  p->module.fresh = false;
   if(!p->module.copy()) {
-    if(!p->any_output) return;
+    if(!p->any_output) return false;
     Module *m = p->pipeline->getModuleById(p->module_id);
     int idx = bestOutput(m);
-    if(idx == p->idx) return;
+    if(idx == p->idx) return false;
     p->idx = idx;
     p->source = m->getOutput(idx);
     p->module.setInput(p->source);
-    if(!p->module.copy()) return;
+    if(!p->module.copy()) return false;
   }
   // imencode takes BGR, like the pipeline: no channel swap
   cv::Mat img = p->module.image;
@@ -149,13 +165,15 @@ static void sendImage(Preview *p) {
     img = bytes;
   }
   std::vector<uchar> jpeg;
-  cv::imencode(".jpg", img, jpeg, {cv::IMWRITE_JPEG_QUALITY, 100});
+  cv::imencode(".jpg", img, jpeg, {cv::IMWRITE_JPEG_QUALITY, p->quality});
 
   evbuffer *evb = evbuffer_new();
   evbuffer_add_printf(evb, "--mjpegstream\r\nContent-Type: image/jpeg\r\nContent-Length: %zu\r\n\r\n", jpeg.size());
   evbuffer_add(evb, jpeg.data(), jpeg.size());
   evhttp_send_reply_chunk(p->req, evb);
   evbuffer_free(evb);
+  p->sent_at = nowSec();
+  return true;
 }
 
 static void schedule(Preview *p, int ms);
@@ -169,7 +187,12 @@ static void onTimer(evutil_socket_t fd, short events, void *arg) {
     evhttp_send_reply_end(p->req);
     return destroy(p);
   }
-  sendImage(p);
+  // Never queue images: a slow browser (or a big image) would fall further and
+  // further behind. Send the newest image once the last one has gone out, and
+  // only when there is a new one (paused: nothing moves), or once a second.
+  if(backlog(p) > 0) return schedule(p, 5);
+  bool due = p->module.fresh || nowSec() - p->sent_at > 1.0;
+  if(!due || !sendImage(p)) return schedule(p, std::min(p->delay, 10));
   schedule(p, p->delay);
 }
 
@@ -178,7 +201,7 @@ static void schedule(Preview *p, int ms) {
   event_base_once(p->base, -1, EV_TIMEOUT, onTimer, p, &when);
 }
 
-// ?objectname=X[&index=N][&scale=S | &max=PIXELS][&delay=MS]
+// ?objectname=X[&index=N][&scale=S | &max=PIXELS][&delay=MS][&quality=Q]
 void previewStream(Request &r) {
   Module *module = r.module();
   if(module == nullptr) return;
@@ -195,6 +218,7 @@ void previewStream(Request &r) {
   p->module.scale = (int)r.getInt("scale", 1);
   p->module.max = (int)r.getInt("max");
   p->delay = (int)std::max(1L, r.getInt("delay", 100));
+  p->quality = (int)std::clamp(r.getInt("quality", 100), 10L, 100L);
   p->module_id = r.get("objectname");
   p->idx = idx;
   p->any_output = any_output;
@@ -205,6 +229,10 @@ void previewStream(Request &r) {
   r.header("Content-Type", "multipart/x-mixed-replace; boundary=mjpegstream");
   evhttp_send_reply_start(r.raw, HTTP_OK, "OK");
   evhttp_connection_set_closecb(evhttp_request_get_connection(r.raw), onClose, p);
+  // libevent writes 16 KB per loop pass by default, and the loop passes only
+  // every few ms (mantle.cpp): a whole image per pass instead
+  if(bufferevent *bev = evhttp_connection_get_bufferevent(evhttp_request_get_connection(r.raw)))
+    bufferevent_set_max_single_write(bev, 8 << 20);
   schedule(p, 0);
 }
 
