@@ -12,7 +12,8 @@ class FingerTipFinderModule : public ImageFilterModule {
   virtual ~FingerTipFinderModule();
 
  protected:
-  DataGenericList fingertips;
+  DataGenericList fingertips;  // built during a frame
+  DataGenericList published;   // what the output stream points to, swapped under its lock
 
   DataStream *output_data;
   void applyFilter(cv::Mat &image);

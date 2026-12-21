@@ -22,9 +22,6 @@ set thresh Cr_min 130
 set thresh Y_max 255
 set thresh Y_min 0
 
-set cam use_thread 1
-set tuio use_thread 1
-
 connect cam 0 thresh 0
 connect thresh 0 smooth 0
 connect smooth 0 fingertips 0

@@ -34,6 +34,7 @@ CameraModule::CameraModule() : Module(MANTLE_MODULE_OUTPUT) {
   // declare properties
   this->properties["index"] = new Property(0, "Camera device index (0 = first camera)");
   this->properties["scale"] = inputScaleProperty();
+  this->property("use_thread").set(true);  // read() blocks until the next frame: keep that off the main loop
 }
 
 CameraModule::~CameraModule() {}
