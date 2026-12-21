@@ -18,6 +18,7 @@ class ImageDisplayModule : public Module {
   void notifyData(DataStream *stream);
   void update();
 
+  void start();
   void stop();
 
  private:

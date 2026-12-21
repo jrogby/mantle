@@ -55,6 +55,16 @@ ImageDisplayModule::~ImageDisplayModule() {
   this->img = nullptr;
 }
 
+// macOS windows (AppKit, behind OpenCV's HighGUI) only work on the main thread:
+// never run on a worker thread, whatever 'use_thread' says
+void ImageDisplayModule::start() {
+  if(this->property("use_thread").asBool()) {
+    LOGM(MANTLE_WARNING, "use_thread ignored: windows are drawn on the main thread");
+    this->property("use_thread").set(false);
+  }
+  Module::start();
+}
+
 void ImageDisplayModule::stop() {
   Module::stop();
   if(!this->window_name.empty()) closeDisplayWindow(this->window_name);
