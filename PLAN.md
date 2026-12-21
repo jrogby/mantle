@@ -8,8 +8,8 @@
 ## Now
 
 ### 0. Bugs
-- Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window - ask
-- Some superres models dont accept resolution of test video: Meridian_UHD4k5994_HDR_P3PQ-cut.mp4
+- Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window.
+  Status: fix committed (windows start fitted to the screen), to check on screen.
 
 ### 2. Categorize modules with base classes
 Status: Classification done (`MODULE_CLASSIFY`, GUI badges + tag filter); base classes left

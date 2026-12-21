@@ -2,6 +2,11 @@
 
 Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 
+## 2026-12-21
+- SuperResolution: inputs bigger than the Apple scalers take (quality 1920x1080, low latency 1280x1280) are
+  shrunk to fit instead of failing (e.g. 4K video); after a failed load its error stays visible.
+- ImageDisplay: new windows start at the frame size fitted to the screen (big upscales got black borders).
+
 ## 2026-12-20
 - Version 3.0; the GUI header shows the server's version.
 - `scripts/screenshots.py` (uv group `docs`, Playwright): GUI shots and zoomed module outputs into
