@@ -14,7 +14,6 @@ Status: In progress · [docs/PLAN-Optimization.md](docs/PLAN-Optimization.md)
 - Refcounted frames: shallow copies instead of `clone()`. Done for ImageFilterModule (8 read-only
   filters on immutable streams); left: other modules' input copies (SuperResolution, face modules), more
   producers marked immutable.
-- ML: quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
 - Main thread: modules without `use_thread` run there between API calls and window updates (a heavy
   module delays both); run them on a pipeline thread, keep only windows (AppKit) and API on main.
   Done: the loop wakes on new input instead of every 5 ms (blur 122 -> 978 fps).
@@ -46,7 +45,7 @@ Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md
 
 
 ## Later
-- Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
+- Optimization: Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
 - Optimization: Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
 - Optimization: Replace simpler opencv functions with shader code.
 - Pipeline: Fix failing builds on github.
@@ -63,6 +62,7 @@ Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md
   - Qt
   - Python: DearPyGui
 - HDR: real iPhone HLG / Dolby Vision / HDR VR clips; 10-bit HDR recording · [docs/PLAN-HDR.md](docs/PLAN-HDR.md)
+- ML quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
 - Research on ML speed-ups with multigrid / cone-beamed / pyramid techniques.
 - Gaussian avatars (PoCoRA `.gvrm`): loader + Metal splat renderer, pose from clip / head / body, stereo for VR · [docs/PLAN-Avatar.md](docs/PLAN-Avatar.md)
 

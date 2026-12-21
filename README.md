@@ -360,7 +360,7 @@ source tree, everything stays in the repository as before.
 
 ## Performance
 
-Measured with `uv run scripts/benchmark.py` on an Apple M3 Max (48 GB, macOS 27.2).
+Measured with `uv run scripts/benchmark.py` on an Apple M3 Max (48 GB, macOS 27.2), 2026-12-21.
 Sources are not paced to the clip's frame rate, so the numbers are the most the
 pipeline can do. *Pipeline fps* counts frames through the slowest module. The 8K
 clip is `media/test-8k.mp4` (1080p upscaled to 7680×4320 HEVC; see
@@ -370,22 +370,24 @@ clip is `media/test-8k.mp4` (1080p upscaled to 7680×4320 HEVC; see
 |----------------------------------------------------------------------------|-------------:|-----------------|---------:|
 | 8K HEVC decode, VideoToolbox (frames stay on the GPU)                      |          174 | Video           |      0.1 |
 | 8K HEVC decode, OpenCV/FFmpeg (CPU, all cores)                             |          106 | Video           |      3.8 |
-| 8K → 4K HEVC transcode on the GPU (`record-gpu`)                           |           80 | VideoWriter¹    |        – |
-| 8K → 8K HEVC re-encode on the GPU                                          |           26 | VideoWriter     |     37.0 |
-| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)                          |          886 | ToneMap         |      1.0 |
-| 1080p gaussian blur (`basic-blur`)                                         |          978 | Video           |      0.6 |
-| 1080p face detection + 478-point mesh (`face-mesh`)                        |           73 | FaceDetector    |     14.0 |
-| 1080p face paint (`fx-face-paint`)                                         |           58 | FaceDetector    |     17.9 |
-| 1080p face swap, inswapper fp16 (`bench-swap-basic`)                       |           20 | FaceSwap        |     50.0 |
-| 8K face swap on a 4K proxy, HEVC recording (`bench-swap-8k-proxy`)         |            7 | FaceSwap        |     65.0 |
-| VR180 face swap, GPU unwarp/rewarp (`swap-vr`)                             |           10 | FaceSwap        |     99.9 |
-| Super resolution, Apple low latency, 960 → 1920 (`basic-super-resolution`) |          154 | SuperResolution |      6.2 |
+| 8K → 4K HEVC transcode on the GPU (`record-gpu`)                           |           49 | VideoWriter¹    |        – |
+| 8K → 8K HEVC re-encode on the GPU                                          |           26 | VideoWriter     |     38.9 |
+| HDR10 1080p → SDR tone map (`basic-hdr-tone-map`)                          |         1089 | ToneMap         |      0.7 |
+| 1080p gaussian blur (`basic-blur`)                                         |         1187 | Video           |      0.6 |
+| 1080p face detection + 478-point mesh (`face-mesh`)                        |           75 | FaceDetector    |     13.1 |
+| 1080p face paint (`fx-face-paint`)                                         |           64 | FaceDetector    |     15.6 |
+| 1080p face swap, inswapper fp16 (`bench-swap-basic`)                       |           20 | FaceSwap        |     50.1 |
+| 8K face swap on a 4K proxy, HEVC recording (`bench-swap-8k-proxy`)         |            7 | FaceSwap        |     60.2 |
+| VR180 face swap, GPU unwarp/rewarp (`swap-vr`)                             |           10 | FaceSwap        |     97.4 |
+| Super resolution, Apple low latency, 960 → 1920 (`basic-super-resolution`) |          153 | SuperResolution |      6.2 |
 
 ¹ The HEVC encoder runs asynchronously, so its time does not show as module ms.
 The CPU work per frame stays under 2 ms.
 
 `scripts/benchmark.py --list` shows the cases; pass names to run only some.
-Cases whose media or models are missing are skipped.
+Cases whose media or models are missing are skipped. `--threads none|all` runs
+every module in the main loop or on its own thread instead of the defaults
+(measurements in [docs/PLAN-Optimization.md](docs/PLAN-Optimization.md)).
 
 ---
 

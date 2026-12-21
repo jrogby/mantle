@@ -29,7 +29,6 @@ Apple M3 Max, 48 GB, macOS 27.2. `uv run scripts/benchmark.py --seconds 5 --thre
 |---------------------------------------------------|--------:|--------:|
 | Main loop wakes on input (was every 5 ms): blur   | 122 fps | 978 fps |
 | Same: HDR tone map                                | 129 fps | 886 fps |
-| Same: 8K -> 4K transcode                          |  48 fps |  80 fps |
 | Box blur via sepFilter2D: 4K, 4 filters in a row  |  27 fps | 178 fps |
 | Filters share their input (no clone), 4K          | 11.9 ms | 11.2 ms per blur (before sepFilter2D) |
 | ImageDisplay shrinks to window pixels: 8K window  | 8.9 fps |  35 fps |
@@ -39,4 +38,4 @@ Apple M3 Max, 48 GB, macOS 27.2. `uv run scripts/benchmark.py --seconds 5 --thre
 - Pipeline thread: modules without `use_thread` still run on the main thread, between API calls and
   window updates (a heavy one delays both: status 208 ms with a 4K median blur).
 - Input copies in other modules (SuperResolution, face modules); more producers marked immutable.
-- ML: quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
+- Later: ML quantization (CoreML fp16/int8, palettized weights), pruning, distillation.

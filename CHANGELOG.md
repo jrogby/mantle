@@ -19,8 +19,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
   Stop, fixed widths (nothing moves when texts change). One command at a time, explicit pause on/off (no
   toggles undoing each other), the state read back from the server; Space does the same. Stop clears pause.
 - Main loop wakes when a module gets new input or an API call arrives, instead of every 5 ms: modules
-  without their own thread are no longer capped at ~130 fps (1080p blur 122 -> 978 fps, HDR tone map
-  129 -> 886, 8K -> 4K transcode 48 -> 80); same CPU when playing in real time, idle when paused.
+  without their own thread are no longer capped at ~130 fps (1080p blur 122 -> 1187 fps, HDR tone map
+  129 -> 1089); same CPU when playing in real time, idle when paused.
 - Image filters share their input instead of cloning it when the filter only reads it and the producer
   never changes pushed images (`DataStream::setImmutable`, `modifiesInput`).
 - Blur: box blur up to 15 px via `sepFilter2D` (same result; `cv::blur` is not vectorized for colour here):
