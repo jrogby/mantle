@@ -7,15 +7,21 @@
 
 ## Now
 
-### 0. Bugs
-- Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window.
-  Status: fix committed (windows start fitted to the screen), to check on screen.
+### 1. Web server on its own thread
+Status: Not started
+- The HTTP server runs one step per main-loop pass (`mantle.cpp`, `Server::poll()`), between pipeline
+  polls: API answers and preview streams wait for the pipeline, the pipeline for big writes.
+- Own thread with its own event loop; handlers that touch the pipeline (create, connect, set, start,
+  stop, status...) behind a pipeline lock, or queued to the main thread; preview streams copy images
+  without blocking producers. Keep ImageDisplay/HighGUI on the main thread (Cocoa).
+- Test: API latency and stream fps with a heavy pipeline and several Displays panels.
 
 ## Next
 
 ### 4. UI: redesign the web UI
 Status: Not started
-- Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable area.
+- Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable
+  area (the Displays area for ImageDisplay `target` browser is a start).
 
 ### 5. Optimization
 Status: Threading in progress; refcounted frames to check
