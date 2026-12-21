@@ -12,6 +12,9 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
   no frames trickling in while paused), only new images, whole images per write (were 16 KB per loop
   pass: ~3 fps at 1920 px). `quality` parameter; the Displays use 90.
 - Transport keys `,` / `.`: one frame back / forward (Shift: one second), like Left / Right.
+- Web server on its own thread: network, GUI files and preview streams no longer wait for the pipeline;
+  API handlers run on the main thread as soon as they arrive (status: 3 ms median, was 69 ms).
+- ImageDisplay always runs on the main thread (macOS windows); `use_thread` is ignored with a warning.
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

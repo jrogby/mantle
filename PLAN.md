@@ -7,28 +7,30 @@
 
 ## Now
 
-### 1. Web server on its own thread
-Status: Not started
-- The HTTP server runs one step per main-loop pass (`mantle.cpp`, `Server::poll()`), between pipeline
-  polls: API answers and preview streams wait for the pipeline, the pipeline for big writes.
-- Own thread with its own event loop; handlers that touch the pipeline (create, connect, set, start,
-  stop, status...) behind a pipeline lock, or queued to the main thread; preview streams copy images
-  without blocking producers. Keep ImageDisplay/HighGUI on the main thread (Cocoa).
-- Test: API latency and stream fps with a heavy pipeline and several Displays panels.
-
 ## Next
 
-### 4. UI: redesign the web UI
-Status: Not started
-- Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable
-  area (the Displays area for ImageDisplay `target` browser is a start).
+### Bugfix
+- Due to issues with the pipeline start, pause/resume & stop buttons. These need some reworking.
+- Confusing that "start" are available after pipeline has been started. So make it clear that is the control of the pipeline not to confuse with the video controls in the ui.
+- Make so there is only a start/pause/resume button and a stop button.
+- Move these buttons to the right of the top bar.
+- Use fix sized and same for labels so that they dont jump around when text on buttons or labels in the top bar changes.
 
-### 5. Optimization
+### 4. Optimization
 Status: Threading in progress; refcounted frames to check
 - Threading: measure none / some / all threaded (fps, per-module ms, latency); change the default if needed.
 - Refcounted frames: shallow copies instead of `clone()` (`ImageFilterModule::update()` still
   clones); first check that no module writes into its input.
 - ML: quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
+- From benchmarks some simple operations like blur are very slow, only 122 fps for 1920x1080 video.
+- Main thread: modules without `use_thread` run there between API calls and window updates (a heavy
+  module delays both); run them on a pipeline thread, keep only windows (AppKit) and API on main.
+- ImageDisplay: shrink big frames (8K, upscales) to the window's pixels before drawing.
+
+### 5. UI: redesign the web UI
+Status: Not started
+- Settings on the graph nodes (advanced in a side pane), coloured inputs/outputs, previews in their own hideable
+  area (the Displays area for ImageDisplay `target` browser is a start).
 
 
 ### 6. Shader modules
