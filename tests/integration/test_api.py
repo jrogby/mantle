@@ -204,6 +204,21 @@ def test_preview_stream(api):
     assert api.get("/pipeline/stream", objectname=gray, index=9)["message"] == "invalid index"
 
 
+def test_display_in_the_browser(api):
+    """ImageDisplay target browser: no desktop window, the GUI streams the image it receives."""
+    src, disp = api.create("Video"), api.create("ImageDisplay")
+    assert api.value(disp, "target") == "window"
+    api.set(disp, "target", "browser")
+    api.set(src, "filename", "media/target-1080p.mp4")
+    api.set(src, "loop", "true")
+    api.ok("/pipeline/connect", out=src, outidx=0, **{"in": disp}, inidx=0)
+    api.ok("/pipeline/start")
+    api.wait(lambda: api.stats()[disp]["total_process_frame"] > 2, 20, "no frames")
+    with urllib.request.urlopen(f"{api.url}/pipeline/stream?objectname={disp}&max=1920&delay=33", timeout=10) as stream:
+        read_jpeg(stream)
+        read_jpeg(stream)
+
+
 def test_dump_loads_again(api, tmp_path):
     """The saved text has one command per line, and gives the same pipeline."""
     src, blur = api.create("Image"), api.create("Blur")

@@ -12,8 +12,8 @@
 namespace mantle {
 
 MODULE_DECLARE(ImageDisplay, "native",
-               "Shows the incoming image in a native desktop window named by 'name'. Accepts any image; intended for local debugging on "
-               "the machine running MANTLE.");
+               "Shows the incoming image in a native desktop window named by 'name', in the web GUI's Displays area, or both "
+               "('target'). Accepts any image.");
 MODULE_CLASSIFY(ImageDisplay, "output", "cpu", "");
 
 static unsigned int _count = 0;
@@ -43,6 +43,10 @@ ImageDisplayModule::ImageDisplayModule() : Module(MANTLE_MODULE_INPUT) {
   std::ostringstream oss;
   oss << "MANTLE" << (_count++);
   this->properties["name"] = new Property(oss.str(), "Title of the display window");
+  this->properties["target"] = new Property(
+      "window", "Where the image is shown. window: a desktop window on the machine running MANTLE. browser: a panel in the web GUI's "
+                "Displays area (also from another computer). both: both");
+  this->properties["target"]->setChoices("window;browser;both");
 }
 
 ImageDisplayModule::~ImageDisplayModule() {
@@ -70,13 +74,21 @@ void ImageDisplayModule::notifyData(DataStream *input) {
     this->img = nullptr;
     this->img = nullptr;
   }
-  if(this->input->getData() != nullptr) this->img = new cv::Mat(static_cast<cv::Mat *>(this->input->getData())->clone());
+  // browser only: the web GUI streams the input itself, no copy needed
+  bool window = this->property("target").asString() != "browser";
+  if(window && this->input->getData() != nullptr) this->img = new cv::Mat(static_cast<cv::Mat *>(this->input->getData())->clone());
   this->input->unlock();
 
   this->notifyUpdate();
 }
 
 void ImageDisplayModule::update() {
+  if(this->property("target").asString() == "browser") {
+    // switched to browser: close the desktop window
+    if(!this->window_name.empty()) closeDisplayWindow(this->window_name);
+    this->window_name.clear();
+    return;
+  }
   cv::Mat frame;
   this->input->lock();
   if(this->img != nullptr && !this->img->empty()) frame = *this->img;  // shared header; notifyData replaces, never writes into it

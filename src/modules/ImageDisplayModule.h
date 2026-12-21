@@ -24,8 +24,8 @@ class ImageDisplayModule : public Module {
   DataStream *input;
   cv::Mat *img;
   std::string window_name;
-  cv::Size window_frame;
-  std::string closed_name;  // window the user closed: not reopened until restart   // frame size the window was last sized for
+  cv::Size window_frame;    // frame size the window was last sized for
+  std::string closed_name;  // window the user closed: not reopened until restart
 
   MODULE_INTERNALS();
 };
