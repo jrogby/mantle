@@ -43,11 +43,7 @@ HeadPoseModule::HeadPoseModule() : FaceAnalysisBase() {
                    "comparison. Speed (M3 Max, per head): hgnetv2 ~2-6 ms, vitt ~22 ms on CPU, 6drepnet360 ~5 ms CoreML / 60 ms CPU");
   this->properties["model"]->setChoices("hfhpe_hgnetv2;hfhpe_vitt;6drepnet360");
   this->properties["model"]->addCallback(hp_model_changed, this);
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(hp_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs, inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", hp_model_changed, this);
   this->properties["yaw_start"] = new Property(55.0, "Effects start fading out when the head turns further than this (degrees)");
   this->properties["yaw_end"] = new Property(80.0, "Effects are off from this turn on (degrees)");
   this->properties["pitch_start"] = new Property(45.0, "Same for looking up or down: fade starts (degrees)");
@@ -86,12 +82,8 @@ void HeadPoseModule::loadModel() {
   std::string file = this->sixd             ? "data/models/head_pose_6drepnet360.onnx"
                      : m == "hfhpe_hgnetv2" ? "data/models/head_pose_hfhpe_hgnetv2_128.onnx"
                                             : "data/models/head_pose_hfhpe_vitt_128.onnx";
-  if(!this->net.load(file, this->property("backend").asString())) {
-    this->setError("Unable to load " + file + " (scripts/download-models.sh pose): " + this->net.error());
-    return;
-  }
+  if(!this->net.loadFor(this, file, "scripts/download-models.sh pose")) return;
   this->net_size = this->net.imageSize() > 0 ? this->net.imageSize() : (this->sixd ? 224 : 128);
-  this->property("model_info").setInfo(this->net.describe());
 }
 
 std::string HeadPoseModule::infoText() {

@@ -106,11 +106,8 @@ FaceDetectorModule::FaceDetectorModule() : ImageFilterModule(), msettings(this, 
   this->properties["input_size"] = new Property(640, "Fixed square input size of the model (px)");
   this->properties["input_size"]->setMin(32);
   this->properties["input_size"]->setMax(2048);
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(fd_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", fd_model_changed, this,
+                           "Loaded model: its inputs (from the file), inference engine and load time");
   this->properties["detector"]->addCallback(fd_preset_changed, this);
   this->properties["score_threshold"] = new Property(0.6, "Minimum confidence 0..1 for a face (lower finds more, with more false faces)");
   this->properties["score_threshold"]->addCallback(fd_model_changed, this);
@@ -240,8 +237,7 @@ void FaceDetectorModule::loadModel() {
   bool yunet = this->property("model_type").asString() == "yunet";
   if(!yunet) {
     // SCRFD: OnnxModel on any backend (falls back to OpenCV dnn)
-    if(!this->net.load(model, backend)) this->setError("Unable to load face detection model " + model + ": " + this->net.error());
-    this->property("model_info").setInfo(this->net.describe());
+    this->net.loadFor(this, model, "face detection model");
     return;
   }
   if(backend != "opencv" && backend.compare(0, 6, "opencl") != 0 && backend.compare(0, 4, "cuda") != 0) {

@@ -480,6 +480,7 @@ class Module {
 	 */
   std::map<std::string, Property *> properties;
   friend class ModelSettings;
+  friend class OnnxModel;
   std::map<std::string, std::string> defaults;
   class ModelSettings *model_settings = nullptr;  // set by ModelSettings
 

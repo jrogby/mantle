@@ -264,11 +264,7 @@ static cv::Mat kpMat(Kp &k) {
 FaceEditModule::FaceEditModule() : FaceFxBase() {
   MODULE_INIT();
   if(this->output_infos.count(0)) this->output_infos[0]->setDescription("Image with edited faces (3-channel BGR)");
-  this->properties["backend"] = new Property("coreml_gpu", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(fe_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded models: engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml_gpu", fe_model_changed, this, "Loaded models: engine and load time");
   std::string names;
   for(const Preset &p : PRESETS) names += std::string(p.name) + ";";
   this->properties["preset"] = new Property("smile", "Ready-made expression, sets all sliders; custom = your own. Speed: no cost");

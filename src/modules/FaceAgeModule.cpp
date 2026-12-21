@@ -55,11 +55,7 @@ FaceAgeModule::FaceAgeModule() : FaceFxBase() {
                    "scripts/optimize-face-age.py (else the original runs)");
   this->properties["quality"]->setChoices("fast;full;original");
   this->properties["quality"]->addCallback(fa_model_changed, this);
-  this->properties["backend"] = new Property("coreml_fp16", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(fa_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs, inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml_fp16", fa_model_changed, this);
 
   this->properties["age"] = new Property(30, "The person's real age (there is no age estimation)");
   this->properties["age"]->setMin(1);
@@ -138,12 +134,7 @@ bool FaceAgeModule::loadModel() {
       LOGM(MANTLE_WARNING, "no " << rewritten << ", using the slow original: run uv run scripts/optimize-face-age.py");
     }
   }
-  if(!this->net.load(file, this->property("backend").asString())) {
-    this->setError("Unable to load " + file + " (scripts/download-models.sh edit): " + this->net.error());
-    this->property("model_info").setInfo("");
-    return false;
-  }
-  this->property("model_info").setInfo(this->net.describe());
+  if(!this->net.loadFor(this, file, "scripts/download-models.sh edit")) return false;
   std::lock_guard<std::mutex> g(this->wm);
   this->engine_name = this->net.engine();
   this->results.clear();

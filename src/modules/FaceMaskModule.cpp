@@ -80,12 +80,9 @@ FaceMaskModule::FaceMaskModule() : FaceFxBase(), msettings(this, {"threshold", "
   this->properties["normalize"]->setChoices("0..1;-1..1");
   this->properties["color_order"] = new Property("bgr", "Channel order the occlusion model expects");
   this->properties["color_order"]->setChoices("bgr;rgb");
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", fm_model_changed, this,
+                           "Loaded model: its inputs (from the file), inference engine and load time");
   this->properties["model"]->addCallback(fm_model_changed, this);
-  this->properties["backend"]->addCallback(fm_model_changed, this);
   this->properties["preset"]->addCallback(fm_preset_changed, this);
 
   this->properties["template"] = new Property(
@@ -138,14 +135,9 @@ void FaceMaskModule::applyPreset() {
 void FaceMaskModule::loadModel() {
   this->model_loaded = true;
   std::string model = this->property("model").asString();
-  if(!this->net.load(model, this->property("backend").asString())) {
-    this->setError("Unable to load face mask model " + model + ": " + this->net.error());
-    this->property("model_info").setInfo("");
-    return;
-  }
+  if(!this->net.loadFor(this, model, "face mask model")) return;
   int size = this->net.imageSize();  // the file's input size wins over preset/hand-set values
   if(size > 0 && size != this->property("model_size").asInteger()) this->property("model_size").set(size);
-  this->property("model_info").setInfo(this->net.describe());
 }
 
 cv::Mat FaceMaskModule::boxMask(int S) {

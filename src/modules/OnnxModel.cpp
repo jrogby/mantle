@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <opencv2/dnn.hpp>
 #include "OnnxModel.h"
+#include "../Module.h"
 #include <iomanip>
 #include <sstream>
 #include "../Log.h"
@@ -496,6 +497,28 @@ cv::Mat OnnxModel::readInitializer(const std::string &path, int index) {
   }
   if(out.empty()) throw std::runtime_error("unsupported initializer (data type " + std::to_string(dtype) + ") in " + path);
   return out;
+}
+
+void OnnxModel::addProperties(Module *m, const std::string &default_backend, PropertyCallback reload, void *userdata,
+                              const std::string &info_help, const std::string &backend_help) {
+  Property *b = new Property(default_backend, backend_help);
+  b->setChoices(backendChoices());
+  if(reload) b->addCallback(reload, userdata);
+  m->properties["backend"] = b;
+  Property *info = new Property("", info_help);
+  info->setReadOnly(true);
+  m->properties["model_info"] = info;
+}
+
+bool OnnxModel::loadFor(Module *m, const std::string &path, const std::string &hint, const std::map<std::string, int64_t> &dims,
+                        const std::string &backend) {
+  if(!this->load(path, backend.empty() ? m->property("backend").asString() : backend, dims)) {
+    m->setError("Unable to load " + path + (hint.empty() ? "" : " (" + hint + ")") + ": " + this->err);
+    m->property("model_info").setInfo("");
+    return false;
+  }
+  m->property("model_info").setInfo(this->describe());
+  return true;
 }
 
 }  // namespace mantle

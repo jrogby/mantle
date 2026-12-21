@@ -47,11 +47,8 @@ static const char *MODEL = "data/models/face_mesh_mediapipe_478.onnx";
 
 FaceMeshModule::FaceMeshModule() : FaceAnalysisBase() {
   MODULE_INIT();
-  this->properties["backend"] = new Property("ort_cpu", OnnxModel::backendHelp() + std::string(". The CPU needs ~2 ms per face"));
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(fm_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs, inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "ort_cpu", fm_model_changed, this, "Loaded model: its inputs, inference engine and load time",
+                           OnnxModel::backendHelp() + std::string(". The CPU needs ~2 ms per face"));
   this->properties["min_score"] = new Property(0.5, "Drop the mesh when the model is less sure than this that it sees a face");
   this->properties["min_score"]->setMin(0);
   this->properties["min_score"]->setMax(1);
@@ -92,14 +89,10 @@ void FaceMeshModule::stop() {
 
 void FaceMeshModule::loadModel() {
   this->model_loaded = true;
-  if(!this->net.load(MODEL, this->property("backend").asString())) {
-    this->setError(std::string("Unable to load ") + MODEL + " (scripts/download-models.sh mesh): " + this->net.error());
-    return;
-  }
+  if(!this->net.loadFor(this, MODEL, "scripts/download-models.sh mesh")) return;
   if(!this->expression_net.load(EXPRESSION_MODEL, "ort_cpu"))
     LOGM(MANTLE_WARNING,
          "no expressions, unable to load " << EXPRESSION_MODEL << " (scripts/download-models.sh mesh): " << this->expression_net.error());
-  this->property("model_info").setInfo(this->net.describe());
 }
 
 std::string FaceMeshModule::infoText() {

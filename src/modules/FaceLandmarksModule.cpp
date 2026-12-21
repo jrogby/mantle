@@ -41,11 +41,7 @@ FaceLandmarksModule::FaceLandmarksModule() : FaceAnalysisBase() {
                    "Speed: hg0 ~1-5 ms, vitt ~5-12 ms per face on CPU (both run on the GPU/Neural Engine with coreml)");
   this->properties["model"]->setChoices("hrffa_hg0;hrffa_vitt");
   this->properties["model"]->addCallback(fl_model_changed, this);
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(fl_model_changed, this);
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs, inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", fl_model_changed, this);
   this->properties["use_points"] =
       new Property("missing",
                    "Which faces get their eye/nose/mouth points from these landmarks. missing: only faces without points (found by the "
@@ -82,12 +78,8 @@ void FaceLandmarksModule::loadModel() {
   this->model_loaded = true;
   std::string m = this->property("model").asString();
   std::string file = m == "hrffa_vitt" ? "data/models/face_landmarks_hrffa_vitt_256.onnx" : "data/models/face_landmarks_hrffa_hg0_256.onnx";
-  if(!this->net.load(file, this->property("backend").asString())) {
-    this->setError("Unable to load " + file + " (scripts/download-models.sh hrffa): " + this->net.error());
-    return;
-  }
+  if(!this->net.loadFor(this, file, "scripts/download-models.sh hrffa")) return;
   this->net_size = this->net.imageSize() > 0 ? this->net.imageSize() : 256;
-  this->property("model_info").setInfo(this->net.describe());
 }
 
 std::string FaceLandmarksModule::infoText() {

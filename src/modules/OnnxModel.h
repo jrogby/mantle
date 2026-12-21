@@ -23,8 +23,11 @@
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
+#include "../Property.h"
 
 namespace mantle {
+
+class Module;
 
 class OnnxModel {
  public:
@@ -65,6 +68,17 @@ class OnnxModel {
 
   const std::string &error() const { return this->err; }
   const std::string &engine() const { return this->engine_name; }  // what actually runs the model
+
+  // Module helpers, shared by the ONNX modules:
+  // the 'backend' property (choices + help, reload(userdata) on change, if given)
+  // and the read-only 'model_info' line
+  static void addProperties(Module *m, const std::string &default_backend, PropertyCallback reload, void *userdata,
+                            const std::string &info_help = "Loaded model: its inputs, inference engine and load time",
+                            const std::string &backend_help = backendHelp());
+  // load() with the module's 'backend' (or this one); success: 'model_info' =
+  // describe(); failure: the module's error "Unable to load <file> (<hint>): ..."
+  bool loadFor(Module *m, const std::string &path, const std::string &hint = "", const std::map<std::string, int64_t> &dims = {},
+               const std::string &backend = "");
 
   static const char *backendChoices();  // for Property::setChoices
   static const char *backendHelp();     // description of the choices, for the GUI

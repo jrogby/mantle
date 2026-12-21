@@ -105,13 +105,10 @@ FaceSwapModule::FaceSwapModule() : FaceFxBase(), msettings(this, {"blend", "feat
       new Property(PRESETS[0].model, "Your inswapper-format ONNX model (target 1x3x128x128, source identity 1x512)");
   this->properties["recognizer"] = new Property("data/models/face_recognizer_arcface_w600k_r50.onnx",
                                                 "ArcFace ONNX model for the identity embedding (1x3x112x112 -> 512)");
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["model_info"] = new Property("", "Loaded swap model: its inputs (from the file), inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", fs_model_changed, this,
+                           "Loaded swap model: its inputs (from the file), inference engine and load time");
   this->properties["model"]->addCallback(fs_model_changed, this);
   this->properties["recognizer"]->addCallback(fs_model_changed, this);
-  this->properties["backend"]->addCallback(fs_model_changed, this);
   this->properties["preset"]->addCallback(fs_preset_changed, this);
 
   this->properties["source"] =

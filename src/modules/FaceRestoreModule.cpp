@@ -100,10 +100,7 @@ FaceRestoreModule::FaceRestoreModule() : FaceFxBase(), msettings(this, {"templat
                                               "closest to the input face. Speed: no cost");
   this->properties["fidelity"]->setMin(0);
   this->properties["fidelity"]->setMax(1);
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["model_info"] = new Property("", "Loaded model: its inputs (from the file), inference engine and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", nullptr, nullptr, "Loaded model: its inputs (from the file), inference engine and load time");
   const char *reload[] = {"model", "input_size", "backend"};
   for(int i = 0; i < 3; i++) this->properties[reload[i]]->addCallback(fr_model_changed, this);
   this->properties["preset"]->addCallback(fr_preset_changed, this);
@@ -180,11 +177,7 @@ void FaceRestoreModule::loadModel() {
   this->model_loaded = true;
   this->cache.clear();
   std::string model = this->property("model").asString();
-  if(!this->net.load(model, this->property("backend").asString())) {
-    this->setError("Unable to load face restore model " + model + ": " + this->net.error());
-    this->property("model_info").setInfo("");
-    return;
-  }
+  if(!this->net.loadFor(this, model, "face restore model")) return;
   // what the file declares wins over preset/hand-set values: image size, the
   // image input's name and a scalar 'fidelity' input (CodeFormer)
   int size = this->net.imageSize();
@@ -204,7 +197,6 @@ void FaceRestoreModule::loadModel() {
     if(this->property("fidelity_input").asString() != fid_in) this->property("fidelity_input").set(fid_in);
   }
   this->model_loaded = true;  // the input_size callback asked for a reload: this is that model
-  this->property("model_info").setInfo(this->net.describe());
 }
 
 cv::Mat FaceRestoreModule::restore(const cv::Mat &crop) {

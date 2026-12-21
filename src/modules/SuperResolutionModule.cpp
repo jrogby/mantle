@@ -107,11 +107,7 @@ SuperResolutionModule::SuperResolutionModule()
   this->properties["frames"]->setMin(3);
   this->properties["frames"]->setMax(15);
   this->properties["frames"]->addCallback(sr_reload, this);
-  this->properties["backend"] = new Property("coreml", OnnxModel::backendHelp());
-  this->properties["backend"]->setChoices(OnnxModel::backendChoices());
-  this->properties["backend"]->addCallback(sr_reload, this);
-  this->properties["model_info"] = new Property("", "Loaded model: engine, fixed sizes and load time");
-  this->properties["model_info"]->setReadOnly(true);
+  OnnxModel::addProperties(this, "coreml", sr_reload, this, "Loaded model: engine, fixed sizes and load time");
   this->properties["vt_model"] = new Property("", "State of Apple's upscaler model (downloaded by macOS on first use)");
   this->properties["vt_model"]->setReadOnly(true);
 
@@ -232,13 +228,8 @@ bool SuperResolutionModule::load(const cv::Size &size) {
   std::string file = this->property("model").asString();
   std::map<std::string, int64_t> dims = {{"height", tile}, {"width", tile},     {"h", tile},
                                          {"w", tile},      {"in_height", tile}, {"in_width", tile}};
-  if(!this->net.load(file, this->property("backend").asString(), dims)) {
-    this->setError("Unable to load " + file + " (scripts/download-models.sh upscale): " + this->net.error());
-    this->property("model_info").setInfo("");
-    return false;
-  }
+  if(!this->net.loadFor(this, file, "scripts/download-models.sh upscale", dims)) return false;
   this->loaded_tile = tile;
-  this->property("model_info").setInfo(this->net.describe());
   return true;
 }
 
