@@ -114,7 +114,7 @@ colours, badges and the module list filter.
 | `Camera`        | Live frames from a webcam or camera, optionally scaled to 50 % / 25 %                                         |
 | `Video`         | Plays a video file as the source, optionally looping; reopens when the file changes                           |
 | `Image`         | Repeats a still image as the source                                                                           |
-| `ImageDisplay`  | Shows the image in a desktop window (Dock icon only while a window is open)                                   |
+| `ImageDisplay`  | Shows the image in a desktop window, the web GUI's Displays area or both (`target`)                           |
 | `VideoWriter`   | Records to a file: H.264 / HEVC / ProRes (VideoToolbox), MJPEG, UtVideo, FFV1 or raw; copies the source sound |
 | `InfoOverlay`   | Stamps a label and, optionally, a line per module (type, model, engine, ms per frame) onto the image          |
 | `Dump`          | Logs incoming data to the console for debugging                                                               |

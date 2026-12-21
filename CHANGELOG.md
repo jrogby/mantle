@@ -6,6 +6,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - SuperResolution: inputs bigger than the Apple scalers take (quality 1920x1080, low latency 1280x1280) are
   shrunk to fit instead of failing (e.g. 4K video); after a failed load its error stays visible.
 - ImageDisplay: new windows start at the frame size fitted to the screen (big upscales got black borders).
+- ImageDisplay `target`: window (default), browser or both. The GUI shows browser displays live in a
+  foldable Displays area below the pipeline (drag to resize, fullscreen per panel).
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

@@ -11,9 +11,6 @@
 - Superres windows for some models get black borders when showed with the displaymodule, can be fixed by resizing the window.
   Status: fix committed (windows start fitted to the screen), to check on screen.
 
-### 2.1 Add target options to display module
-- Make optional to output in the app browser window and not by a separate window.
-
 ## Next
 
 ### 4. UI: redesign the web UI
