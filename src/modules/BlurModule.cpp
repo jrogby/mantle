@@ -37,6 +37,11 @@ void BlurModule::applyFilter(cv::Mat &image) {
     cv::GaussianBlur(image, out, cv::Size(size, size), 0);
     cv::subtract(image, out, out);
     cv::GaussianBlur(out, out, cv::Size(after, after), 0);
+  } else if(size <= 15) {
+    // same result as cv::blur, which is not vectorized for colour images in
+    // this OpenCV: 4K BGR 3x3 in 1.5 ms instead of 11 (break-even near 17 px)
+    cv::Mat k = cv::Mat::ones(1, size, CV_32F) / (float)size;
+    cv::sepFilter2D(image, out, -1, k, k);
   } else {
     cv::blur(image, out, cv::Size(size, size));
   }
