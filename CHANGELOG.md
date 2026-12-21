@@ -26,6 +26,8 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Blur: box blur up to 15 px via `sepFilter2D` (same result; `cv::blur` is not vectorized for colour here):
   4K 3x3 in 1.5 ms instead of 11; four 4K filters in a row 27 -> 178 fps.
 - ImageDisplay draws frames bigger than the window's pixels shrunk to them: 8K in a window 9 -> 35 fps.
+- `scripts/benchmark.py --threads none|default|all`. Measured: the default threading (face modules and
+  super resolution on their own thread) is best overall; kept (docs/PLAN-Optimization.md).
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

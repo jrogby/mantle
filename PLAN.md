@@ -10,8 +10,7 @@
 ## Next
 
 ### 4. Optimization
-Status: Threading in progress; refcounted frames to check
-- Threading: measure none / some / all threaded (fps, per-module ms, latency); change the default if needed.
+Status: In progress · [docs/PLAN-Optimization.md](docs/PLAN-Optimization.md)
 - Refcounted frames: shallow copies instead of `clone()`. Done for ImageFilterModule (8 read-only
   filters on immutable streams); left: other modules' input copies (SuperResolution, face modules), more
   producers marked immutable.
@@ -48,7 +47,9 @@ Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md
 
 ## Later
 - Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
--
+- Optimization: Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
+- Optimization: Replace simpler opencv functions with shader code.
+- Pipeline: Fix failing builds on github.
 - UI: native GUI
   - imgui node editor aslo used in multigrid project:
     - https://github.com/thedmd/imgui-node-editor

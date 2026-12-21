@@ -11,6 +11,8 @@ missing are skipped.
   scripts/benchmark.py                 all cases
   scripts/benchmark.py --list          show the cases
   scripts/benchmark.py --seconds 20    measure longer (default 10)
+  scripts/benchmark.py --threads all   every module on its own thread (none: none,
+                                       default: as the pipeline says)
 """
 
 import argparse
@@ -98,7 +100,7 @@ connect v 1 rec 0
 }
 
 
-def pipeline_text(source: str, out_dir: Path) -> str:
+def pipeline_text(source: str, out_dir: Path, threads: str = "default") -> str:
     text = (
         (ROOT / "presets" / f"{source}.txt").read_text()
         if "\n" not in source
@@ -107,15 +109,20 @@ def pipeline_text(source: str, out_dir: Path) -> str:
     text = "\n".join(line for line in text.splitlines() if "none 0" not in line)
     text = headless(text, out_dir)
     videos = re.findall(r"^create Video (\S+)", text, re.MULTILINE)
-    return text + "".join(f"set {v} realtime 0\nset {v} loop 1\n" for v in videos)
+    text += "".join(f"set {v} realtime 0\nset {v} loop 1\n" for v in videos)
+    if threads != "default":
+        on = "true" if threads == "all" else "false"
+        mods = re.findall(r"^create \S+ (\S+)", text, re.MULTILINE)
+        text += "".join(f"set {mid} use_thread {on}\n" for mid in mods)
+    return text
 
 
 def run(
-    name: str, source: str, seconds: float, warmup: float
+    name: str, source: str, seconds: float, warmup: float, threads: str = "default"
 ) -> tuple[float, str, float]:
     with tempfile.TemporaryDirectory() as tmp:
         pipeline = Path(tmp) / "pipeline.txt"
-        pipeline.write_text(pipeline_text(source, Path(tmp)))
+        pipeline.write_text(pipeline_text(source, Path(tmp), threads))
         for path in re.findall(r"(?:media|data/models)/\S+\.\w+", pipeline.read_text()):
             if not (ROOT / path).exists():
                 raise FileNotFoundError(path)
@@ -182,6 +189,12 @@ def main() -> int:
     ap.add_argument(
         "--warmup", type=float, default=3, help="seconds to run before measuring"
     )
+    ap.add_argument(
+        "--threads",
+        choices=["default", "none", "all"],
+        default="default",
+        help="modules on their own thread: as the pipeline says, none, or all",
+    )
     args = ap.parse_args()
     if args.list:
         for name, (desc, _) in CASES.items():
@@ -191,14 +204,16 @@ def main() -> int:
         ap.error(f"unknown cases: {', '.join(sorted(unknown))}")
 
     print(
-        f"Measured on {machine()}, {args.seconds:.0f} s per case, sources not paced.\n"
+        f"Measured on {machine()}, {args.seconds:.0f} s per case, sources not paced"
+        + ("" if args.threads == "default" else f", threads: {args.threads}")
+        + ".\n"
     )
     print("| Use case | Pipeline fps | Slowest module | ms/frame |")
     print("|---|---:|---|---:|")
     for name in args.cases or CASES:
         desc, source = CASES[name]
         try:
-            fps, slow, ms = run(name, source, args.seconds, args.warmup)
+            fps, slow, ms = run(name, source, args.seconds, args.warmup, args.threads)
             print(f"| {desc} | {fps:.0f} | {slow} | {ms:.1f} |", flush=True)
         except FileNotFoundError as e:
             print(f"<!-- {name}: skipped, {e} is not here -->", flush=True)
