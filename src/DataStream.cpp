@@ -38,6 +38,15 @@ void DataStream::push(void *data) {
   this->notifyObservers();
 }
 
+void DataStream::pushList(DataGenericList &published, DataGenericList &next) {
+  this->lock();
+  published.swap(next);
+  this->unlock();
+  this->push(&published);
+  for(auto *item : next) delete item;
+  next.clear();
+}
+
 void DataStream::checkEpoch() {
   if(this->consumed_epoch != Module::export_epoch) {
     this->consumed_epoch = Module::export_epoch;

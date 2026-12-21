@@ -15,7 +15,8 @@ class FiducialFinderModule : public ImageFilterModule {
   virtual ~FiducialFinderModule();
 
  protected:
-  DataGenericList fiducials;
+  DataGenericList fiducials;  // built during a frame
+  DataGenericList published;  // what the output stream points to
   DataStream *output_data;
 
   void applyFilter(cv::Mat &image);

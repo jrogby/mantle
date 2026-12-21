@@ -109,13 +109,8 @@ void FingerTipFinderModule::applyFilter(cv::Mat &image) {
   }
 
 send_and_exit:;
-  // Publish this frame's list: readers lock the stream while they copy it, so
-  // swap under that lock (the module can run on its own thread).
-  this->output_data->lock();
-  this->published.swap(this->fingertips);
-  this->output_data->unlock();
-  this->output_data->push(&this->published);
-  this->clearFingertips();  // the previous frame's items
+  // swapped in under the stream lock: the module runs on its own thread
+  this->output_data->pushList(this->published, this->fingertips);
 }
 
 bool FingerTipFinderModule::searchPalmCenter(cv::Mat &source, const std::vector<std::vector<cv::Point>> &contours) {

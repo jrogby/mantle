@@ -104,6 +104,8 @@ void BlobCalibrationModule::buildScreenPoints() {
 }
 
 BlobCalibrationModule::~BlobCalibrationModule() {
+  for(auto *item : this->blobs) delete item;
+  for(auto *item : this->next) delete item;
   delete this->subdiv;
   this->subdiv = nullptr;
 }
@@ -164,12 +166,11 @@ void BlobCalibrationModule::guiBuild() {
     }
   }
 
-  // draw touches (since touch can be changed, if we lock input
-  // we'll not hve trouble)
+  // draw the calibrated touches
   if(this->input != nullptr) {
     DataGenericList::iterator it;
     int x = 0, y = 0;
-    this->input->lock();
+    this->output->lock();  // this->blobs is what the output points to
     for(it = this->blobs.begin(); it != this->blobs.end(); it++) {
       x = (int)((*it)->properties["x"]->asDouble() * 1000.);
       y = (int)((*it)->properties["y"]->asDouble() * 1000.);
@@ -190,7 +191,7 @@ void BlobCalibrationModule::guiBuild() {
       oss << "line " << x << " " << y - 160 << " " << x << " " << y + 160;
       this->gui.push_back(oss.str());
     }
-    this->input->unlock();
+    this->output->unlock();
   }
 }
 
@@ -310,7 +311,8 @@ void BlobCalibrationModule::transformPoints() {
   DataGenericList *blobs = static_cast<DataGenericList *>(input->getData());
   DataGenericList::iterator it;
 
-  this->blobs.clear();
+  for(auto *item : this->next) delete item;
+  this->next.clear();
   for(it = blobs->begin(); it != blobs->end(); it++) {
     // Get the camera/surface coordinates of the blob
     double blob_x = (*it)->properties["x"]->asDouble();
@@ -330,7 +332,7 @@ void BlobCalibrationModule::transformPoints() {
       // FIXME copy all the properties, not just x/y
       blob->properties["x"] = new Property(screen_point.x);
       blob->properties["y"] = new Property(screen_point.y);
-      this->blobs.push_back(blob);
+      this->next.push_back(blob);
       continue;
     }
     // P is inside the triangle, so we must compute barycentric coords for P with
@@ -382,12 +384,12 @@ void BlobCalibrationModule::transformPoints() {
     blob->properties["type"] = new Property("trackedblob");
     blob->properties["x"] = new Property(P_transformed.x);
     blob->properties["y"] = new Property(P_transformed.y);
-    this->blobs.push_back(blob);
+    this->next.push_back(blob);
 
     LOG(MANTLE_DEBUG, "transformed Point |" << " in: " << P.x << "," << P.y << " out: " << P_transformed.x << "," << P_transformed.y);
   }
 
-  this->output->push(&this->blobs);
+  this->output->pushList(this->blobs, this->next);
   this->notifyGui();
 }
 

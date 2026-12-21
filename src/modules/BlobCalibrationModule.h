@@ -30,7 +30,8 @@ class BlobCalibrationModule : public Module {
  private:
   DataStream *input;
   DataStream *output;
-  DataGenericList blobs;
+  DataGenericList blobs;  // what the output stream points to
+  DataGenericList next;   // built during a frame
   bool retriangulate;
   void triangulate();
   unsigned int active_point;

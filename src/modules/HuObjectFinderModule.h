@@ -33,7 +33,8 @@ class HuObjectFinderModule : public ImageFilterModule {
   void serializeContour(const std::vector<cv::Point> &cont);
   float boundingBoxCheck(const std::vector<cv::Point> &cont1, const std::vector<cv::Point> &cont2, cv::RotatedRect &mar);
   match findMatchingShape(const std::vector<cv::Point> &cont, cv::RotatedRect &mar);
-  DataGenericList recognized_objects;
+  DataGenericList recognized_objects;  // built during a frame
+  DataGenericList published;           // what the output stream points to
   DataStream *output_data;
 
   MODULE_INTERNALS();

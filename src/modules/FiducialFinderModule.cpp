@@ -40,7 +40,10 @@ FiducialFinderModule::FiducialFinderModule() : ImageFilterModule() {
   this->setInputType(0, "cv::Mat");
 }
 
-FiducialFinderModule::~FiducialFinderModule() {}
+FiducialFinderModule::~FiducialFinderModule() {
+  this->clearFiducials();
+  for(auto *item : this->published) delete item;
+}
 
 void FiducialFinderModule::clearFiducials() {
   DataGenericList::iterator it;
@@ -137,7 +140,7 @@ void FiducialFinderModule::applyFilter(cv::Mat &image) {
   }
 
   LOGM(MANTLE_DEBUG, "-> Found " << valid_fiducials << " fiducials");
-  this->output_data->push(&this->fiducials);
+  this->output_data->pushList(this->published, this->fiducials);
 }
 
 }  // namespace mantle

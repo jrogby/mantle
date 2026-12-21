@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "DataGenericContainer.h"
+
 namespace mantle {
 
 class Module;
@@ -54,6 +56,11 @@ class DataStream {
   // other threads never see it again. Call before freeing a pushed buffer.
   void clear(void *data);
   void *getData();
+  // Push a list built for this frame. 'next' is swapped into 'published' (the
+  // list this stream points to) under the lock, so readers in other threads
+  // never see it change; the previous frame's items are freed and 'next' is
+  // left empty for the next frame.
+  void pushList(DataGenericList &published, DataGenericList &next);
 
   void lock();
   void unlock();

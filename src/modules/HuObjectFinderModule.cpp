@@ -66,7 +66,11 @@ HuObjectFinderModule::HuObjectFinderModule() : ImageFilterModule() {
   this->contours_restored = false;
 }
 
-HuObjectFinderModule::~HuObjectFinderModule() { delete this->mask; }
+HuObjectFinderModule::~HuObjectFinderModule() {
+  delete this->mask;
+  this->clearRecognizedObjects();
+  for(auto *item : this->published) delete item;
+}
 
 void HuObjectFinderModule::serializeContour(const std::vector<cv::Point> &cont) {
   // Serialize contour points as comma-separated x,y pairs separated by semicolons
@@ -295,7 +299,7 @@ void HuObjectFinderModule::applyFilter(cv::Mat &image) {
     // Skip to next top-level contour (skip holes)
     // In RETR_CCOMP, hierarchy[ci][0] is the next contour at same level
   }
-  this->output_data->push(&this->recognized_objects);
+  this->output_data->pushList(this->published, this->recognized_objects);
 }
 
 }  // namespace mantle
