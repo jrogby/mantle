@@ -21,6 +21,11 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Main loop wakes when a module gets new input or an API call arrives, instead of every 5 ms: modules
   without their own thread are no longer capped at ~130 fps (1080p blur 122 -> 978 fps, HDR tone map
   129 -> 886, 8K -> 4K transcode 48 -> 80); same CPU when playing in real time, idle when paused.
+- Image filters share their input instead of cloning it when the filter only reads it and the producer
+  never changes pushed images (`DataStream::setImmutable`, `modifiesInput`).
+- Blur: box blur up to 15 px via `sepFilter2D` (same result; `cv::blur` is not vectorized for colour here):
+  4K 3x3 in 1.5 ms instead of 11; four 4K filters in a row 27 -> 178 fps.
+- ImageDisplay draws frames bigger than the window's pixels shrunk to them: 8K in a window 9 -> 35 fps.
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

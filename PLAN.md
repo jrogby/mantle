@@ -12,13 +12,21 @@
 ### 4. Optimization
 Status: Threading in progress; refcounted frames to check
 - Threading: measure none / some / all threaded (fps, per-module ms, latency); change the default if needed.
-- Refcounted frames: shallow copies instead of `clone()` (`ImageFilterModule::update()` still
-  clones); first check that no module writes into its input.
+- Refcounted frames: shallow copies instead of `clone()`. Done for ImageFilterModule (8 read-only
+  filters on immutable streams); left: other modules' input copies (SuperResolution, face modules), more
+  producers marked immutable.
 - ML: quantization (CoreML fp16/int8, palettized weights), pruning, distillation.
 - Main thread: modules without `use_thread` run there between API calls and window updates (a heavy
   module delays both); run them on a pipeline thread, keep only windows (AppKit) and API on main.
   Done: the loop wakes on new input instead of every 5 ms (blur 122 -> 978 fps).
-- ImageDisplay: shrink big frames (8K, upscales) to the window's pixels before drawing.
+
+### Small fixes
+Status: Not started
+- Many presets are under the basic category and are hard to find example:
+  - Info Overlay should go under a new category: Utility
+  - HDR tonemapping, Superres etc. dont feel like a basic thing.
+  - Same goes for segmentation, masking etc.
+- Lets work interactivly with a solution to this mess.
 
 ### 5. UI: redesign the web UI
 Status: Not started
@@ -39,6 +47,8 @@ Status: Paused (step 1 of 7 done) · [docs/PLAN-Swap-VR.md](docs/PLAN-Swap-VR.md
 
 
 ## Later
+- Using more native metal, passing gpu frames only and convert/ref when using opencv functions? Analyze this..
+-
 - UI: native GUI
   - imgui node editor aslo used in multigrid project:
     - https://github.com/thedmd/imgui-node-editor
