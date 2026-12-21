@@ -118,6 +118,8 @@ export class DisplaysArea {
             empty: el.querySelector('.display-panel-empty'),
             name: null,
         };
+        // buttons don't keep the focus: Space stays pause/play, arrows stay frame steps
+        el.querySelectorAll('button').forEach(btn => btn.addEventListener('mousedown', (e) => e.preventDefault()));
         p.img.addEventListener('load', () => { p.empty.style.display = 'none'; });
         p.img.addEventListener('error', () => { p.img.removeAttribute('src'); });   // reconnects on the next poll
         el.querySelector('[data-act=full]').addEventListener('click', () => {
