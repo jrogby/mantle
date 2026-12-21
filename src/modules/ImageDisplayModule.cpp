@@ -111,9 +111,16 @@ void ImageDisplayModule::update() {
     this->window_name = name;
     this->window_frame = cv::Size();
   }
-  // new window, or the source changed resolution (e.g. input 'scale'): fit the window to it
+  // new window, or the source changed resolution (e.g. input 'scale'): fit the window to it,
+  // but no bigger than the screen (macOS would clamp it and the letterbox would be off)
   if(frame.size() != this->window_frame) {
-    cv::resizeWindow(name, frame.cols, frame.rows);
+    cv::Size ws = frame.size();
+    int sw = 0, sh = 0;
+    if(getScreenContentSize(sw, sh) && (ws.width > sw || ws.height > sh)) {
+      double f = std::min((double)sw / ws.width, (double)sh / ws.height);
+      ws = cv::Size(std::max(1, (int)(ws.width * f)), std::max(1, (int)(ws.height * f)));
+    }
+    cv::resizeWindow(name, ws.width, ws.height);
     this->window_frame = frame.size();
   }
 

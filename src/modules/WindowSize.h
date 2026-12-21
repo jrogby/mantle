@@ -7,6 +7,9 @@ namespace mantle {
 /* Content size (points) of the native window with this title; false if not found. */
 bool getWindowContentSize(const std::string &title, int &width, int &height);
 
+/* Largest window content size (points) that fits on the main screen; false if unknown. */
+bool getScreenContentSize(int &width, int &height);
+
 /* Show (regular app) or hide (accessory, no dock icon) the process in the Dock. */
 void setDockIcon(bool visible);
 

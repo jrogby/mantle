@@ -35,4 +35,16 @@ bool getWindowContentSize(const std::string &title, int &width, int &height) {
   return false;
 }
 
+bool getScreenContentSize(int &width, int &height) {
+  @autoreleasepool {
+    NSScreen *sc = [NSScreen mainScreen];
+    if(sc == nil) return false;
+    // usable area (no menu bar / Dock) minus a window title bar
+    NSRect r = [NSWindow contentRectForFrameRect:[sc visibleFrame] styleMask:NSWindowStyleMaskTitled];
+    width = (int)r.size.width;
+    height = (int)r.size.height;
+    return width > 0 && height > 0;
+  }
+}
+
 }  // namespace mantle
