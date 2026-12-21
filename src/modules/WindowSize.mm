@@ -20,7 +20,7 @@ void setDockIcon(bool visible) {
   }
 }
 
-bool getWindowContentSize(const std::string &title, int &width, int &height) {
+bool getWindowContentSize(const std::string &title, int &width, int &height, double *backing) {
   @autoreleasepool {
     if(NSApp == nil) return false;
     NSString *t = [NSString stringWithUTF8String:title.c_str()];
@@ -29,6 +29,7 @@ bool getWindowContentSize(const std::string &title, int &width, int &height) {
       NSRect r = [[w contentView] frame];
       width = (int)r.size.width;
       height = (int)r.size.height;
+      if(backing) *backing = [w backingScaleFactor];
       return width > 0 && height > 0;
     }
   }

@@ -151,17 +151,27 @@ void ImageDisplayModule::update() {
   // bottom-left; giving it a canvas with exactly the window's aspect makes it
   // fill the window, so our own black bars do the centering.
   cv::Rect wr(0, 0, 0, 0);
-  if(!getWindowContentSize(name, wr.width, wr.height)) {
+  double backing = 1;
+  if(!getWindowContentSize(name, wr.width, wr.height, &backing)) {
     cv::imshow(name, frame);
     return;
   }
   double s = std::min((double)wr.width / frame.cols, (double)wr.height / frame.rows);
-  // never downscale the frame itself: grow the canvas instead (keeps detail on HiDPI)
-  double k = s < 1 ? 1 / s : 1;
+  // canvas pixels per window point: up to the screen's (Retina 2, keeps the
+  // detail), but no more: a frame bigger than the window's pixels (8K, upscales)
+  // is shrunk here once instead of converted and drawn at full size
+  double k = s < 1 ? std::min(1 / s, std::max(1.0, backing)) : 1;
   cv::Size canvas((int)std::lround(wr.width * k), (int)std::lround(wr.height * k));
   cv::Size fit((int)std::lround(frame.cols * s * k), (int)std::lround(frame.rows * s * k));
   if(std::abs(canvas.width - fit.width) <= 1 && std::abs(canvas.height - fit.height) <= 1) {
-    cv::imshow(name, frame);
+    // same aspect as the window: no bars, only shrink a frame bigger than its pixels
+    if(fit.width >= frame.cols - 1) {
+      cv::imshow(name, frame);
+    } else {
+      cv::Mat small;
+      cv::resize(frame, small, fit, 0, 0, cv::INTER_LINEAR);
+      cv::imshow(name, small);
+    }
     return;
   }
   cv::Mat out(canvas, frame.type(), cv::Scalar::all(0));
