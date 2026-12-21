@@ -449,7 +449,8 @@ Bug reports and patches are welcome.
 Modules with `use_thread = true` read input streams from their own thread.
 Always take the stream lock while reading, and copy what you need before
 releasing it. A producer must not change data it has pushed outside that lock:
-build the next frame in its own buffer and swap it in under the lock.
+build the next frame in its own buffer and swap it in under the lock
+(`DataStream::pushList` does this for blob lists).
 Turn `use_thread` on in the constructor when the module takes more than a few
 ms a frame or blocks (`scripts/benchmark.py --threads` to check).
 

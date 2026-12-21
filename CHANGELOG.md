@@ -31,8 +31,11 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Own thread by default also for Camera (blocking read) and FingerTipFinder (~40 ms): the GUI answers in
   5 ms / 1 ms instead of 26 / 28 ms. ProxyComposite and Tuio measured no gain and stay in the main loop.
   tracking-fingertips no longer sets `use_thread`.
-- FingerTipFinder: fixed a crash in the blob tracker when the finder ran on its own thread (its output list
-  was refilled without the stream lock).
+- Blob producers (FingerTipFinder, FiducialFinder, HuObjectFinder, BlobCalibration) publish each frame's
+  list under the stream lock (`DataStream::pushList`): no crash in the tracker when they run on their own
+  thread. BlobCalibration no longer leaks its blob copies every frame.
+- Modules added while the pipeline runs are started on the main thread: a threaded source pushing before
+  the pipeline had started the next module could start it twice at once (abort).
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.
