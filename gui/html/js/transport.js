@@ -86,9 +86,10 @@ export class TransportBar {
     handleKey(e) {
         if (!this.visible() || e.metaKey || e.ctrlKey || e.altKey) return false;
         const k = e.key;
-        if (k === 'ArrowLeft' || k === 'ArrowRight') {
-            const d = (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? this.second() : 1);
-            this.step(d);
+        // , and . step like Left and Right (by key position: Shift may change the character)
+        const back = k === 'ArrowLeft' || e.code === 'Comma', fwd = k === 'ArrowRight' || e.code === 'Period';
+        if (back || fwd) {
+            this.step((back ? -1 : 1) * (e.shiftKey ? this.second() : 1));
         } else if (k === 'Home') this.toStart();
         else if (k === 'End') this.toEnd();
         else if (k === 'i' || k === 'I') this.mark('in');

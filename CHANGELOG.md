@@ -11,6 +11,7 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Preview streams keep up with the video: an image only once the last one is out (no queue, no lag,
   no frames trickling in while paused), only new images, whole images per write (were 16 KB per loop
   pass: ~3 fps at 1920 px). `quality` parameter; the Displays use 90.
+- Transport keys `,` / `.`: one frame back / forward (Shift: one second), like Left / Right.
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.
