@@ -15,6 +15,9 @@ Short notes on what changed; details in git history and `docs/PLAN-*.md`.
 - Web server on its own thread: network, GUI files and preview streams no longer wait for the pipeline;
   API handlers run on the main thread as soon as they arrive (status: 3 ms median, was 69 ms).
 - ImageDisplay always runs on the main thread (macOS windows); `use_thread` is ignored with a warning.
+- Pipeline control at the right of the top bar, labelled "Pipeline": one Start / Pause / Resume button and
+  Stop, fixed widths (nothing moves when texts change). One command at a time, explicit pause on/off (no
+  toggles undoing each other), the state read back from the server; Space does the same. Stop clears pause.
 - ONNX modules share the `backend` / `model_info` properties and model loading (`OnnxModel::addProperties`,
   `loadFor`). Plan item "base classes" closed: face modules already share FaceFxBase, GPU modules `vr/VrGpu`;
   sources, outputs and stream reads differ too much for a shared base to remove code.

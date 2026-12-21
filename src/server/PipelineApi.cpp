@@ -215,6 +215,7 @@ void pipelineStart(Request &r) {
 void pipelineStop(Request &r) {
   LOG(MANTLE_INFO, "Pipeline stop requested via API");
   r.pipeline.stop();
+  Module::paused = false;  // stopped is not paused
   LOG(MANTLE_INFO, "Pipeline stopped successfully");
   r.message("ok");
 }

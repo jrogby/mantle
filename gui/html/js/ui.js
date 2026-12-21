@@ -20,9 +20,8 @@ export class UIManager {
             moduleCategories: document.getElementById('module-categories'),
 
             // Navigation
-            startBtn: document.getElementById('btn-start'),
+            runBtn: document.getElementById('btn-run'),
             stopBtn: document.getElementById('btn-stop'),
-            pauseBtn: document.getElementById('btn-pause'),
             layoutBtn: document.getElementById('btn-autolayout'),
             loadBtn: document.getElementById('btn-load'),
             saveBtn: document.getElementById('btn-save'),
@@ -389,22 +388,23 @@ export class UIManager {
         const label = this.elements.statusText || this.elements.statusIndicator;
         if (label && label.textContent !== text) label.textContent = text;
 
-        if (this.elements.startBtn) {
-            this.elements.startBtn.disabled = state !== 'stopped';
+        // one button: Start (stopped) / Pause (running) / Resume (paused); Stop beside it
+        const run = this.elements.runBtn;
+        if (run) {
+            const mode = state === 'paused' ? 'resume' : isRunning ? 'pause' : 'start';
+            const label = { start: 'Start', pause: 'Pause', resume: 'Resume' }[mode];
+            run.className = 'btn btn-run ' + mode;
+            run.disabled = state === 'starting' || state === 'offline' || this.app.pipelineBusy;
+            run.title = {
+                start: 'Start the pipeline (Space)',
+                pause: 'Pause the pipeline on the current frame: changes re-run it (Space)',
+                resume: 'Resume the pipeline (Space)'
+            }[mode];
+            const el = run.querySelector('.btn-label');
+            if (el && el.textContent !== label) el.textContent = label;
         }
-
-        if (this.elements.pauseBtn) {
-            const btn = this.elements.pauseBtn;
-            btn.disabled = !isRunning;
-            btn.classList.toggle('active', paused && isRunning);
-            const label = btn.querySelector('.btn-label');
-            const want = paused && isRunning ? 'Resume' : 'Pause';
-            if (label && label.textContent !== want) label.textContent = want;
-        }
-
         if (this.elements.stopBtn) {
-            this.elements.stopBtn.disabled = !isRunning;
-            if (state === 'offline' && this.elements.startBtn) this.elements.startBtn.disabled = true;
+            this.elements.stopBtn.disabled = !isRunning || this.app.pipelineBusy;
         }
     }
 

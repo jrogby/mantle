@@ -131,9 +131,13 @@ class MantleApp {
 
     setupEventListeners() {
         // Pipeline controls
-        document.getElementById('btn-start').addEventListener('click', () => this.startPipeline());
+        // buttons don't keep the focus: Space stays the pipeline / transport key
+        for (const id of ['btn-run', 'btn-stop']) {
+            const b = document.getElementById(id);
+            b.addEventListener('mousedown', (e) => e.preventDefault());
+        }
+        document.getElementById('btn-run').addEventListener('click', () => this.runPipeline());
         document.getElementById('btn-stop').addEventListener('click', () => this.stopPipeline());
-        document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
         document.getElementById('btn-autolayout').addEventListener('click', () => this.autoLayout());
         document.getElementById('btn-load').addEventListener('click', () => this.loadPipeline());
         document.getElementById('btn-presets').addEventListener('click', () => this.ui.showPresetDialog());
@@ -172,11 +176,9 @@ class MantleApp {
                     this.transport.playPause();   // also starts, and replays after the end
                     return;
                 }
-                if (this.isRunning) {
-                    e.preventDefault();
-                    this.togglePause();
-                    return;
-                }
+                e.preventDefault();
+                this.runPipeline();   // start / pause / resume, like the button
+                return;
             }
             if (this.transport?.handleKey(e)) return;
             if (e.key === 'Escape') {
@@ -391,16 +393,43 @@ class MantleApp {
         }
     }
 
-    async togglePause() {
+    // One pipeline command at a time: clicks while one runs are ignored, status
+    // polls that started before it are dropped (stateEpoch), and afterwards the
+    // state comes from the server, not from what the GUI expected.
+    async pipelineCommand(fn) {
+        if (this.pipelineBusy) return;
+        this.pipelineBusy = true;
+        this.stateEpoch = (this.stateEpoch || 0) + 1;
+        this.ui.updateStatus(this.isRunning, this.isPaused);
         try {
-            const res = await this.api.pausePipeline('toggle');
-            this.isPaused = res.message === 'paused';
-            this.ui.updateStatus(this.isRunning, this.isPaused);
-        } catch (error) {
-            console.error('Failed to pause pipeline:', error);
-            this.ui.showToast('Failed to pause pipeline', 'error');
+            await fn();
+        } finally {
+            this.stateEpoch++;
+            this.pipelineBusy = false;
+            await this.updateStatus(this.stateEpoch);
         }
     }
+
+    // the Start / Pause / Resume button
+    runPipeline() {
+        if (!this.isRunning) return this.startPipeline();
+        return this.setPaused(!this.isPaused);
+    }
+
+    // explicit on / off: a toggle sent twice (double click, stale state) undid itself
+    setPaused(on) {
+        return this.pipelineCommand(async () => {
+            try {
+                const res = await this.api.pausePipeline(on ? 'on' : 'off');
+                this.isPaused = res.message === 'paused';
+            } catch (error) {
+                console.error('Failed to pause pipeline:', error);
+                this.ui.showToast('Failed to pause pipeline', 'error');
+            }
+        });
+    }
+
+    togglePause() { return this.setPaused(!this.isPaused); }
 
     async startPipeline() {
         try {
@@ -417,13 +446,13 @@ class MantleApp {
                 }
             }
 
-            this.stateEpoch = (this.stateEpoch || 0) + 1;
-            this.ui.updateStatus('starting');
-            await this.api.startPipeline();
-            this.stateEpoch++;
-            this.isRunning = true;
-            this.ui.updateStatus(true);
-            this.ui.showToast('Pipeline started', 'success');
+            await this.pipelineCommand(async () => {
+                this.ui.updateStatus('starting');
+                await this.api.startPipeline();
+                this.isRunning = true;
+                this.isPaused = false;
+                this.ui.showToast('Pipeline started', 'success');
+            });
         } catch (error) {
             console.error('Failed to start pipeline:', error);
             this.ui.showToast('Failed to start pipeline', 'error');
@@ -469,29 +498,23 @@ class MantleApp {
     }
 
     async stopPipeline() {
-        try {
-            this.stateEpoch = (this.stateEpoch || 0) + 1;
-            await this.api.stopPipeline();
-            this.stateEpoch++;
-            this.isRunning = false;
-            this.stats = {};
-            this.ui.updateFPS(this.stats);
-            this.ui.updateStatus(false);
-
-            // Update preview to hide stream
-            if (this.selectedModule) {
-                this.ui.showPreview(this.selectedModule, false);
+        await this.pipelineCommand(async () => {
+            try {
+                await this.api.stopPipeline();
+                this.isRunning = false;
+                this.isPaused = false;
+                this.stats = {};
+                this.ui.updateFPS(this.stats);
+                if (this.selectedModule) this.ui.showPreview(this.selectedModule, false);   // hide the stream
+                this.ui.showToast('Pipeline stopped', 'success');
+            } catch (error) {
+                console.error('Failed to stop pipeline:', error);
+                this.ui.showToast('Failed to stop pipeline: ' + error.message, 'error');
             }
+        });
+    }
 
-            this.ui.showToast('Pipeline stopped', 'success');
-
-            // Force immediate status update
-            await this.updateStatus();
-        } catch (error) {
-            console.error('Failed to stop pipeline:', error);
-            this.ui.showToast('Failed to stop pipeline: ' + error.message, 'error');
-        }
-    }    autoLayout() {
+    autoLayout() {
         this.canvas.autoLayout();
         this.ui.showToast('Layout applied', 'success');
     }

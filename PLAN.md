@@ -9,13 +9,6 @@
 
 ## Next
 
-### Bugfix
-- Due to issues with the pipeline start, pause/resume & stop buttons. These need some reworking.
-- Confusing that "start" are available after pipeline has been started. So make it clear that is the control of the pipeline not to confuse with the video controls in the ui.
-- Make so there is only a start/pause/resume button and a stop button.
-- Move these buttons to the right of the top bar.
-- Use fix sized and same for labels so that they dont jump around when text on buttons or labels in the top bar changes.
-
 ### 4. Optimization
 Status: Threading in progress; refcounted frames to check
 - Threading: measure none / some / all threaded (fps, per-module ms, latency); change the default if needed.
